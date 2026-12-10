@@ -16,6 +16,10 @@ const SearchPage = lazy(() =>
   import('../features/search').then((m) => ({ default: m.SearchPage })),
 )
 
+const SettingsPage = lazy(() =>
+  import("../features/backup").then((m) => ({ default: m.SettingsPage })),
+)
+
 const fallback = <div className="page muted">Yükleniyor…</div>
 
 export function App() {
@@ -52,6 +56,14 @@ export function App() {
                 <SearchPage />
               </Suspense>
             </div>
+          }
+        />
+        <Route
+          path="settings"
+          element={
+            <Suspense fallback={fallback}>
+              <SettingsPage />
+            </Suspense>
           }
         />
         <Route path="*" element={<NotFoundPage />} />

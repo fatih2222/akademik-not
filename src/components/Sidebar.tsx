@@ -32,6 +32,9 @@ export function Sidebar() {
       <NavLink to="/search" className={navClass}>
         Ara <kbd className={styles.kbd}>Ctrl K</kbd>
       </NavLink>
+      <NavLink to="/settings" className={navClass}>
+        Ayarlar
+      </NavLink>
       <div className={styles.heading}>Etiketler</div>
       {tags === undefined ? null : tags.length === 0 ? (
         <div className={`${styles.empty} muted`}>Henüz etiket yok</div>

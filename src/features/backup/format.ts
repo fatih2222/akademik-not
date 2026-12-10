@@ -1,0 +1,291 @@
+import type { Collection, Note, PdfFile, PdfPageText, Source } from '../../data/types'
+import { NOTE_KINDS, SOURCE_TYPES } from '../../data/types'
+
+export const BACKUP_APP = 'akademik-not'
+export const BACKUP_FORMAT_VERSION = 1
+
+/** A PdfFile record as stored in the backup file. `blobBase64` is absent when exported without PDFs. */
+export interface BackupPdfFile {
+  id: string
+  name: string
+  size: number
+  pageCount?: number
+  createdAt: number
+  mimeType: string
+  blobBase64?: string
+}
+
+export interface BackupCounts {
+  sources: number
+  notes: number
+  collections: number
+  pdfFiles: number
+  pdfPageTexts: number
+}
+
+export interface BackupData {
+  sources: Source[]
+  notes: Note[]
+  collections: Collection[]
+  pdfFiles: BackupPdfFile[]
+  pdfPageTexts: PdfPageText[]
+}
+
+export interface BackupFile {
+  app: typeof BACKUP_APP
+  formatVersion: number
+  exportedAt: number
+  dbVersion: number
+  includesPdfs: boolean
+  counts: BackupCounts
+  data: BackupData
+}
+
+/** A backup after validation with PDF blobs decoded. pdfFiles without a blob carry `blob: undefined`. */
+export type DecodedPdfFile = Omit<PdfFile, 'blob'> & { blob?: Blob }
+export interface DecodedBackup {
+  exportedAt: number
+  dbVersion: number
+  counts: BackupCounts
+  sources: Source[]
+  notes: Note[]
+  collections: Collection[]
+  pdfFiles: DecodedPdfFile[]
+  pdfPageTexts: PdfPageText[]
+}
+
+/* --------------------------------- base64 --------------------------------- */
+
+// Multiple of 3 so each chunk encodes without padding (except the last).
+const ENC_CHUNK = 3 * 0x2000
+// Multiple of 4 so each chunk decodes independently.
+const DEC_CHUNK = 4 * 0x2000
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  const parts: string[] = []
+  for (let i = 0; i < bytes.length; i += ENC_CHUNK) {
+    const slice = bytes.subarray(i, Math.min(i + ENC_CHUNK, bytes.length))
+    let bin = ''
+    for (let j = 0; j < slice.length; j++) bin += String.fromCharCode(slice[j])
+    parts.push(btoa(bin))
+  }
+  return parts.join('')
+}
+
+export function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+  const clean = b64.replace(/\s+/g, '')
+  const padding = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0
+  const outLen = Math.floor((clean.length * 3) / 4) - padding
+  const out = new Uint8Array(outLen)
+  let pos = 0
+  for (let i = 0; i < clean.length; i += DEC_CHUNK) {
+    const bin = atob(clean.slice(i, i + DEC_CHUNK))
+    for (let j = 0; j < bin.length; j++) out[pos++] = bin.charCodeAt(j)
+  }
+  return out
+}
+
+export async function blobToBase64(blob: Blob): Promise<string> {
+  return bytesToBase64(new Uint8Array(await blob.arrayBuffer()))
+}
+
+export function base64ToBlob(b64: string, mimeType: string): Blob {
+  return new Blob([base64ToBytes(b64)], { type: mimeType })
+}
+
+/* -------------------------------- filename -------------------------------- */
+
+export function backupFileName(date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `akademik-not-yedek-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}.json`
+}
+
+/* ------------------------------- validation ------------------------------- */
+
+export class BackupValidationError extends Error {
+  readonly problems: string[]
+  constructor(problems: string[]) {
+    super(`Yedek dosyası geçersiz:\n- ${problems.join('\n- ')}`)
+    this.name = 'BackupValidationError'
+    this.problems = problems
+  }
+}
+
+const MAX_PROBLEMS = 15
+const BASE64_RE = /^[A-Za-z0-9+/\s]*={0,2}\s*$/
+
+type Rec = Record<string, unknown>
+const isObj = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const isStr = (v: unknown): v is string => typeof v === 'string'
+const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every(isStr)
+
+class Problems {
+  list: string[] = []
+  total = 0
+  add(msg: string) {
+    this.total++
+    if (this.list.length < MAX_PROBLEMS) this.list.push(msg)
+  }
+  result(): string[] {
+    const out = [...this.list]
+    if (this.total > this.list.length) out.push(`… ve ${this.total - this.list.length} sorun daha`)
+    return out
+  }
+}
+
+function checkAnchor(v: unknown): boolean {
+  if (!isObj(v)) return false
+  if (!isNum(v.page) || !isStr(v.selectedText) || !isStr(v.color)) return false
+  if (!Array.isArray(v.rects)) return false
+  return v.rects.every((r) => isObj(r) && isNum(r.x) && isNum(r.y) && isNum(r.w) && isNum(r.h))
+}
+
+function checkSource(r: Rec, bad: (m: string) => void) {
+  if (!isStr(r.id) || !r.id) bad('id eksik veya geçersiz')
+  if (!isStr(r.type) || !(SOURCE_TYPES as string[]).includes(r.type)) bad('type geçersiz')
+  if (!isStr(r.title)) bad('title metin olmalı')
+  if (!isStrArr(r.authors)) bad('authors metin listesi olmalı')
+  if (!isStrArr(r.tags)) bad('tags metin listesi olmalı')
+  if (!isStrArr(r.collectionIds)) bad('collectionIds metin listesi olmalı')
+  if (r.year !== undefined && !isNum(r.year)) bad('year sayı olmalı')
+  if (r.publisher !== undefined && !isStr(r.publisher)) bad('publisher metin olmalı')
+  if (r.isbn !== undefined && !isStr(r.isbn)) bad('isbn metin olmalı')
+  if (r.pdfFileId !== undefined && !isStr(r.pdfFileId)) bad('pdfFileId metin olmalı')
+  if (!isNum(r.createdAt)) bad('createdAt sayı olmalı')
+  if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
+}
+
+function checkNote(r: Rec, bad: (m: string) => void) {
+  if (!isStr(r.id) || !r.id) bad('id eksik veya geçersiz')
+  if (r.sourceId !== null && !isStr(r.sourceId)) bad('sourceId metin veya null olmalı')
+  if (!isStr(r.kind) || !(NOTE_KINDS as string[]).includes(r.kind)) bad('kind geçersiz')
+  if (!isStr(r.title)) bad('title metin olmalı')
+  if (!isStr(r.plainText)) bad('plainText metin olmalı')
+  if (r.pageStart !== undefined && !isNum(r.pageStart)) bad('pageStart sayı olmalı')
+  if (r.pageEnd !== undefined && !isNum(r.pageEnd)) bad('pageEnd sayı olmalı')
+  if (!isStrArr(r.tags)) bad('tags metin listesi olmalı')
+  if (!isStrArr(r.collectionIds)) bad('collectionIds metin listesi olmalı')
+  if (r.pdfAnchor !== undefined && !checkAnchor(r.pdfAnchor)) bad('pdfAnchor geçersiz')
+  if (!isNum(r.createdAt)) bad('createdAt sayı olmalı')
+  if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
+}
+
+function checkCollection(r: Rec, bad: (m: string) => void) {
+  if (!isStr(r.id) || !r.id) bad('id eksik veya geçersiz')
+  if (!isStr(r.name)) bad('name metin olmalı')
+  if (!isStr(r.color)) bad('color metin olmalı')
+  if (r.parentId !== null && !isStr(r.parentId)) bad('parentId metin veya null olmalı')
+  if (!isNum(r.createdAt)) bad('createdAt sayı olmalı')
+}
+
+function checkPdfFile(r: Rec, bad: (m: string) => void) {
+  if (!isStr(r.id) || !r.id) bad('id eksik veya geçersiz')
+  if (!isStr(r.name)) bad('name metin olmalı')
+  if (!isNum(r.size)) bad('size sayı olmalı')
+  if (r.pageCount !== undefined && !isNum(r.pageCount)) bad('pageCount sayı olmalı')
+  if (!isNum(r.createdAt)) bad('createdAt sayı olmalı')
+  if (!isStr(r.mimeType)) bad('mimeType metin olmalı')
+  if (r.blobBase64 !== undefined && (!isStr(r.blobBase64) || !BASE64_RE.test(r.blobBase64)))
+    bad('blobBase64 geçerli base64 olmalı')
+}
+
+function checkPageText(r: Rec, bad: (m: string) => void) {
+  if (!isStr(r.id) || !r.id) bad('id eksik veya geçersiz')
+  if (!isStr(r.fileId)) bad('fileId metin olmalı')
+  if (!isNum(r.page)) bad('page sayı olmalı')
+  if (!isStr(r.text)) bad('text metin olmalı')
+}
+
+const TABLES: { key: keyof BackupData; label: string; check: (r: Rec, bad: (m: string) => void) => void }[] = [
+  { key: 'sources', label: 'Kaynak', check: checkSource },
+  { key: 'notes', label: 'Not', check: checkNote },
+  { key: 'collections', label: 'Koleksiyon', check: checkCollection },
+  { key: 'pdfFiles', label: 'PDF dosyası', check: checkPdfFile },
+  { key: 'pdfPageTexts', label: 'PDF sayfa metni', check: checkPageText },
+]
+
+/**
+ * Strictly validates an already-parsed JSON value. Throws BackupValidationError listing
+ * all problems found (capped), otherwise returns it typed as BackupFile.
+ */
+export function validateBackup(raw: unknown): BackupFile {
+  if (!isObj(raw)) throw new BackupValidationError(['Dosya bir yedek nesnesi değil.'])
+  const problems = new Problems()
+  if (raw.app !== BACKUP_APP)
+    throw new BackupValidationError(['Bu dosya Akademik Not yedeği değil (app alanı uyuşmuyor).'])
+  if (raw.formatVersion !== BACKUP_FORMAT_VERSION) {
+    const v = raw.formatVersion
+    throw new BackupValidationError([
+      typeof v === 'number' && v > BACKUP_FORMAT_VERSION
+        ? `Yedek daha yeni bir sürümle oluşturulmuş (format ${v}). Uygulamayı güncelleyin.`
+        : `Desteklenmeyen yedek format sürümü: ${String(v)}.`,
+    ])
+  }
+  if (!isNum(raw.exportedAt)) problems.add('exportedAt sayı olmalı')
+  if (!isNum(raw.dbVersion)) problems.add('dbVersion sayı olmalı')
+  if (!isObj(raw.data)) {
+    problems.add('data alanı eksik')
+    throw new BackupValidationError(problems.result())
+  }
+  const data = raw.data
+  for (const t of TABLES) {
+    const arr = data[t.key]
+    if (!Array.isArray(arr)) {
+      problems.add(`data.${t.key} bir liste olmalı`)
+      continue
+    }
+    const seen = new Set<string>()
+    arr.forEach((item, i) => {
+      if (!isObj(item)) {
+        problems.add(`${t.label} #${i + 1}: nesne olmalı`)
+        return
+      }
+      const label = `${t.label} #${i + 1}${isStr(item.id) ? ` (${item.id.slice(0, 8)})` : ''}`
+      t.check(item, (m) => problems.add(`${label}: ${m}`))
+      if (isStr(item.id)) {
+        if (seen.has(item.id)) problems.add(`${label}: yinelenen id`)
+        seen.add(item.id)
+      }
+    })
+  }
+  const list = problems.result()
+  if (list.length) throw new BackupValidationError(list)
+  return raw as unknown as BackupFile
+}
+
+/** Parses JSON text then validates. Throws BackupValidationError with Turkish messages. */
+export function parseBackupText(text: string): BackupFile {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw new BackupValidationError(['Dosya geçerli bir JSON değil (bozuk veya eksik indirilmiş olabilir).'])
+  }
+  return validateBackup(raw)
+}
+
+/** Decodes PDF blobs. Must be done before opening DB transactions (async work would break them). */
+export function decodeBackup(file: BackupFile): DecodedBackup {
+  const d = file.data
+  return {
+    exportedAt: file.exportedAt,
+    dbVersion: file.dbVersion,
+    counts: {
+      sources: d.sources.length,
+      notes: d.notes.length,
+      collections: d.collections.length,
+      pdfFiles: d.pdfFiles.length,
+      pdfPageTexts: d.pdfPageTexts.length,
+    },
+    sources: d.sources,
+    notes: d.notes,
+    collections: d.collections,
+    pdfFiles: d.pdfFiles.map((p) => {
+      const { blobBase64, mimeType, ...meta } = p
+      return blobBase64 !== undefined ? { ...meta, blob: base64ToBlob(blobBase64, mimeType) } : { ...meta }
+    }),
+    pdfPageTexts: d.pdfPageTexts,
+  }
+}
+
