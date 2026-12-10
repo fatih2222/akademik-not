@@ -1,0 +1,145 @@
+import 'fake-indexeddb/auto'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { createNote, createSource, db, deleteNote, updateNote, updateSource } from '../../data'
+import { SearchIndex } from './searchIndex'
+
+let idx: SearchIndex
+
+async function fresh() {
+  await Promise.all([db.notes.clear(), db.sources.clear(), db.pdfPageTexts.clear(), db.collections.clear()])
+  idx?.destroy()
+  idx = new SearchIndex(db)
+}
+
+const titles = (q: string, extra = {}) =>
+  idx.search({ query: q, ...extra }).hits.map((h) => `${h.type}:${h.title}`)
+
+describe('SearchIndex', () => {
+  beforeEach(fresh)
+  afterAll(() => idx?.destroy())
+
+  it('finds Turkish variants regardless of case/diacritics', async () => {
+    await createNote({ title: 'Işık ve gölge', plainText: 'Platon mağara alegorisi' })
+    await createNote({ title: 'Başka', plainText: 'ŞEHİR ve ÇİÇEK' })
+    await idx.start()
+    for (const q of ['Işık', 'ışık', 'ISIK', 'isik', 'IŞIK']) expect(titles(q)).toEqual(['note:Işık ve gölge'])
+    expect(titles('sehir cicek')).toEqual(['note:Başka'])
+    expect(titles('ŞEHİR')).toEqual(['note:Başka'])
+    expect(titles('magara')).toEqual(['note:Işık ve gölge'])
+  })
+
+  it('supports prefix on the last term and fuzzy', async () => {
+    await createNote({ title: 'Eleştiri', plainText: 'saf akıl eleştirisi' })
+    await idx.start()
+    expect(titles('saf ele')).toHaveLength(1)
+    expect(titles('elestri')).toHaveLength(1) // typo
+    expect(titles('ele saf')).toHaveLength(0) // prefix only on last term; 'ele' alone is no whole word (len<4 => no fuzzy)
+  })
+
+  it('AND semantics', async () => {
+    await createNote({ title: 'a1', plainText: 'kant ahlak' })
+    await createNote({ title: 'a2', plainText: 'kant bilgi' })
+    await idx.start()
+    expect(titles('kant ahlak')).toEqual(['note:a1'])
+    expect(titles('kant')).toHaveLength(2)
+  })
+
+  it('finds notes through the source title and authors', async () => {
+    const src = await createSource({ title: 'Saf Aklın Eleştirisi', authors: ['Immanuel Kant'] })
+    await createNote({ title: 'Not 1', plainText: 'zaman uzay', sourceId: src.id, pageStart: 42 })
+    await idx.start()
+    const hits = idx.search({ query: "Kant'ın" }).hits
+    expect(hits.map((h) => h.type).sort()).toEqual(['note', 'source'])
+    const note = hits.find((h) => h.type === 'note')!
+    expect(note.sourceTitle).toBe('Saf Aklın Eleştirisi')
+    expect(note.page).toBe(42)
+    expect(note.link).toMatch(/^\/notes\//)
+    expect(titles('aklin elestirisi')).toHaveLength(2)
+    expect(titles('s. 42')).toContain('note:Not 1')
+  })
+
+  it('searches PDF page texts and maps them to the source', async () => {
+    const src = await createSource({ type: 'pdf', title: 'Makale', pdfFileId: 'f1' })
+    await db.pdfPageTexts.bulkPut([
+      { id: 'f1:1', fileId: 'f1', page: 1, text: 'Giriş bölümü' },
+      { id: 'f1:2', fileId: 'f1', page: 2, text: 'Işığın hızı sabittir' },
+    ])
+    await idx.start()
+    const hits = idx.search({ query: 'isigin' }).hits
+    expect(hits).toHaveLength(1)
+    expect(hits[0].type).toBe('pdf')
+    expect(hits[0].link).toBe('/pdf/f1?page=2')
+    expect(hits[0].sourceId).toBe(src.id)
+    expect(hits[0].page).toBe(2)
+  })
+
+  it('quoted phrases post-filter', async () => {
+    await createNote({ title: 'p1', plainText: 'saf akıl nedir' })
+    await createNote({ title: 'p2', plainText: 'saf bir akıl' })
+    await idx.start()
+    expect(titles('saf akil')).toHaveLength(2)
+    expect(titles('"saf akıl"')).toEqual(['note:p1'])
+    expect(titles('"SAF AKIL" nedir')).toEqual(['note:p1'])
+  })
+
+  it('filters work and an empty query browses recent notes', async () => {
+    const src = await createSource({ title: 'Kitap', tags: ['felsefe'] })
+    const a = await createNote({ title: 'Alfa', kind: 'quote', sourceId: src.id, tags: ['x'] })
+    await createNote({ title: 'Beta', kind: 'thought', tags: ['y'] })
+    await updateNote(a.id, { title: 'Alfa' })
+    await idx.start()
+    const all = idx.search({ query: '' })
+    expect(all.isBrowse).toBe(true)
+    expect(all.hits.map((h) => h.title).sort()).toEqual(['Alfa', 'Beta'])
+    expect(idx.search({ query: '', kind: 'quote' }).hits.map((h) => h.title)).toEqual(['Alfa'])
+    expect(idx.search({ query: '', tag: 'y' }).hits.map((h) => h.title)).toEqual(['Beta'])
+    expect(idx.search({ query: '', sourceId: src.id }).hits.map((h) => h.type).sort()).toEqual(['note', 'source'])
+    expect(titles('alfa', { kind: 'thought' })).toEqual([])
+  })
+
+  it('keeps itself fresh on create/update/delete', async () => {
+    await idx.start()
+    const src = await createSource({ title: 'Eski ad', authors: ['Hegel'] })
+    const n = await createNote({ title: 'Yeni', plainText: 'diyalektik', sourceId: src.id })
+    await idx.flush()
+    expect(titles('diyalektik')).toEqual(['note:Yeni'])
+    expect(titles('hegel')).toHaveLength(2)
+
+    await updateNote(n.id, { plainText: 'ontoloji' })
+    await idx.flush()
+    expect(titles('diyalektik')).toEqual([])
+    expect(titles('ontoloji')).toEqual(['note:Yeni'])
+
+    await updateSource(src.id, { authors: ['Marx'] })
+    await idx.flush()
+    expect(titles('hegel')).toEqual([])
+    expect(titles('marx')).toHaveLength(2)
+
+    await deleteNote(n.id)
+    await db.pdfPageTexts.put({ id: 'z:1', fileId: 'z', page: 1, text: 'sonradan eklendi' })
+    await idx.flush()
+    expect(titles('ontoloji')).toEqual([])
+    expect(titles('sonradan')).toHaveLength(1)
+  })
+
+  it('reconcile rebuilds when counts diverge', async () => {
+    await idx.start()
+    await db.notes.put({
+      id: 'raw', sourceId: null, kind: 'free', title: 'Gizli', content: null, plainText: '', tags: [], collectionIds: [], createdAt: 1, updatedAt: 1,
+    })
+    // simulate a missed hook
+    idx.destroy()
+    await idx.reconcile()
+    expect(titles('gizli')).toEqual(['note:Gizli'])
+  })
+
+  it('builds ~3000 pdf pages', async () => {
+    const rows = Array.from({ length: 3000 }, (_, i) => ({
+      id: `f:${i}`, fileId: 'f', page: i + 1, text: `sayfa ${i} metin ${i === 1234 ? 'nadirkelime' : 'ortak'} ` + 'lorem ipsum '.repeat(30),
+    }))
+    await db.pdfPageTexts.bulkPut(rows)
+    await idx.start()
+    expect(idx.getStatus()).toBe('ready')
+    expect(titles('nadirkelime')).toHaveLength(1)
+  }, 30000)
+})
