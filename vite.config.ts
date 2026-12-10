@@ -1,32 +1,63 @@
+import { copyFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vitest/config'
+import { defineConfig, type Plugin } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// GitHub Pages has no rewrites: serve index.html as 404.html for SPA deep links
+// and disable Jekyll processing.
+function githubPagesPlugin(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'github-pages-spa',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir)
+    },
+    closeBundle() {
+      copyFileSync(resolve(outDir, 'index.html'), resolve(outDir, '404.html'))
+      writeFileSync(resolve(outDir, '.nojekyll'), '')
+    },
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? '/akademik-not/' : '/',
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+        navigateFallback: 'index.html',
       },
       manifest: {
         name: 'Akademik Not',
         short_name: 'Akademik Not',
-        description: 'Kitap ve PDF notlarınızı düzenli tutun.',
+        description: 'Kitap ve PDF notların, düzenli ve kolay bulunur',
         lang: 'tr',
-        theme_color: '#2f5d62',
-        background_color: '#faf8f4',
+        start_url: './',
+        scope: './',
         display: 'standalone',
-        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        theme_color: '#faf8f4',
+        background_color: '#faf8f4',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
     }),
+    githubPagesPlugin(),
   ],
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
   },
-})
+}))
