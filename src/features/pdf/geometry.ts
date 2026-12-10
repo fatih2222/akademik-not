@@ -68,6 +68,40 @@ export function mergeLineRects(rects: PdfRect[], minSize = 0.0005): PdfRect[] {
   return out.sort((a, b) => a.y - b.y || a.x - b.x)
 }
 
+/** Client point -> 0..1 coordinates relative to the page box (null for a degenerate page). */
+export function clientPointToPage(
+  clientX: number,
+  clientY: number,
+  page: BoxLike,
+): { x: number; y: number } | null {
+  if (page.width <= 0 || page.height <= 0) return null
+  return {
+    x: (clientX - page.left) / page.width,
+    y: (clientY - page.top) / page.height,
+  }
+}
+
+/** A clickable region on a page, identified by the note it belongs to. */
+export interface HitTarget {
+  id: string
+  rects: PdfRect[]
+}
+
+/**
+ * Returns the id of the topmost target whose rect contains the normalized point,
+ * or null. Later targets are drawn on top, so they win.
+ */
+export function hitTestRects(point: { x: number; y: number }, targets: HitTarget[]): string | null {
+  for (let t = targets.length - 1; t >= 0; t--) {
+    for (const r of targets[t].rects) {
+      if (point.x >= r.x && point.x <= r.x + r.w && point.y >= r.y && point.y <= r.y + r.h) {
+        return targets[t].id
+      }
+    }
+  }
+  return null
+}
+
 /** Client rects (e.g. from Range.getClientRects) -> merged, normalized page rects. */
 export function clientRectsToPageRects(clientRects: BoxLike[], page: BoxLike): PdfRect[] {
   const normalized: PdfRect[] = []

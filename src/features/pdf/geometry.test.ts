@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { clientRectsToPageRects, mergeLineRects, normalizeRect } from './geometry'
+import {
+  clientPointToPage,
+  clientRectsToPageRects,
+  hitTestRects,
+  mergeLineRects,
+  normalizeRect,
+} from './geometry'
 
 const page = { left: 100, top: 200, width: 400, height: 800 }
 
@@ -63,5 +69,48 @@ describe('clientRectsToPageRects', () => {
     )
     expect(out).toHaveLength(1)
     expect(out[0].w).toBeCloseTo(0.5)
+  })
+})
+
+describe('clientPointToPage', () => {
+  it('maps a client point to 0..1 page coordinates', () => {
+    const p = clientPointToPage(300, 600, page)
+    expect(p!.x).toBeCloseTo(0.5)
+    expect(p!.y).toBeCloseTo(0.5)
+  })
+  it('returns out-of-range values for points outside the page', () => {
+    const p = clientPointToPage(50, 1100, page)
+    expect(p!.x).toBeLessThan(0)
+    expect(p!.y).toBeGreaterThan(1)
+  })
+  it('returns null for a degenerate page', () => {
+    expect(clientPointToPage(1, 1, { ...page, height: 0 })).toBeNull()
+  })
+})
+
+describe('hitTestRects', () => {
+  const a = { id: 'a', rects: [{ x: 0.1, y: 0.1, w: 0.2, h: 0.05 }] }
+  const b = {
+    id: 'b',
+    rects: [
+      { x: 0.1, y: 0.3, w: 0.2, h: 0.05 },
+      { x: 0.1, y: 0.5, w: 0.2, h: 0.05 },
+    ],
+  }
+  it('finds the target whose rect contains the point', () => {
+    expect(hitTestRects({ x: 0.2, y: 0.12 }, [a, b])).toBe('a')
+    expect(hitTestRects({ x: 0.2, y: 0.52 }, [a, b])).toBe('b')
+  })
+  it('returns null outside every rect', () => {
+    expect(hitTestRects({ x: 0.5, y: 0.5 }, [a, b])).toBeNull()
+    expect(hitTestRects({ x: 0.2, y: 0.12 }, [])).toBeNull()
+  })
+  it('treats rect edges as inside', () => {
+    expect(hitTestRects({ x: 0.1, y: 0.1 }, [a])).toBe('a')
+    expect(hitTestRects({ x: 0.3, y: 0.15 }, [a])).toBe('a')
+  })
+  it('prefers the later (topmost) target on overlap', () => {
+    const c = { id: 'c', rects: [{ x: 0.15, y: 0.1, w: 0.3, h: 0.05 }] }
+    expect(hitTestRects({ x: 0.2, y: 0.12 }, [a, c])).toBe('c')
   })
 })

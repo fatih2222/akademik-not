@@ -46,6 +46,7 @@ export function TagInput({ value, onChange, placeholder = 'Etiket ekle…' }: Pr
       ))}
       <input
         className={styles.input}
+        aria-label={placeholder}
         list={listId}
         value={text}
         placeholder={placeholder}

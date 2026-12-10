@@ -201,15 +201,11 @@
 
 .hl {
   position: absolute;
-  pointer-events: auto;
-  cursor: pointer;
+  /* Clicks pass through to the text layer; PdfPageView hit-tests highlights itself. */
+  pointer-events: none;
   opacity: 0.4;
   mix-blend-mode: multiply;
   border-radius: 2px;
-}
-
-.hl:hover {
-  opacity: 0.65;
 }
 
 .placeholderLabel {

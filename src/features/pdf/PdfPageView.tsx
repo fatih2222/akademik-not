@@ -1,6 +1,7 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import type { Note } from '../../data'
+import { clientPointToPage, hitTestRects, type HitTarget } from './geometry'
 import styles from './PdfViewer.module.css'
 
 /** Max canvas pixels (iOS Safari limit is ~16.7M). */
@@ -32,6 +33,44 @@ function PdfPageViewImpl({
   const canvasHostRef = useRef<HTMLDivElement>(null)
   const textHostRef = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(false)
+  const hoveredId = useRef<string | null>(null)
+
+  // Highlight rects are pointer-events: none so the text layer underneath stays
+  // selectable; clicks are hit-tested here instead. Only used when no selection exists.
+  const hitHighlight = (e: MouseEvent<HTMLDivElement>): string | null => {
+    const el = pageRef.current
+    if (!el) return null
+    const point = clientPointToPage(e.clientX, e.clientY, el.getBoundingClientRect())
+    if (!point) return null
+    const targets: HitTarget[] = highlights.flatMap((n) =>
+      n.pdfAnchor ? [{ id: n.id, rects: n.pdfAnchor.rects }] : [],
+    )
+    return hitTestRects(point, targets)
+  }
+
+  const onPageClick = (e: MouseEvent<HTMLDivElement>) => {
+    const sel = window.getSelection()
+    if (sel && !sel.isCollapsed) return
+    const id = hitHighlight(e)
+    if (id) onHighlightClick?.(id)
+  }
+
+  // Native title tooltip only while hovering a highlight (set on the page container).
+  const onPageMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    const id = hitHighlight(e)
+    if (id === hoveredId.current) return
+    hoveredId.current = id
+    const el = pageRef.current
+    if (!el) return
+    const note = id ? highlights.find((n) => n.id === id) : undefined
+    if (note) {
+      el.title = note.title || note.pdfAnchor?.selectedText || 'Vurgu'
+      el.style.cursor = 'pointer'
+    } else {
+      el.removeAttribute('title')
+      el.style.cursor = ''
+    }
+  }
 
   // Track whether the page is within ~1.5 viewports of the scroll area.
   useEffect(() => {
@@ -122,6 +161,8 @@ function PdfPageViewImpl({
       className={styles.page}
       data-page-number={pageNumber}
       style={{ width: baseWidth * scale, height: baseHeight * scale }}
+      onClick={onPageClick}
+      onMouseMove={onPageMouseMove}
     >
       <div ref={canvasHostRef} className={styles.canvasHost} />
       <div ref={textHostRef} className={styles.canvasHost} data-text-layer="" />
@@ -133,7 +174,6 @@ function PdfPageViewImpl({
               className={styles.hl}
               role="button"
               aria-label={note.title || 'Vurgu'}
-              title={note.title || note.pdfAnchor?.selectedText}
               style={{
                 left: `${r.x * 100}%`,
                 top: `${r.y * 100}%`,
@@ -141,7 +181,6 @@ function PdfPageViewImpl({
                 height: `${r.h * 100}%`,
                 background: note.pdfAnchor?.color,
               }}
-              onClick={() => onHighlightClick?.(note.id)}
             />
           )),
         )}

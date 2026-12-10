@@ -23,6 +23,7 @@ export function CollectionsPage() {
           className="input"
           style={{ flex: 1, minWidth: 180 }}
           placeholder="Yeni koleksiyon adı"
+          aria-label="Yeni koleksiyon adı"
           value={name}
           onChange={(e) => setName(e.target.value)}
         />

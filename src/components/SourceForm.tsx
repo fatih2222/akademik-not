@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { SOURCE_TYPES, SOURCE_TYPE_LABELS, type Source, type SourceType } from '../data'
 import { parseList, parsePositiveInt } from '../lib/format'
 import { TagInput } from './TagInput'
@@ -21,6 +21,7 @@ interface Props {
 }
 
 export function SourceForm({ initial, submitLabel, onSubmit, onCancel }: Props) {
+  const uid = useId()
   const [type, setType] = useState<SourceType>(initial?.type ?? 'book')
   const [title, setTitle] = useState(initial?.title ?? '')
   const [authors, setAuthors] = useState(initial?.authors.join(', ') ?? '')
@@ -45,9 +46,10 @@ export function SourceForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
 
   return (
     <form onSubmit={submit} className="card" style={{ display: 'grid', gap: 'var(--space-3)' }}>
-      <label className="field">
+      <label className="field" htmlFor={`${uid}-type`}>
         Tür
         <select
+          id={`${uid}-type`}
           className="select"
           value={type}
           disabled={initial?.type === 'pdf'}
@@ -60,31 +62,32 @@ export function SourceForm({ initial, submitLabel, onSubmit, onCancel }: Props) 
           ))}
         </select>
       </label>
-      <label className="field">
+      <label className="field" htmlFor={`${uid}-title`}>
         Başlık *
-        <input className="input" value={title} required onChange={(e) => setTitle(e.target.value)} />
+        <input id={`${uid}-title`} className="input" value={title} required onChange={(e) => setTitle(e.target.value)} />
       </label>
-      <label className="field">
+      <label className="field" htmlFor={`${uid}-authors`}>
         Yazarlar (virgülle ayırın)
-        <input className="input" value={authors} onChange={(e) => setAuthors(e.target.value)} />
+        <input id={`${uid}-authors`} className="input" value={authors} onChange={(e) => setAuthors(e.target.value)} />
       </label>
       <div className="row">
-        <label className="field" style={{ flex: 1, minWidth: 100 }}>
+        <label className="field" style={{ flex: 1, minWidth: 100 }} htmlFor={`${uid}-year`}>
           Yıl
           <input
+            id={`${uid}-year`}
             className="input"
             inputMode="numeric"
             value={year}
             onChange={(e) => setYear(e.target.value)}
           />
         </label>
-        <label className="field" style={{ flex: 2, minWidth: 160 }}>
+        <label className="field" style={{ flex: 2, minWidth: 160 }} htmlFor={`${uid}-publisher`}>
           Yayınevi
-          <input className="input" value={publisher} onChange={(e) => setPublisher(e.target.value)} />
+          <input id={`${uid}-publisher`} className="input" value={publisher} onChange={(e) => setPublisher(e.target.value)} />
         </label>
-        <label className="field" style={{ flex: 2, minWidth: 160 }}>
+        <label className="field" style={{ flex: 2, minWidth: 160 }} htmlFor={`${uid}-isbn`}>
           ISBN
-          <input className="input" value={isbn} onChange={(e) => setIsbn(e.target.value)} />
+          <input id={`${uid}-isbn`} className="input" value={isbn} onChange={(e) => setIsbn(e.target.value)} />
         </label>
       </div>
       <div className="field">

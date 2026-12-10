@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { TagInput } from '../components/TagInput'
 import { NoteEditor } from '../features/editor'
@@ -41,6 +41,7 @@ function NoteForm({ initial }: { initial: Note }) {
   const navigate = useNavigate()
   const sources = useSources()
   const collections = useCollections()
+  const uid = useId()
 
   // Local draft: the source of truth while editing. DB is written via debounced autosave.
   const [title, setTitle] = useState(initial.title)
@@ -116,9 +117,10 @@ function NoteForm({ initial }: { initial: Note }) {
       />
 
       <div className={styles.meta}>
-        <label className="field">
+        <label className="field" htmlFor={`${uid}-kind`}>
           Tür
           <select
+            id={`${uid}-kind`}
             className="select"
             value={kind}
             onChange={(e) => {
@@ -134,9 +136,10 @@ function NoteForm({ initial }: { initial: Note }) {
             ))}
           </select>
         </label>
-        <label className="field">
+        <label className="field" htmlFor={`${uid}-source`}>
           Kaynak
           <select
+            id={`${uid}-source`}
             className="select"
             value={sourceId ?? ''}
             onChange={(e) => {
@@ -153,9 +156,10 @@ function NoteForm({ initial }: { initial: Note }) {
             ))}
           </select>
         </label>
-        <label className="field">
+        <label className="field" htmlFor={`${uid}-page-start`}>
           Sayfa (başlangıç)
           <input
+            id={`${uid}-page-start`}
             className="input"
             inputMode="numeric"
             value={pageStart}
@@ -165,9 +169,10 @@ function NoteForm({ initial }: { initial: Note }) {
             }}
           />
         </label>
-        <label className="field">
+        <label className="field" htmlFor={`${uid}-page-end`}>
           Sayfa (bitiş)
           <input
+            id={`${uid}-page-end`}
             className="input"
             inputMode="numeric"
             value={pageEnd}

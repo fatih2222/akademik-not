@@ -1,15 +1,22 @@
+import { Suspense, lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
-import { SearchPage } from '../features/search'
 import { Layout } from '../components/Layout'
 import { NotesPage } from '../pages/NotesPage'
 import { SourcesPage } from '../pages/SourcesPage'
 import { SourceDetailPage } from '../pages/SourceDetailPage'
-import { NotePage } from '../pages/NotePage'
 import { CollectionsPage } from '../pages/CollectionsPage'
 import { CollectionDetailPage } from '../pages/CollectionDetailPage'
 import { TagPage } from '../pages/TagPage'
-import { PdfPage } from '../pages/PdfPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
+
+// Heavy routes are code-split so the main bundle stays small (pdf.js, TipTap, search).
+const NotePage = lazy(() => import('../pages/NotePage').then((m) => ({ default: m.NotePage })))
+const PdfPage = lazy(() => import('../pages/PdfPage').then((m) => ({ default: m.PdfPage })))
+const SearchPage = lazy(() =>
+  import('../features/search').then((m) => ({ default: m.SearchPage })),
+)
+
+const fallback = <div className="page muted">Yükleniyor…</div>
 
 export function App() {
   return (
@@ -18,16 +25,32 @@ export function App() {
         <Route index element={<NotesPage />} />
         <Route path="sources" element={<SourcesPage />} />
         <Route path="sources/:id" element={<SourceDetailPage />} />
-        <Route path="notes/:id" element={<NotePage />} />
+        <Route
+          path="notes/:id"
+          element={
+            <Suspense fallback={fallback}>
+              <NotePage />
+            </Suspense>
+          }
+        />
         <Route path="collections" element={<CollectionsPage />} />
         <Route path="collections/:id" element={<CollectionDetailPage />} />
         <Route path="tags/:tag" element={<TagPage />} />
-        <Route path="pdf/:fileId" element={<PdfPage />} />
+        <Route
+          path="pdf/:fileId"
+          element={
+            <Suspense fallback={fallback}>
+              <PdfPage />
+            </Suspense>
+          }
+        />
         <Route
           path="search"
           element={
             <div className="page">
-              <SearchPage />
+              <Suspense fallback={fallback}>
+                <SearchPage />
+              </Suspense>
             </div>
           }
         />
