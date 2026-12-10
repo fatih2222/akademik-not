@@ -1,0 +1,76 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  padding: 3px var(--space-2);
+  letter-spacing: 0.01em;
+}
+.md {
+  min-height: 22px;
+}
+.sm {
+  padding: 1px 6px;
+  font-size: 0.6875rem;
+}
+.count {
+  min-width: 22px;
+  justify-content: center;
+  padding: 1px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.neutral {
+  background: var(--color-surface-alt);
+  color: var(--color-text-muted);
+  border-color: var(--color-border);
+}
+.primary {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.accent {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.success {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.danger {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+.info {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+.custom {
+  background: color-mix(in srgb, var(--badge-color) 16%, var(--color-surface));
+  color: color-mix(in srgb, var(--badge-color) 75%, var(--color-text));
+  border-color: color-mix(in srgb, var(--badge-color) 30%, transparent);
+}
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin: -2px -4px -2px 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  opacity: 0.7;
+}
+.remove:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentcolor 15%, transparent);
+}

@@ -1,0 +1,24 @@
+.tip {
+  position: fixed;
+  z-index: var(--z-tooltip);
+  max-width: 260px;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-bg);
+  background: var(--color-text);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: fade var(--duration-fast) var(--ease);
+}
+.tip[data-side='top'] {
+  transform: translate(-50%, -100%);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}

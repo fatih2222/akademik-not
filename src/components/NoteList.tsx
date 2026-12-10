@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { NOTE_KINDS, NOTE_KIND_LABELS, useSources, type Note, type NoteKind } from '../data'
 import { formatPages, snippet } from '../lib/format'
+import { Badge, Card, Chip, EmptyState, NotesIcon, Skeleton, type BadgeTone } from './ui'
 import styles from './NoteList.module.css'
 
 interface Props {
@@ -11,37 +11,47 @@ interface Props {
   hideSource?: boolean
 }
 
+const KIND_TONES: Record<NoteKind, BadgeTone> = {
+  quote: 'accent',
+  thought: 'info',
+  summary: 'success',
+  free: 'neutral',
+}
+
 export function NoteList({ notes, emptyText = 'Henüz not yok.', hideSource }: Props) {
   const sources = useSources()
   const [kind, setKind] = useState<NoteKind | 'all'>('all')
   const sourceTitle = new Map((sources ?? []).map((s) => [s.id, s.title]))
 
-  if (notes === undefined) return <p className="muted">Yükleniyor…</p>
+  if (notes === undefined) {
+    return (
+      <div className={styles.list} role="status" aria-label="Yükleniyor">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} height={92} />
+        ))}
+      </div>
+    )
+  }
   const shown = kind === 'all' ? notes : notes.filter((n) => n.kind === kind)
 
   return (
     <div>
-      <div className={`row ${styles.filters}`} role="group" aria-label="Not türü filtresi">
-        <button
-          type="button"
-          className={`chip ${kind === 'all' ? 'chip-active' : ''}`}
-          onClick={() => setKind('all')}
-        >
+      <div className={styles.filters} role="group" aria-label="Not türü filtresi">
+        <Chip selected={kind === 'all'} onClick={() => setKind('all')}>
           Tümü
-        </button>
+        </Chip>
         {NOTE_KINDS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            className={`chip ${kind === k ? 'chip-active' : ''}`}
-            onClick={() => setKind(k)}
-          >
+          <Chip key={k} selected={kind === k} onClick={() => setKind(k)}>
             {NOTE_KIND_LABELS[k]}
-          </button>
+          </Chip>
         ))}
       </div>
       {shown.length === 0 ? (
-        <div className="empty">{notes.length === 0 ? emptyText : 'Bu türde not yok.'}</div>
+        <EmptyState
+          icon={NotesIcon}
+          title={notes.length === 0 ? emptyText : 'Bu türde not yok.'}
+          compact
+        />
       ) : (
         <ul className={styles.list}>
           {shown.map((n) => {
@@ -49,22 +59,24 @@ export function NoteList({ notes, emptyText = 'Henüz not yok.', hideSource }: P
             const src = n.sourceId ? sourceTitle.get(n.sourceId) : undefined
             return (
               <li key={n.id}>
-                <Link to={`/notes/${n.id}`} className={`card ${styles.item}`}>
+                <Card to={`/notes/${n.id}`} className={styles.item}>
                   <div className={styles.top}>
-                    <span className={`chip ${styles.kind}`}>{NOTE_KIND_LABELS[n.kind]}</span>
+                    <Badge tone={KIND_TONES[n.kind]} className={styles.kind}>
+                      {NOTE_KIND_LABELS[n.kind]}
+                    </Badge>
                     <span className={styles.title}>{n.title || 'Başlıksız not'}</span>
                   </div>
                   {n.plainText && <p className={styles.snippet}>{snippet(n.plainText)}</p>}
-                  <div className={`${styles.meta} muted`}>
-                    {!hideSource && src && <span>{src}</span>}
+                  <div className={styles.meta}>
+                    {!hideSource && src && <span className={styles.src}>{src}</span>}
                     {pages && <span>{pages}</span>}
                     {n.tags.map((t) => (
-                      <span key={t} className="chip chip-tag">
+                      <Chip key={t} tag size="sm">
                         {t}
-                      </span>
+                      </Chip>
                     ))}
                   </div>
-                </Link>
+                </Card>
               </li>
             )
           })}

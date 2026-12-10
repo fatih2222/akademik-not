@@ -6,12 +6,34 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Kitap ve PDF notların, düzenli ve kolay bulunur" />
-    <meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1c1d1c" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f4ee" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Akademik Not" />
     <title>Akademik Not</title>
+    <script>
+      // Apply theme + UI scale before first paint (no flash). Keep in sync with
+      // src/components/preferences/preferences.ts (storage key + colors).
+      ;(function () {
+        try {
+          var p = JSON.parse(localStorage.getItem('akademik-not:prefs') || '{}')
+          var theme = p.theme || 'system'
+          if (theme === 'system') {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
+          var root = document.documentElement
+          root.setAttribute('data-theme', theme)
+          root.setAttribute('data-scale', p.scale || 'normal')
+          var colors = { light: '#f7f4ee', sepia: '#f1e7d2', dark: '#161817' }
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', colors[theme] || colors.light)
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light')
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

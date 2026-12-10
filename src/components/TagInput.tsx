@@ -1,5 +1,6 @@
 import { useId, useState, type KeyboardEvent } from 'react'
 import { useAllTags } from '../data'
+import { Chip } from './ui'
 import styles from './TagInput.module.css'
 
 interface Props {
@@ -32,17 +33,9 @@ export function TagInput({ value, onChange, placeholder = 'Etiket ekle…' }: Pr
   return (
     <div className={styles.box}>
       {value.map((t) => (
-        <span key={t} className="chip chip-tag">
+        <Chip key={t} tag size="sm" onRemove={() => onChange(value.filter((x) => x !== t))} removeLabel={`${t} etiketini kaldır`}>
           {t}
-          <button
-            type="button"
-            className={styles.remove}
-            aria-label={`${t} etiketini kaldır`}
-            onClick={() => onChange(value.filter((x) => x !== t))}
-          >
-            ×
-          </button>
-        </span>
+        </Chip>
       ))}
       <input
         className={styles.input}

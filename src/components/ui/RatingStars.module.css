@@ -1,0 +1,23 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.btn {
+  display: inline-flex;
+  padding: 4px;
+  margin: -4px -2px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.star {
+  color: var(--color-border-strong);
+  fill: transparent;
+  transition: color var(--duration-fast) var(--ease);
+}
+.filled {
+  color: var(--color-accent);
+  fill: var(--color-accent);
+}

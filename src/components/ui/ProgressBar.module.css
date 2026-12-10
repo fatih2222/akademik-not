@@ -1,0 +1,38 @@
+.wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.track {
+  flex: 1;
+  overflow: hidden;
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius-full);
+}
+.md {
+  height: 8px;
+}
+.sm {
+  height: 4px;
+}
+.bar {
+  height: 100%;
+  border-radius: inherit;
+  transition: width var(--duration) var(--ease);
+}
+.primary {
+  background: var(--color-primary);
+}
+.accent {
+  background: var(--color-accent);
+}
+.success {
+  background: var(--color-success);
+}
+.value {
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  min-width: 3ch;
+  text-align: right;
+}

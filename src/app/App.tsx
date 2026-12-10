@@ -8,6 +8,8 @@ import { CollectionsPage } from '../pages/CollectionsPage'
 import { CollectionDetailPage } from '../pages/CollectionDetailPage'
 import { TagPage } from '../pages/TagPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
+import { Page, Spinner } from '../components/ui'
+import { HomePlaceholder, TrashPlaceholder } from './placeholders'
 
 // Heavy routes are code-split so the main bundle stays small (pdf.js, TipTap, search).
 const NotePage = lazy(() => import('../pages/NotePage').then((m) => ({ default: m.NotePage })))
@@ -17,16 +19,24 @@ const SearchPage = lazy(() =>
 )
 
 const SettingsPage = lazy(() =>
-  import("../features/backup").then((m) => ({ default: m.SettingsPage })),
+  import('../features/backup').then((m) => ({ default: m.SettingsPage })),
 )
 
-const fallback = <div className="page muted">Yükleniyor…</div>
+const DevUiGallery = lazy(() => import('./DevUiGallery').then((m) => ({ default: m.DevUiGallery })))
+
+const fallback = (
+  <Page>
+    <Spinner label="Yükleniyor" />
+  </Page>
+)
 
 export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<NotesPage />} />
+        <Route index element={<HomePlaceholder />} />
+        <Route path="notes" element={<NotesPage />} />
+        <Route path="trash" element={<TrashPlaceholder />} />
         <Route path="sources" element={<SourcesPage />} />
         <Route path="sources/:id" element={<SourceDetailPage />} />
         <Route
@@ -63,6 +73,14 @@ export function App() {
           element={
             <Suspense fallback={fallback}>
               <SettingsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="dev/ui"
+          element={
+            <Suspense fallback={fallback}>
+              <DevUiGallery />
             </Suspense>
           }
         />

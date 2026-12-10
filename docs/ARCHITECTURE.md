@@ -53,42 +53,67 @@ Pages and shell import features ONLY via `src/features/<name>/index.ts`. Feature
 
 ```ts
 type SourceType = 'book' | 'pdf' | 'article' | 'other'
-interface Source { id; type: SourceType; title; authors: string[]; year?; publisher?; isbn?;
-  tags: string[]; collectionIds: string[]; pdfFileId?; createdAt: number; updatedAt: number }
+type ReadingStatus = 'to-read' | 'reading' | 'finished' | 'abandoned'   // Okunacak, Okunuyor, Bitti, Yarım bırakıldı
+interface Source { id; type; title; authors: string[]; year?; publisher?; isbn?; tags; collectionIds; pdfFileId?; createdAt; updatedAt
+  // library (v2): status? currentPage? totalPages? startedAt? finishedAt? rating?(1-5) favorite? coverColor? hasCover?
+  // bibliographic (v2): subtitle? translators?[] editors?[] edition? city? language? journal? volume? issue? pages? doi? url? accessedAt? originalYear?
+  deletedAt?: number | null }                      // trash
 
 type NoteKind = 'quote' | 'thought' | 'summary' | 'free'   // labels: Alıntı, Düşünce, Özet, Serbest
-interface PdfAnchor { page: number /* 1-based */; rects: {x;y;w;h: number}[] /* x,y,w,h normalized 0..1 of page */; selectedText: string; color: string }
-interface Note { id; sourceId: string | null; kind; title; content: unknown /* editor JSON, owned by editor */;
-  plainText: string /* search */; pageStart?; pageEnd?; tags: string[]; collectionIds: string[];
-  pdfAnchor?: PdfAnchor; createdAt; updatedAt }
+interface PdfAnchor { page; rects: {x;y;w;h}[] /* normalized 0..1 */; selectedText; color }
+interface Note { id; sourceId: string | null; kind; title; content: unknown; plainText; pageStart?; pageEnd?; tags; collectionIds; pdfAnchor?;
+  createdAt; updatedAt; pinned?; deletedAt?: number | null; trashedWithSourceId?: string; detachedFromSourceId?: string }
 interface Collection { id; name; color; parentId: string | null; createdAt }
 interface PdfFile { id; name; size; blob: Blob; pageCount?; createdAt }
-interface PdfPageText { id /* `${fileId}:${page}` */; fileId; page /* 1-based */; text }
+interface PdfPageText { id /* `${fileId}:${page}` */; fileId; page; text }
+interface CoverRecord { sourceId /* primary key */; blob: Blob; updatedAt }          // covers live outside `sources` to keep lists light
+interface Deletion { id /* `${table}:${recordId}` */; table: 'notes'|'sources'|'collections'; recordId; deletedAt }   // tombstone
 ```
-(See the file for the exact `PdfRect` shape `{x,y,w,h}`; also exports `NOTE_KIND_LABELS`, `SOURCE_TYPE_LABELS`, `NOTE_KINDS`, `SOURCE_TYPES`.)
+Also exports `NOTE_KIND_LABELS`, `SOURCE_TYPE_LABELS`, `READING_STATUS_LABELS`, `NOTE_KINDS`, `SOURCE_TYPES`, `READING_STATUSES`.
 
-### Dexie schema (`src/data/db.ts`, DB name `akademik-not`, version 1)
+### Dexie schema (`src/data/db.ts`, DB name `akademik-not`, version 2)
 
 | table | indexes |
 | --- | --- |
-| notes | `id, sourceId, kind, *tags, *collectionIds, createdAt, updatedAt` |
-| sources | `id, type, title, *authors, *tags, *collectionIds, updatedAt` |
+| notes | `id, sourceId, kind, *tags, *collectionIds, createdAt, updatedAt, deletedAt` |
+| sources | `id, type, title, *authors, *tags, *collectionIds, updatedAt, status, deletedAt` |
 | collections | `id, name, parentId` |
 | pdfFiles | `id, name` |
 | pdfPageTexts | `id, fileId, page` |
+| covers | `sourceId` |
+| deletions | `id, table, deletedAt` |
 
-Schema changes require a new `db.version(n)` (only the data owner does that).
+Booleans (`favorite`, `pinned`) are not indexable: filter in JS. `deletedAt: null` rows are simply absent from the `deletedAt` index, so `where('deletedAt').above(0)` lists the trash.
 
-### Repo (`src/data/repo.ts`) and hooks (`src/data/hooks.ts`)
+**Migration v1 -> v2** (`.upgrade()`): sources get `status:'to-read', favorite:false, hasCover:false, coverColor (from title), deletedAt:null`; notes get `pinned:false, deletedAt:null`. `updatedAt` is NOT bumped (no cross-device churn). All v1 data is kept as is. Schema changes require a new `db.version(n)` (only the data owner does that); always keep old versions declared.
+
+### Trash, tombstones, empty notes
+
+- **Soft delete**: `trashNote`, `trashSource(id, {withNotes})`, `restoreNote`, `restoreSource`. Trash/restore bump `updatedAt` so the state merges across devices. `withNotes: true` trashes the source's notes too (marked `trashedWithSourceId`, restored with the source); `false` detaches them (`sourceId = null`, `detachedFromSourceId` remembers the link; restoring the source relinks). Restoring a note whose source is still trashed restores it detached.
+- **Hard delete** (`purgeNote`, `purgeSource`, `emptyTrash`, `purgeOldTrash(now)` = older than 30 days, plus legacy `deleteNote`/`deleteSource`/`deleteCollection`) always writes tombstones to `deletions`. Purging a source also removes its pdf blob, page texts, cover and notes trashed with it; other notes are detached.
+- **Visibility**: every list/hook excludes trashed rows and tags counts too. `getNote`/`getSource`/`getSourceByPdfFileId` still return trashed rows (check `deletedAt`).
+- **Empty notes**: `isNoteEmpty`, `discardNoteIfEmpty(id)` (hard delete + tombstone), `cleanupEmptyNotes(olderThanMs)`. App startup should call `purgeOldTrash()` and `cleanupEmptyNotes(...)`.
+- **Transactions**: do not wrap Dexie calls in nested native `async` helpers inside a transaction (the zone is lost -> PrematureCommitError); helpers used inside transactions return Dexie promises.
+
+### Repo (`src/data`: repo.ts, trash.ts, library.ts, hooks.ts)
 
 IDs: `crypto.randomUUID()`; timestamps `Date.now()`. Update functions bump `updatedAt`.
 
-- Notes: `createNote(input?)`, `updateNote(id, patch)`, `deleteNote(id)`, `getNote(id)`, `listNotes()` (newest first), `listNotesBySource(sourceId)` (by pageStart, no-page last), `listNotesByTag(tag)`, `listNotesByCollection(id)`
-- Sources: `createSource(input)`, `updateSource`, `deleteSource(id, deleteNotes: boolean)` (false => notes get `sourceId = null`; pdf sources also delete their `PdfFile` + `PdfPageText`s), `getSource`, `listSources()`, `getSourceByPdfFileId(fileId)`, `addPdf(file: File)` -> `{ source, pdfFile }`, `getPdfFile(id)`
-- Collections: `createCollection`, `updateCollection`, `deleteCollection(id)` (strips id from notes/sources, re-parents children), `getCollection`, `listCollections()`
-- Tags: `listAllTags()` -> `{ tag, count }[]` across notes + sources
-- Hooks (return `undefined` while loading; single-record hooks return `null` when not found): `useNotes, useNote, useNotesBySource, useNotesByTag, useNotesByCollection, useSources, useSource, useSourceByPdfFileId, useCollections, useCollection, useAllTags, usePdfHighlights(sourceId)`
-- `db` is exported from `src/data` for features that need direct table access (e.g. the PDF feature writes `db.pdfPageTexts`, search reads `db.notes`/`db.pdfPageTexts`).
+- Notes: `createNote(input?)`, `updateNote`, `deleteNote` (permanent), `getNote`, `listNotes()` (newest first), `listRecentNotes(limit)`, `listNotesBySource`, `listNotesByTag`, `listNotesByCollection`, `listNotesForSourceOrdered(id, {pinnedFirst})`, `togglePinNote`
+- Sources: `createSource` (defaults status/favorite/coverColor), `updateSource`, `deleteSource(id, deleteNotes)` (permanent), `getSource`, `listSources()`, `listSourcesFiltered({status, favorite, collectionId, tag, sort:'updated'|'title'|'author'|'added'|'year'})`, `listContinueReading`, `getLibraryStats`, `getSourceByPdfFileId`, `addPdf`, `getPdfFile`
+- Reading: `setReadingStatus`, `updateReadingProgress`, `toggleFavorite`, `sourceStatus(s)` (missing = to-read), `sourceCoverColor(s)`
+- Covers: `setCover`, `removeCover`, `getCover`
+- Collections: `createCollection`, `updateCollection`, `deleteCollection` (tombstone), `getCollection`, `listCollections`
+- Tags: `listAllTags()`
+- Hooks (undefined while loading; single-record hooks -> `null` when missing): `useNotes, useNote, useNotesBySource, useNotesByTag, useNotesByCollection, useSources, useSource, useSourceByPdfFileId, useCollections, useCollection, useAllTags, usePdfHighlights, useSourcesFiltered, useContinueReading, useRecentNotes, useNotesForSourceOrdered, useLibraryStats, useTrash, useCoverUrl(sourceId)`
+- `db` is exported for features that need direct table access.
+
+## Backup (`src/features/backup`, format v2)
+
+JSON file `{ app:'akademik-not', formatVersion: 2, exportedAt, dbVersion: 2, includesPdfs, counts, data: { sources, notes, collections, pdfFiles, pdfPageTexts, covers, deletions } }`. PDFs and covers carry `blobBase64` unless exported with the "files excluded" toggle. v1 files (no covers/deletions) are still imported (`formatVersion` 1..2 accepted; validation of the new optional fields is strict when present).
+
+- **Restore** replaces everything (all 7 tables incl. tombstones) in one transaction; blob-less pdf/cover records keep the local blob of the same id.
+- **Merge** (`planMerge`, pure): by id, newer `updatedAt` wins (so trashed state propagates); covers: newer `updatedAt` wins. Tombstones: an incoming record is not added if a (local or incoming) tombstone has `deletedAt >= updatedAt`; a local record is deleted if the file has such a tombstone (with its pdf file/page texts/cover; notes of a deleted source are detached; deleted collections are stripped from notes/sources). A local edit newer than the tombstone survives. Tombstones are unioned (max `deletedAt`). Records deleted before v2 have no tombstone and may come back from old backups.
 
 ## Feature contracts (verbatim)
 
@@ -125,7 +150,7 @@ Search should cover notes (title, plainText, tags), sources (title, authors) and
 
 ## Routes (`src/app/App.tsx`)
 
-`/` all notes · `/sources` · `/sources/:id` · `/notes/:id` · `/collections` · `/collections/:id` · `/tags/:tag` (URL-encoded) · `/pdf/:fileId` (`?page=N`) · `/search`.
+`/` home (temporary `HomePlaceholder` = NotesPage) · `/notes` all notes · `/trash` (placeholder) · `/settings` · `/dev/ui` (component gallery, not in sidebar) · `/sources` · `/sources/:id` · `/notes/:id` · `/collections` · `/collections/:id` · `/tags/:tag` (URL-encoded) · `/pdf/:fileId` (`?page=N`) · `/search`.
 
 ## Note autosave flow (`src/pages/NotePage.tsx`)
 
@@ -134,15 +159,58 @@ Search should cover notes (title, plainText, tags), sources (title, authors) and
 3. On timer fire, `updateNote(id, pendingPatch)` writes to Dexie (bumps `updatedAt`) and status shows "Kaydedildi".
 4. Pending changes are flushed on unmount/navigation. Deleting a note discards pending changes.
 
-## Styling conventions
+## Styling conventions & UI kit
 
-- Tokens live in `src/styles/global.css` (`:root`, dark variants via `prefers-color-scheme`). Always use them; do not hard-code colors/spacing/radii:
-  - colors: `--color-bg --color-surface --color-surface-alt --color-border --color-text --color-text-muted --color-primary --color-primary-hover --color-primary-soft --color-on-primary --color-danger --color-danger-soft --color-highlight`
-  - type: `--font-sans --font-serif --font-size-sm|md|lg|xl --line-height`
-  - space: `--space-1..6` (0.25rem .. 2rem) · radii: `--radius-sm|md|lg` · shadows: `--shadow-sm|md` · layout: `--sidebar-width --content-max-width --focus-ring`
-- Shared primitive classes (global): `.btn .btn-primary .btn-danger .btn-sm .input .select .textarea .field .chip .chip-active .chip-tag .card .page .page-header .row .muted .empty`.
-- Component styles: CSS Modules `Component.module.css` next to the component. Features should do the same inside their own folder.
-- Responsive: sidebar collapses to a drawer under 900px; keep touch targets >= 40px.
+Look & feel: calm, warm, scholarly "library" — paper-like surfaces, ink text, Literata (serif: headings, reading) + Inter (sans: UI), deep library-green primary (#2f5d62) with brass accent. Fonts are self-hosted (`src/styles/fonts.css`, latin + latin-ext).
+
+### Rules
+- **Never** use `window.confirm` / `window.prompt` / `alert` — use `useConfirm()` / `usePrompt()`. User feedback goes through `useToast()` (undo via `action`).
+- Use tokens only (`var(--...)`); no hard-coded colors/spacing/radii. Component styles: CSS Modules next to the component.
+- Import UI from `components/ui` (icons too: `SearchIcon`, `<Icon icon={...} />`); never import `lucide-react` directly in pages.
+- Pages are wrapped in `<Page>` and start with `<PageHeader>`; empty lists use `<EmptyState>`; loading uses `<Skeleton>`/`<Spinner>`.
+- Touch targets >= 40px (`--touch-target`); inputs use `--input-font-size` (>= 16px on touch to stop iOS zoom). Respect `prefers-reduced-motion` (global).
+- Legacy global classes (`.btn .input .select .chip .card .page .page-header .field .row .muted .empty`) still work and are restyled, but new code should use the kit.
+
+### Tokens (`src/styles/global.css`)
+- colors: `--color-bg --color-surface --color-surface-alt --color-surface-sunken --color-border --color-border-strong --color-text --color-text-muted --color-text-subtle --color-primary(-hover|-soft) --color-on-primary --color-accent(-soft) --color-on-accent --color-danger(-soft) --color-success(-soft) --color-info(-soft) --color-highlight --color-focus --color-overlay --color-sidebar`
+- type: `--font-sans --font-serif --font-size-xs|sm|md|lg|xl|2xl --line-height --line-height-tight`; all sizes are rem, so the UI scale preference scales everything
+- space (4px scale): `--space-1..8` · radii `--radius-sm|md|lg|xl|full` · shadows `--shadow-sm|md|lg` · `--focus-ring` · motion `--duration-fast|--duration|--ease`
+- layout: `--sidebar-width --sidebar-width-collapsed --topbar-height --content-max-width --content-wide-width --touch-target --input-font-size` · safe areas `--safe-top|right|bottom|left` · layers `--z-sidebar|backdrop|dialog|menu|toast|tooltip`
+
+### Theme mechanism
+`<html data-theme="light|sepia|dark" data-scale="small|normal|large">`. Preference ("Açık/Sepya/Koyu/Sistem", scale Küçük/Normal/Büyük) is stored in localStorage key `akademik-not:prefs` and applied by an inline script in `index.html` before first paint (no flash; also sets `<meta name="theme-color">`). `PreferencesProvider` (`components/preferences`) keeps it in sync, follows the OS when "system", and exposes `usePreferences()` → `{ theme, scale, resolvedTheme, setTheme, setScale }`. `<ThemeSwitcher/>` and `<ScaleSwitcher/>` are ready-made controls (use them on the Settings page). Providers (`Preferences > Toast > Dialogs`) are mounted in `src/app/AppProviders.tsx`.
+
+### Shell
+`components/Layout` + `Sidebar`: >= 1024px permanent sidebar that can collapse to an icon rail (persisted); below 1024px a drawer opened from the top bar (hamburger, page title, search). Sidebar sections: Kütüphane (Ana Sayfa, Kitaplık, Tüm Notlar, Raflar with counts), Etiketler (collapsible), Araçlar (Ara, Çöp Kutusu, Ayarlar), theme switcher in the footer. Main scroll container is `<main id="main">` (100dvh shell, safe-area aware).
+
+### Components (`src/components/ui`, all exported from `index.ts`)
+| Component | Usage |
+|---|---|
+| Button / ButtonLink | `<Button variant="primary" size="md" icon={<PlusIcon/>} loading>Kaydet</Button>` · `<ButtonLink to="/sources">Kitaplık</ButtonLink>` |
+| IconButton | `<IconButton label="Sil" icon={<TrashIcon/>} variant="danger" />` (label required, shows tooltip) |
+| Field + Input / Textarea / Select | `<Field label="Başlık" hint error required><Input value onChange/></Field>` (id/aria wired by context) |
+| Checkbox / Switch | `<Checkbox label checked onChange/>` · `<Switch label checked onChange={(v)=>...}/>` |
+| SegmentedControl | `<SegmentedControl aria-label="Görünüm" options={[{value,label}]} value onChange/>` |
+| Tabs | `<Tabs aria-label tabs={[{id,label,count,content}]} value onChange/>` |
+| Badge / Chip | `<Badge tone="accent" color?>Alıntı</Badge>` · `<Chip tag selected onClick onRemove to?>etiket</Chip>` |
+| Card | `<Card to="/notes/1" padding="md">…</Card>` |
+| PageHeader / Breadcrumbs | `<PageHeader title subtitle breadcrumbs={[{label,to}]} actions leading meta/>` |
+| EmptyState | `<EmptyState icon={NotesIcon} title text action={<Button/>}/>` |
+| Skeleton / SkeletonText / Spinner | `<Skeleton height={90}/>` · `<Spinner label/>` |
+| Dialog | `<Dialog open onClose title footer>…</Dialog>` (portal, focus trap, Esc; `data-autofocus` marks initial focus) |
+| ConfirmDialog / useConfirm | `if (await confirm({ title, message, tone: 'danger', confirmLabel })) …` |
+| PromptDialog / usePrompt | `const name = await prompt({ title, label, defaultValue, validate })` → string | null |
+| DropdownMenu | `<DropdownMenu label="İşlemler" items={[{label, icon, onSelect, to, danger}, {type:'separator'}]}/>` |
+| Tooltip | `<Tooltip content="İpucu"><button/></Tooltip>` |
+| Toast / useToast | `toast.success('Kaydedildi')` · `toast.info('Not çöp kutusuna taşındı', { action: { label: 'Geri al', onClick } })` |
+| Kbd | `<Kbd>Ctrl K</Kbd>` |
+| BookCover | `<BookCover title authors color? imageUrl? size="lg|number" kind?/>` (generated cover when no image; color derived from title when omitted) |
+| ProgressBar / RatingStars | `<ProgressBar value={60} label showValue/>` · `<RatingStars value onChange/>` |
+| Toolbar | `<Toolbar aria-label><ToolbarGroup/>…<ToolbarSeparator/><ToolbarSpacer/></Toolbar>` |
+| Page / Section / SplitPane / Grid / Stack | `<Page width="wide">` · `<Section title actions>` · `<SplitPane start end endWidth/>` · `<Grid minItemWidth={150}>` shelves |
+| Icon / icons | `<Icon icon={SearchIcon} size={18}/>`; set in `ui/icons.ts` |
+
+Live gallery of every component/state: `/dev/ui` (`src/app/DevUiGallery.tsx`).
 
 ## Testing
 

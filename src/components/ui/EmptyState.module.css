@@ -1,0 +1,41 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--space-8) var(--space-5);
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+}
+.compact {
+  padding: var(--space-5) var(--space-4);
+}
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--space-4);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: 50%;
+}
+.compact .icon {
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--space-3);
+}
+.title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+.text {
+  max-width: 44ch;
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}
+.action {
+  margin-top: var(--space-4);
+}
