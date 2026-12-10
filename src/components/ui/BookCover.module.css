@@ -69,8 +69,8 @@
   font-family: var(--font-sans);
   font-size: 6.4cqw;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
   opacity: 0.85;
   display: -webkit-box;
   -webkit-line-clamp: 2;

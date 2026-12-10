@@ -3,6 +3,13 @@ import { cx } from './cx'
 import { coverColorFor, isLightColor } from './bookColors'
 import styles from './BookCover.module.css'
 
+const TURKISH_LETTERS = /[çğıöşüÇĞİÖŞÜ]/
+
+/** Upper-case with Turkish rules only when the text has Turkish letters (avoids "HEİDEGGER"). */
+function upperName(text: string): string {
+  return text.toLocaleUpperCase(TURKISH_LETTERS.test(text) ? 'tr' : 'en')
+}
+
 export type BookCoverSize = 'sm' | 'md' | 'lg' | 'xl'
 const WIDTHS: Record<BookCoverSize, number> = { sm: 56, md: 112, lg: 156, xl: 220 }
 
@@ -38,13 +45,17 @@ export function BookCover({ title, authors = [], color, imageUrl, size = 'md', k
       style={style}
     >
       {showImage ? (
-        <img src={imageUrl} alt="" className={styles.img} loading="lazy" onError={() => setBroken(true)} />
+        <img src={imageUrl} alt="" className={styles.img} loading="lazy" decoding="async" onError={() => setBroken(true)} />
       ) : (
         <div className={styles.face} aria-hidden="true">
           {kind && width >= 80 && <span className={styles.kind}>{kind}</span>}
           <span className={styles.title}>{title || 'Başlıksız'}</span>
           <span className={styles.rule} />
-          {author && width >= 80 && <span className={styles.author}>{author}</span>}
+          {author && width >= 80 && (
+            <span className={styles.author} lang={TURKISH_LETTERS.test(author) ? 'tr' : 'en'}>
+              {upperName(author)}
+            </span>
+          )}
         </div>
       )}
       <span className={styles.spine} aria-hidden="true" />

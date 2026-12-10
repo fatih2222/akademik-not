@@ -1,0 +1,124 @@
+.quick {
+  margin-bottom: var(--space-5);
+}
+.quickTitle {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-md);
+}
+.quickForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.quickRow {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.pageField {
+  flex: 0 0 120px;
+}
+.kindField {
+  flex: 1 1 160px;
+  max-width: 240px;
+}
+.quickActions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.group {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.gutter {
+  padding-top: var(--space-3);
+  text-align: end;
+  font-family: var(--font-serif);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  border-inline-end: 2px solid var(--color-border-strong);
+  padding-inline-end: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+.groupNotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.noteHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.range {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+.pin {
+  margin-inline-start: auto;
+}
+.noteLink {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+.noteLink:hover .noteTitle {
+  color: var(--color-primary);
+}
+.noteTitle {
+  font-weight: 600;
+}
+.noteText {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.noteEmpty {
+  color: var(--color-text-subtle);
+  font-style: italic;
+}
+.quote {
+  margin: 0;
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  border-inline-start: 3px solid var(--color-accent);
+  font-family: var(--font-serif);
+  overflow-wrap: anywhere;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+@media (max-width: 600px) {
+  .group {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+}

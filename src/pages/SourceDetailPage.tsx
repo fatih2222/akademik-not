@@ -1,115 +1,205 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { NoteList } from '../components/NoteList'
-import { SourceForm } from '../components/SourceForm'
+import { useNavigate, useParams } from 'react-router-dom'
+import { CitationCard } from '../components/library/CitationCard'
+import { CoverDialog } from '../components/library/CoverDialog'
+import { PdfIndexNotice } from '../components/library/PdfIndexNotice'
+import { ReadingProgressCard } from '../components/library/ReadingProgressCard'
+import { SourceCover } from '../components/library/SourceCover'
+import { SourceFormDialog } from '../components/library/SourceFormDialog'
+import { SourceNotesSection } from '../components/library/SourceNotesSection'
+import { TrashSourceDialog } from '../components/library/TrashSourceDialog'
+import {
+  Badge,
+  ButtonLink,
+  Button,
+  Chip,
+  DropdownMenu,
+  EditIcon,
+  EmptyState,
+  FileTextIcon,
+  IconButton,
+  LibraryIcon,
+  Page,
+  PageHeader,
+  RatingStars,
+  Skeleton,
+  SplitPane,
+  StarIcon,
+  TrashIcon,
+  UndoIcon,
+  useToast,
+} from '../components/ui'
 import {
   SOURCE_TYPE_LABELS,
-  createNote,
-  deleteSource,
+  READING_STATUS_LABELS,
+  restoreSource,
+  sourceStatus,
+  toggleFavorite,
+  trashSource,
   updateSource,
   useNotesBySource,
   useSource,
 } from '../data'
+import { STATUS_TONES } from '../components/library/format'
+import styles from '../components/library/SourceDetail.module.css'
 
 export function SourceDetailPage() {
   const { id } = useParams()
   const source = useSource(id)
   const notes = useNotesBySource(id)
   const navigate = useNavigate()
+  const toast = useToast()
   const [editing, setEditing] = useState(false)
+  const [coverOpen, setCoverOpen] = useState(false)
+  const [trashOpen, setTrashOpen] = useState(false)
 
-  if (source === undefined) return <div className="page muted">Yükleniyor…</div>
+  if (source === undefined) {
+    return (
+      <Page width="wide">
+        <Skeleton height={220} />
+      </Page>
+    )
+  }
   if (source === null) {
     return (
-      <div className="page">
-        <h1>Kaynak bulunamadı</h1>
-        <Link to="/sources">Kaynaklara dön</Link>
-      </div>
+      <Page width="narrow">
+        <EmptyState
+          icon={LibraryIcon}
+          title="Kaynak bulunamadı"
+          text="Bu kaynak silinmiş ya da bağlantı hatalı olabilir."
+          action={<ButtonLink to="/sources" variant="primary">Kitaplığa dön</ButtonLink>}
+        />
+      </Page>
     )
   }
 
-  async function addNote() {
-    const note = await createNote({ sourceId: source!.id, kind: 'free' })
-    navigate(`/notes/${note.id}`)
-  }
+  const s = source
+  const trashed = !!s.deletedAt
+  const status = sourceStatus(s)
 
-  async function remove() {
-    const s = source!
-    const count = notes?.length ?? 0
-    if (!window.confirm(`“${s.title}” kaynağı silinsin mi?`)) return
-    let deleteNotes = false
-    if (count > 0) {
-      deleteNotes = window.confirm(
-        `Bu kaynağa bağlı ${count} not var.\n\nTamam: notlar da silinsin.\nİptal: notlar kalsın (kaynaksız).`,
-      )
+  async function moveToTrash(withNotes: boolean) {
+    setTrashOpen(false)
+    try {
+      await trashSource(s.id, { withNotes })
+    } catch {
+      toast.error('Kaynak çöp kutusuna taşınamadı.')
+      return
     }
-    await deleteSource(s.id, deleteNotes)
+    toast.info(`“${s.title}” çöp kutusuna taşındı.`, {
+      action: {
+        label: 'Geri al',
+        onClick: () => {
+          void restoreSource(s.id).then(() => toast.success('Kaynak geri yüklendi.'))
+        },
+      },
+    })
     navigate('/sources')
   }
 
-  const meta = [
-    source.authors.join(', '),
-    source.year,
-    source.publisher,
-    source.isbn && `ISBN ${source.isbn}`,
-  ].filter(Boolean)
+  const byline = s.authors.join(', ')
+  const imprint = [s.publisher, s.year].filter(Boolean).join(' · ')
 
   return (
-    <div className="page">
-      <p>
-        <Link to="/sources">← Kaynaklar</Link>
-      </p>
-      <div className="page-header">
-        <div>
-          <span className="chip" style={{ cursor: 'default' }}>
-            {SOURCE_TYPE_LABELS[source.type]}
-          </span>
-          <h1>{source.title}</h1>
-          {meta.length > 0 && <div className="muted">{meta.join(' · ')}</div>}
-          <div className="row" style={{ marginTop: 'var(--space-2)' }}>
-            {source.tags.map((t) => (
-              <Link key={t} to={`/tags/${encodeURIComponent(t)}`} className="chip chip-tag">
-                {t}
-              </Link>
-            ))}
+    <Page width="wide">
+      <PageHeader
+        breadcrumbs={[{ label: 'Kitaplık', to: '/sources' }, { label: s.title }]}
+        leading={<SourceCover source={s} size="lg" />}
+        title={s.title}
+        subtitle={s.subtitle}
+        meta={
+          <div className={styles.headMeta}>
+            {byline && <p className={styles.headLine}>{byline}</p>}
+            {imprint && <p className={styles.headLine}>{imprint}</p>}
+            <div className={styles.badgeRow}>
+              <Badge tone="accent">{SOURCE_TYPE_LABELS[s.type]}</Badge>
+              <Badge tone={STATUS_TONES[status]}>{READING_STATUS_LABELS[status]}</Badge>
+              {s.tags.map((t) => (
+                <Chip key={t} tag size="sm" to={`/tags/${encodeURIComponent(t)}`}>
+                  {t}
+                </Chip>
+              ))}
+            </div>
+            <div className={styles.badgeRow}>
+              <RatingStars
+                value={s.rating ?? 0}
+                label="Puan"
+                onChange={trashed ? undefined : (v) => void updateSource(s.id, { rating: v || undefined })}
+              />
+              <IconButton
+                label={s.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                pressed={!!s.favorite}
+                disabled={trashed}
+                icon={<StarIcon size={20} fill={s.favorite ? 'currentColor' : 'none'} />}
+                onClick={() => void toggleFavorite(s.id)}
+              />
+            </div>
           </div>
-        </div>
-        <div className="row">
-          {source.pdfFileId && (
-            <Link to={`/pdf/${source.pdfFileId}`} className="btn btn-primary">
-              PDF'i aç
-            </Link>
-          )}
-          <button type="button" className="btn" onClick={() => setEditing((e) => !e)}>
-            Düzenle
-          </button>
-          <button type="button" className="btn btn-danger" onClick={remove}>
-            Sil
-          </button>
-        </div>
-      </div>
+        }
+        actions={
+          <>
+            {s.pdfFileId && !trashed && (
+              <ButtonLink to={`/pdf/${s.pdfFileId}`} variant="primary" icon={<FileTextIcon size={18} />}>
+                PDF’i aç
+              </ButtonLink>
+            )}
+            {!trashed && (
+              <>
+                <Button icon={<EditIcon size={18} />} onClick={() => setEditing(true)}>
+                  Düzenle
+                </Button>
+                <DropdownMenu
+                  label="Kaynak işlemleri"
+                  items={[
+                    { label: 'Düzenle', icon: <EditIcon size={16} />, onSelect: () => setEditing(true) },
+                    { label: 'Kapak değiştir', onSelect: () => setCoverOpen(true) },
+                    { type: 'separator' },
+                    { label: 'Çöp kutusuna taşı', icon: <TrashIcon size={16} />, danger: true, onSelect: () => setTrashOpen(true) },
+                  ]}
+                />
+              </>
+            )}
+          </>
+        }
+      />
 
-      {editing && (
-        <div style={{ marginBottom: 'var(--space-4)' }}>
-          <SourceForm
-            initial={source}
-            submitLabel="Kaydet"
-            onCancel={() => setEditing(false)}
-            onSubmit={async (v) => {
-              await updateSource(source.id, v)
-              setEditing(false)
+      {trashed && (
+        <div className={styles.banner} role="status">
+          <p className={styles.bannerText}>Bu kaynak çöp kutusunda.</p>
+          <Button
+            variant="primary"
+            icon={<UndoIcon size={16} />}
+            onClick={async () => {
+              await restoreSource(s.id)
+              toast.success('Kaynak geri yüklendi.')
             }}
-          />
+          >
+            Geri yükle
+          </Button>
         </div>
       )}
 
-      <div className="page-header">
-        <h2 style={{ margin: 0 }}>Notlar</h2>
-        <button type="button" className="btn btn-primary" onClick={addNote}>
-          Not ekle
-        </button>
-      </div>
-      <NoteList notes={notes} hideSource emptyText="Bu kaynak için henüz not yok." />
-    </div>
+      {s.pdfFileId && !trashed && <PdfIndexNotice fileId={s.pdfFileId} />}
+
+      <SplitPane
+        endWidth={380}
+        start={<SourceNotesSection source={s} />}
+        end={
+          <div className={styles.side}>
+            <ReadingProgressCard source={s} />
+            <CitationCard source={s} />
+          </div>
+        }
+      />
+
+      <SourceFormDialog key={`edit-${editing}`} open={editing} source={s} onClose={() => setEditing(false)} />
+      <CoverDialog source={s} open={coverOpen} onClose={() => setCoverOpen(false)} />
+      <TrashSourceDialog
+        open={trashOpen}
+        title={s.title}
+        noteCount={notes?.length ?? 0}
+        onClose={() => setTrashOpen(false)}
+        onChoose={(withNotes) => void moveToTrash(withNotes)}
+      />
+    </Page>
   )
 }

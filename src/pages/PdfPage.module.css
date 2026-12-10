@@ -1,0 +1,25 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-1) max(var(--space-4), var(--safe-left)) var(--space-1) max(var(--space-4), var(--safe-right));
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.crumbs {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.viewer {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}

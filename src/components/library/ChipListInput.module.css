@@ -1,0 +1,33 @@
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  min-height: var(--touch-target);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 1px 1px rgb(60 45 20 / 4%);
+}
+.box:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+.input {
+  flex: 1;
+  min-width: 140px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: var(--input-font-size);
+  color: var(--color-text);
+  padding: var(--space-1);
+}
+.input::placeholder {
+  color: var(--color-text-subtle);
+}
+.input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
