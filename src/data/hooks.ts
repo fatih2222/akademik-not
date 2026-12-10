@@ -1,5 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useState } from 'react'
 import { db } from './db'
+import {
+  getLibraryStats,
+  listContinueReading,
+  listNotesForSourceOrdered,
+  listSourcesFiltered,
+  type SourceFilter,
+} from './library'
+import { listTrash } from './trash'
 import {
   getCollection,
   getNote,
@@ -11,6 +20,7 @@ import {
   listNotesByCollection,
   listNotesBySource,
   listNotesByTag,
+  listRecentNotes,
   listSources,
 } from './repo'
 
@@ -46,7 +56,44 @@ export const usePdfHighlights = (sourceId: string | undefined) =>
   useLiveQuery(
     async () =>
       sourceId
-        ? (await db.notes.where('sourceId').equals(sourceId).toArray()).filter((n) => !!n.pdfAnchor)
+        ? (await db.notes.where('sourceId').equals(sourceId).toArray()).filter((n) => !!n.pdfAnchor && !n.deletedAt)
         : [],
     [sourceId],
   )
+
+/* ---- v2 hooks ---- */
+
+export const useSourcesFiltered = (opts: SourceFilter = {}) => {
+  const key = JSON.stringify(opts)
+  return useLiveQuery(() => listSourcesFiltered(opts), [key])
+}
+export const useContinueReading = (limit = 10) => useLiveQuery(() => listContinueReading(limit), [limit])
+export const useRecentNotes = (limit = 10) => useLiveQuery(() => listRecentNotes(limit), [limit])
+export const useNotesForSourceOrdered = (sourceId: string | undefined, pinnedFirst = false) =>
+  useLiveQuery(() => (sourceId ? listNotesForSourceOrdered(sourceId, { pinnedFirst }) : []), [sourceId, pinnedFirst])
+export const useLibraryStats = () => useLiveQuery(() => getLibraryStats(), [])
+export const useTrash = () => useLiveQuery(() => listTrash(), [])
+
+/** Object URL of a source's cover image (null when none). Revoked automatically. */
+export function useCoverUrl(sourceId: string | undefined): string | null {
+  const stamp = useLiveQuery(
+    async () => (sourceId ? ((await db.covers.get(sourceId))?.updatedAt ?? 0) : 0),
+    [sourceId],
+  )
+  const [loaded, setLoaded] = useState<{ sourceId: string; stamp: number; url: string } | null>(null)
+  useEffect(() => {
+    if (!sourceId || !stamp) return
+    let cancelled = false
+    let created: string | null = null
+    void db.covers.get(sourceId).then((rec) => {
+      if (cancelled || !rec) return
+      created = URL.createObjectURL(rec.blob)
+      setLoaded({ sourceId, stamp, url: created })
+    })
+    return () => {
+      cancelled = true
+      if (created) URL.revokeObjectURL(created)
+    }
+  }, [sourceId, stamp])
+  return loaded && loaded.sourceId === sourceId && loaded.stamp === stamp ? loaded.url : null
+}

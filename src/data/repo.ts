@@ -1,4 +1,6 @@
+import { coverColorForTitle } from './cover'
 import { db } from './db'
+import { purgeNote, purgeSource, writeTombstone } from './trash'
 import type { Collection, Note, PdfFile, Source } from './types'
 
 const newId = () => crypto.randomUUID()
@@ -17,6 +19,8 @@ export async function createNote(input: NoteInput = {}): Promise<Note> {
     plainText: '',
     tags: [],
     collectionIds: [],
+    pinned: false,
+    deletedAt: null,
     ...input,
     id: newId(),
     createdAt: now,
@@ -33,22 +37,59 @@ export async function updateNote(
   await db.notes.update(id, { ...patch, updatedAt: Date.now() })
 }
 
+/** PERMANENT delete (+ tombstone). Prefer trashNote() for user-facing deletes. */
 export async function deleteNote(id: string): Promise<void> {
-  await db.notes.delete(id)
+  await purgeNote(id)
+}
+
+/** True when a note holds nothing worth keeping: no title, blank text, no pdf anchor, no tags. */
+export function isNoteEmpty(note: Pick<Note, 'title' | 'plainText' | 'pdfAnchor' | 'tags'>): boolean {
+  return !note.title.trim() && !note.plainText.trim() && !note.pdfAnchor && note.tags.length === 0
+}
+
+/** Hard-deletes the note (with tombstone) if it is empty. Returns true when it was discarded. */
+export async function discardNoteIfEmpty(id: string): Promise<boolean> {
+  return db.transaction('rw', [db.notes, db.deletions], async () => {
+    const n = await db.notes.get(id)
+    if (!n || !isNoteEmpty(n)) return false
+    await db.notes.delete(id)
+    await writeTombstone('notes', id)
+    return true
+  })
+}
+
+/** Startup cleanup: discards empty, non-trashed notes not touched for `olderThanMs`. Returns the number removed. */
+export async function cleanupEmptyNotes(olderThanMs: number, now = Date.now()): Promise<number> {
+  return db.transaction('rw', [db.notes, db.deletions], async () => {
+    const cutoff = now - olderThanMs
+    const stale = await db.notes.filter((n) => !n.deletedAt && n.updatedAt <= cutoff && isNoteEmpty(n)).toArray()
+    for (const n of stale) {
+      await db.notes.delete(n.id)
+      await writeTombstone('notes', n.id, now)
+    }
+    return stale.length
+  })
 }
 
 export function getNote(id: string): Promise<Note | undefined> {
   return db.notes.get(id)
 }
 
-/** All notes, newest first (by createdAt). */
+const alive = <T extends { deletedAt?: number | null }>(r: T) => !r.deletedAt
+
+/** All (non-trashed) notes, newest first (by createdAt). */
 export async function listNotes(): Promise<Note[]> {
-  return db.notes.orderBy('createdAt').reverse().toArray()
+  return db.notes.orderBy('createdAt').reverse().filter(alive).toArray()
+}
+
+/** Most recently edited (non-trashed) notes. */
+export async function listRecentNotes(limit = 10): Promise<Note[]> {
+  return db.notes.orderBy('updatedAt').reverse().filter(alive).limit(limit).toArray()
 }
 
 /** Notes of a source ordered by pageStart (notes without page last), then createdAt. */
 export async function listNotesBySource(sourceId: string): Promise<Note[]> {
-  const notes = await db.notes.where('sourceId').equals(sourceId).toArray()
+  const notes = (await db.notes.where('sourceId').equals(sourceId).toArray()).filter(alive)
   return notes.sort((a, b) => {
     const pa = a.pageStart ?? Number.POSITIVE_INFINITY
     const pb = b.pageStart ?? Number.POSITIVE_INFINITY
@@ -58,12 +99,12 @@ export async function listNotesBySource(sourceId: string): Promise<Note[]> {
 }
 
 export async function listNotesByTag(tag: string): Promise<Note[]> {
-  const notes = await db.notes.where('tags').equals(tag).toArray()
+  const notes = (await db.notes.where('tags').equals(tag).toArray()).filter(alive)
   return notes.sort((a, b) => b.createdAt - a.createdAt)
 }
 
 export async function listNotesByCollection(collectionId: string): Promise<Note[]> {
-  const notes = await db.notes.where('collectionIds').equals(collectionId).toArray()
+  const notes = (await db.notes.where('collectionIds').equals(collectionId).toArray()).filter(alive)
   return notes.sort((a, b) => b.createdAt - a.createdAt)
 }
 
@@ -80,6 +121,11 @@ export async function createSource(input: SourceInput): Promise<Source> {
     authors: [],
     tags: [],
     collectionIds: [],
+    status: 'to-read',
+    favorite: false,
+    hasCover: false,
+    coverColor: coverColorForTitle(input.title),
+    deletedAt: null,
     ...input,
     id: newId(),
     createdAt: now,
@@ -97,34 +143,22 @@ export async function updateSource(
 }
 
 /**
- * Deletes a source. If `deleteNotes` is true its notes are deleted too,
+ * PERMANENTLY deletes a source (+ tombstone). If `deleteNotes` is true its notes are deleted too,
  * otherwise they are kept and detached (sourceId = null).
- * PDF sources also lose their PdfFile and extracted page texts.
+ * PDF sources also lose their PdfFile and extracted page texts; the cover is removed.
+ * Prefer trashSource() for user-facing deletes.
  */
 export async function deleteSource(id: string, deleteNotes: boolean): Promise<void> {
-  await db.transaction('rw', [db.sources, db.notes, db.pdfFiles, db.pdfPageTexts], async () => {
-    const source = await db.sources.get(id)
-    if (!source) return
-    if (deleteNotes) {
-      await db.notes.where('sourceId').equals(id).delete()
-    } else {
-      await db.notes.where('sourceId').equals(id).modify({ sourceId: null, updatedAt: Date.now() })
-    }
-    if (source.pdfFileId) {
-      await db.pdfPageTexts.where('fileId').equals(source.pdfFileId).delete()
-      await db.pdfFiles.delete(source.pdfFileId)
-    }
-    await db.sources.delete(id)
-  })
+  await purgeSource(id, deleteNotes)
 }
 
 export function getSource(id: string): Promise<Source | undefined> {
   return db.sources.get(id)
 }
 
-/** All sources, most recently updated first. */
+/** All (non-trashed) sources, most recently updated first. See also listSourcesFiltered in library.ts. */
 export async function listSources(): Promise<Source[]> {
-  return db.sources.orderBy('updatedAt').reverse().toArray()
+  return db.sources.orderBy('updatedAt').reverse().filter(alive).toArray()
 }
 
 export function getSourceByPdfFileId(fileId: string): Promise<Source | undefined> {
@@ -148,6 +182,11 @@ export async function addPdf(file: File): Promise<{ source: Source; pdfFile: Pdf
     authors: [],
     tags: [],
     collectionIds: [],
+    status: 'to-read',
+    favorite: false,
+    hasCover: false,
+    coverColor: coverColorForTitle(file.name),
+    deletedAt: null,
     pdfFileId: pdfFile.id,
     createdAt: now,
     updatedAt: now,
@@ -188,9 +227,10 @@ export async function updateCollection(
 
 /** Deletes a collection, removes it from notes/sources and re-parents children to its parent. */
 export async function deleteCollection(id: string): Promise<void> {
-  await db.transaction('rw', [db.collections, db.notes, db.sources], async () => {
+  await db.transaction('rw', [db.collections, db.notes, db.sources, db.deletions], async () => {
     const col = await db.collections.get(id)
     if (!col) return
+    await writeTombstone('collections', id)
     await db.collections.where('parentId').equals(id).modify({ parentId: col.parentId })
     const strip = (ids: string[]) => ids.filter((c) => c !== id)
     await db.notes
@@ -231,8 +271,12 @@ export async function listAllTags(): Promise<TagCount[]> {
   const add = (tags: string[]) => {
     for (const t of new Set(tags)) counts.set(t, (counts.get(t) ?? 0) + 1)
   }
-  await db.notes.each((n) => add(n.tags))
-  await db.sources.each((s) => add(s.tags))
+  await db.notes.each((n) => {
+    if (!n.deletedAt) add(n.tags)
+  })
+  await db.sources.each((s) => {
+    if (!s.deletedAt) add(s.tags)
+  })
   return [...counts.entries()]
     .map(([tag, count]) => ({ tag, count }))
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'tr'))

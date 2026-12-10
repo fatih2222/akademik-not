@@ -30,6 +30,8 @@ const LABELS: Record<keyof BackupCounts, string> = {
   collections: 'Koleksiyon',
   pdfFiles: 'PDF dosyası',
   pdfPageTexts: 'PDF sayfa metni',
+  covers: 'Kapak görseli',
+  deletions: 'Silinme kaydı',
 }
 const KEYS = Object.keys(LABELS) as (keyof BackupCounts)[]
 
@@ -66,7 +68,11 @@ function mergeSummary(r: MergeResult): string {
     statLine('Koleksiyon', r.collections),
     statLine('PDF dosyası', r.pdfFiles),
     statLine('PDF sayfa metni', r.pdfPageTexts),
+    statLine('Kapak görseli', r.covers),
   ]
+  const removed = r.removedLocally.sources + r.removedLocally.notes + r.removedLocally.collections
+  if (removed) lines.push(`Diğer cihazda kalıcı olarak silinmiş ${removed} kayıt bu cihazdan da silindi.`)
+  if (r.skippedDeleted) lines.push(`Bu cihazda silinmiş olan ${r.skippedDeleted} kayıt geri eklenmedi.`)
   if (r.danglingFixed) lines.push(`${r.danglingFixed} notun kaynağı bulunamadığı için kaynaksız bırakıldı.`)
   if (r.pdfSkippedNoBlob)
     lines.push(`${r.pdfSkippedNoBlob} PDF dosyası yedekte yoktu (PDF'siz yedek); bu cihazda da olmadığı için içe aktarılamadı.`)
@@ -234,7 +240,7 @@ export function SettingsPage() {
           <h3 style={{ margin: '0 0 var(--space-2)' }}>Yedekle</h3>
           <label className={styles.check}>
             <input type="checkbox" checked={includePdfs} onChange={(e) => setIncludePdfs(e.target.checked)} disabled={disabled} />
-            PDF dosyalarını dahil et
+            PDF ve kapak dosyalarını dahil et
           </label>
           <p className={styles.help}>
             "PDF'ler hariç" yedek çok daha küçüktür; notlar, kaynaklar ve PDF sayfa metinleri yine dahildir ancak PDF dosyalarının kendisi
@@ -278,8 +284,8 @@ export function SettingsPage() {
         <div className={styles.group}>
           <h3 style={{ margin: '0 0 var(--space-2)' }}>Başka cihazdan birleştir</h3>
           <p className={styles.help}>
-            Diğer cihazdan aldığınız yedeği bu cihazdakilerle birleştirir; hiçbir şey silinmez. Her iki tarafta da olan kayıtlarda en son
-            düzenlenen sürüm korunur.
+            Diğer cihazdan aldığınız yedeği bu cihazdakilerle birleştirir. Her iki tarafta da olan kayıtlarda en son düzenlenen sürüm
+            korunur. Çöp kutusundan kalıcı olarak silinen kayıtlar diğer cihazdan da silinir.
           </p>
           <div className={styles.actions}>
             <button type="button" className="btn" onClick={() => mergeInput.current?.click()} disabled={disabled}>
@@ -310,8 +316,9 @@ export function SettingsPage() {
             <li>Diğer cihazda dosyayı Drive'dan indirin ve "Başka cihazdan birleştir" ile seçin.</li>
             <li>Bir cihazı tamamen diğerinin kopyası yapmak istiyorsanız "Geri yükle" kullanın.</li>
           </ul>
-          <strong>Sınırlama:</strong> Silinen kayıtların izi tutulmaz. Bir cihazda sildiğiniz not/kaynak, diğer cihazın yedeğinde
-          varsa birleştirme sırasında geri gelir.
+          <strong>Silinen kayıtlar:</strong> Kalıcı olarak silinen not/kaynak/koleksiyonların izi tutulur; birleştirirken geri gelmez,
+          diğer cihazda da silinir. Not: Bu sürümden önce sildiğiniz kayıtların izi yoktur; bunlar eski bir yedekte varsa birleştirmede
+          geri gelebilir. Çöp kutusundaki kayıtlar silinmiş sayılmaz, çöp durumu da cihazlar arasında taşınır.
         </div>
       </section>
 

@@ -1,4 +1,7 @@
 export * from './types'
 export * from './repo'
 export * from './hooks'
+export * from './trash'
+export * from './library'
+export { sourceCoverColor, coverColorForTitle } from './cover'
 export { db } from './db'

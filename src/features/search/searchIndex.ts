@@ -114,6 +114,8 @@ export class SearchIndex {
   private recs = new Map<string, Rec>()
   private sources = new Map<string, Source>()
   private sourceByFile = new Map<string, Source>()
+  /** pdfFileIds of trashed sources (their page texts are not indexed). */
+  private trashedFiles = new Set<string>()
   private counts: Record<HitType, number> = { note: 0, source: 0, pdf: 0 }
   private version = 0
   private status: IndexStatus = 'idle'
@@ -159,11 +161,14 @@ export class SearchIndex {
   async reconcile(): Promise<void> {
     await this.start()
     await this.building
-    const [n, s, p] = await Promise.all([
-      this.database.notes.count(),
-      this.database.sources.count(),
+    const trashedFiles = await this.trashedFileIds()
+    const [n, s, pAll, pTrashed] = await Promise.all([
+      this.database.notes.filter((x) => !x.deletedAt).count(),
+      this.database.sources.filter((x) => !x.deletedAt).count(),
       this.database.pdfPageTexts.count(),
+      trashedFiles.length ? this.database.pdfPageTexts.where('fileId').anyOf(trashedFiles).count() : Promise.resolve(0),
     ])
+    const p = pAll - pTrashed
     if (n !== this.counts.note || s !== this.counts.source || p !== this.counts.pdf) {
       this.building = this.build()
       await this.building
@@ -249,10 +254,16 @@ export class SearchIndex {
     this.recs.clear()
     this.sources.clear()
     this.sourceByFile.clear()
+    this.trashedFiles.clear()
     this.counts = { note: 0, source: 0, pdf: 0 }
     this.emit()
     try {
-      const [sources, notes] = await Promise.all([this.database.sources.toArray(), this.database.notes.toArray()])
+      const [allSources, allNotes] = await Promise.all([this.database.sources.toArray(), this.database.notes.toArray()])
+      // Trashed rows are not searchable.
+      const sources = allSources.filter((s) => !s.deletedAt)
+      const notes = allNotes.filter((n) => !n.deletedAt)
+      const trashedFiles = this.trashedFiles
+      for (const s of allSources) if (s.deletedAt && s.pdfFileId) trashedFiles.add(s.pdfFileId)
       for (const s of sources) this.setSource(s)
       await this.addBatch(sources.map((s) => this.makeSourceRec(s)))
       const noteRecs: Rec[] = []
@@ -264,7 +275,7 @@ export class SearchIndex {
         const rows = await this.database.pdfPageTexts.where('id').above(last).limit(CHUNK).toArray()
         if (rows.length === 0) break
         last = rows[rows.length - 1].id
-        await this.addBatch(rows.map((p) => this.makePageRec(p)))
+        await this.addBatch(rows.filter((p) => !trashedFiles.has(p.fileId)).map((p) => this.makePageRec(p)))
         this.emit()
         await yieldToUi()
       }
@@ -323,28 +334,46 @@ export class SearchIndex {
 
   private async applyNote(id: string) {
     const n = await this.database.notes.get(id)
-    if (!n) this.removeRec(`n:${id}`)
+    if (!n || n.deletedAt) this.removeRec(`n:${id}`)
     else this.putRec(this.makeNoteRec(n))
+  }
+  private async trashedFileIds(): Promise<string[]> {
+    const trashed = await this.database.sources.where('deletedAt').above(0).toArray()
+    return trashed.filter((s) => s.pdfFileId).map((s) => s.pdfFileId!)
   }
   private async applyPage(id: string) {
     const p = await this.database.pdfPageTexts.get(id)
-    if (!p) this.removeRec(`p:${id}`)
+    if (!p || this.trashedFiles.has(p.fileId)) this.removeRec(`p:${id}`)
     else this.putRec(this.makePageRec(p))
   }
   private async applySource(id: string) {
     const old = this.sources.get(id)
     const s = await this.database.sources.get(id)
     if (old?.pdfFileId) this.sourceByFile.delete(old.pdfFileId)
-    if (!s) {
+    if (s?.pdfFileId) {
+      if (s.deletedAt) this.trashedFiles.add(s.pdfFileId)
+      else this.trashedFiles.delete(s.pdfFileId)
+    }
+    if (!s || s.deletedAt) {
       this.sources.delete(id)
       this.removeRec(`s:${id}`)
+      // Drop the page texts of a trashed/removed pdf source.
+      const fileId = s?.pdfFileId ?? old?.pdfFileId
+      if (fileId) {
+        for (const [docId, rec] of [...this.recs]) if (rec.type === 'pdf' && rec.page?.fileId === fileId) this.removeRec(docId)
+      }
     } else {
       this.setSource(s)
       this.putRec(this.makeSourceRec(s))
     }
     // Notes embed the source title/authors: refresh them.
     const notes = await this.database.notes.where('sourceId').equals(id).toArray()
-    for (const n of notes) this.putRec(this.makeNoteRec(n))
+    for (const n of notes) if (!n.deletedAt) this.putRec(this.makeNoteRec(n))
+    // A restored pdf source brings its page texts back.
+    if (!old && s && !s.deletedAt && s.pdfFileId) {
+      const pages = await this.database.pdfPageTexts.where('fileId').equals(s.pdfFileId).toArray()
+      for (const p of pages) if (!this.recs.has(`p:${p.id}`)) this.putRec(this.makePageRec(p))
+    }
   }
 
   /* --------------------------------- search ------------------------------- */

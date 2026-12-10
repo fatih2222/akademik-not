@@ -143,3 +143,43 @@ describe('SearchIndex', () => {
     expect(titles('nadirkelime')).toHaveLength(1)
   }, 30000)
 })
+
+describe('SearchIndex trash', () => {
+  beforeEach(fresh)
+
+  it('excludes trashed notes/sources/pdf pages on build and incrementally', async () => {
+    const { addPdf, trashNote, trashSource, restoreNote, restoreSource } = await import('../../data')
+    const { source, pdfFile } = await addPdf(new File([new Uint8Array([1])], 'zebra.pdf'))
+    await db.pdfPageTexts.put({ id: `${pdfFile.id}:1`, fileId: pdfFile.id, page: 1, text: 'kuantum fizigi' })
+    const keep = await createNote({ title: 'Kuantum notu', plainText: 'kuantum' })
+    const gone = await createNote({ title: 'Kuantum cop', plainText: 'kuantum' })
+    await trashNote(gone.id)
+    await idx.start() // build excludes trashed note
+    expect(titles('kuantum').sort()).toEqual(['note:Kuantum notu', 'pdf:zebra'])
+    await restoreNote(gone.id)
+    await idx.flush()
+    expect(titles('kuantum')).toHaveLength(3)
+    await trashNote(gone.id)
+    await idx.flush()
+    expect(titles('kuantum')).toHaveLength(2)
+
+    await trashSource(source.id, { withNotes: false })
+    await idx.flush()
+    expect(titles('kuantum')).toEqual(['note:Kuantum notu'])
+    expect(titles('zebra')).toEqual([])
+    await idx.reconcile() // counts must still agree (no rebuild loop)
+    await restoreSource(source.id)
+    await idx.flush()
+    expect(titles('zebra')).toEqual(['source:zebra'])
+    expect(titles('kuantum')).toHaveLength(2)
+    expect(keep.id).toBeTruthy()
+
+    // a fresh index built while the source is trashed also excludes it
+    await trashSource(source.id, { withNotes: false })
+    const idx2 = new SearchIndex(db)
+    await idx2.start()
+    expect(idx2.search({ query: 'zebra' }).hits).toHaveLength(0)
+    expect(idx2.search({ query: 'kuantum' }).hits.map((h) => h.type)).toEqual(['note'])
+    idx2.destroy()
+  })
+})

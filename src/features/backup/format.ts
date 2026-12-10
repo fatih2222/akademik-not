@@ -1,8 +1,10 @@
-import type { Collection, Note, PdfFile, PdfPageText, Source } from '../../data/types'
-import { NOTE_KINDS, SOURCE_TYPES } from '../../data/types'
+import type { Collection, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source } from '../../data/types'
+import { NOTE_KINDS, READING_STATUSES, SOURCE_TYPES } from '../../data/types'
 
 export const BACKUP_APP = 'akademik-not'
-export const BACKUP_FORMAT_VERSION = 1
+export const BACKUP_FORMAT_VERSION = 2
+/** Oldest format we can still import (v1 has no covers/deletions). */
+export const BACKUP_MIN_FORMAT_VERSION = 1
 
 /** A PdfFile record as stored in the backup file. `blobBase64` is absent when exported without PDFs. */
 export interface BackupPdfFile {
@@ -15,12 +17,22 @@ export interface BackupPdfFile {
   blobBase64?: string
 }
 
+/** A cover record as stored in the backup file. `blobBase64` is absent when exported without files. */
+export interface BackupCover {
+  sourceId: string
+  updatedAt: number
+  mimeType: string
+  blobBase64?: string
+}
+
 export interface BackupCounts {
   sources: number
   notes: number
   collections: number
   pdfFiles: number
   pdfPageTexts: number
+  covers: number
+  deletions: number
 }
 
 export interface BackupData {
@@ -29,6 +41,9 @@ export interface BackupData {
   collections: Collection[]
   pdfFiles: BackupPdfFile[]
   pdfPageTexts: PdfPageText[]
+  /** v2; absent in v1 files. */
+  covers?: BackupCover[]
+  deletions?: Deletion[]
 }
 
 export interface BackupFile {
@@ -43,6 +58,7 @@ export interface BackupFile {
 
 /** A backup after validation with PDF blobs decoded. pdfFiles without a blob carry `blob: undefined`. */
 export type DecodedPdfFile = Omit<PdfFile, 'blob'> & { blob?: Blob }
+export type DecodedCover = Omit<CoverRecord, 'blob'> & { blob?: Blob }
 export interface DecodedBackup {
   exportedAt: number
   dbVersion: number
@@ -52,6 +68,10 @@ export interface DecodedBackup {
   collections: Collection[]
   pdfFiles: DecodedPdfFile[]
   pdfPageTexts: PdfPageText[]
+  covers: DecodedCover[]
+  deletions: Deletion[]
+  /** Format version of the file this was decoded from. */
+  formatVersion: number
 }
 
 /* --------------------------------- base64 --------------------------------- */
@@ -154,6 +174,15 @@ function checkSource(r: Rec, bad: (m: string) => void) {
   if (r.pdfFileId !== undefined && !isStr(r.pdfFileId)) bad('pdfFileId metin olmalı')
   if (!isNum(r.createdAt)) bad('createdAt sayı olmalı')
   if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
+  // v2 optional fields
+  if (r.status !== undefined && (!isStr(r.status) || !(READING_STATUSES as string[]).includes(r.status))) bad('status geçersiz')
+  for (const k of ['currentPage', 'totalPages', 'startedAt', 'finishedAt', 'rating', 'accessedAt', 'originalYear'])
+    if (r[k] !== undefined && !isNum(r[k])) bad(`${k} sayı olmalı`)
+  for (const k of ['coverColor', 'subtitle', 'edition', 'city', 'language', 'journal', 'volume', 'issue', 'pages', 'doi', 'url'])
+    if (r[k] !== undefined && !isStr(r[k])) bad(`${k} metin olmalı`)
+  for (const k of ['translators', 'editors']) if (r[k] !== undefined && !isStrArr(r[k])) bad(`${k} metin listesi olmalı`)
+  for (const k of ['favorite', 'hasCover']) if (r[k] !== undefined && typeof r[k] !== 'boolean') bad(`${k} true/false olmalı`)
+  if (r.deletedAt !== undefined && r.deletedAt !== null && !isNum(r.deletedAt)) bad('deletedAt sayı veya null olmalı')
 }
 
 function checkNote(r: Rec, bad: (m: string) => void) {
@@ -169,6 +198,10 @@ function checkNote(r: Rec, bad: (m: string) => void) {
   if (r.pdfAnchor !== undefined && !checkAnchor(r.pdfAnchor)) bad('pdfAnchor geçersiz')
   if (!isNum(r.createdAt)) bad('createdAt sayı olmalı')
   if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
+  if (r.pinned !== undefined && typeof r.pinned !== 'boolean') bad('pinned true/false olmalı')
+  if (r.deletedAt !== undefined && r.deletedAt !== null && !isNum(r.deletedAt)) bad('deletedAt sayı veya null olmalı')
+  for (const k of ['trashedWithSourceId', 'detachedFromSourceId'])
+    if (r[k] !== undefined && !isStr(r[k])) bad(`${k} metin olmalı`)
 }
 
 function checkCollection(r: Rec, bad: (m: string) => void) {
@@ -197,12 +230,36 @@ function checkPageText(r: Rec, bad: (m: string) => void) {
   if (!isStr(r.text)) bad('text metin olmalı')
 }
 
-const TABLES: { key: keyof BackupData; label: string; check: (r: Rec, bad: (m: string) => void) => void }[] = [
+function checkCover(r: Rec, bad: (m: string) => void) {
+  if (!isStr(r.sourceId) || !r.sourceId) bad('sourceId eksik veya geçersiz')
+  if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
+  if (!isStr(r.mimeType)) bad('mimeType metin olmalı')
+  if (r.blobBase64 !== undefined && (!isStr(r.blobBase64) || !BASE64_RE.test(r.blobBase64)))
+    bad('blobBase64 geçerli base64 olmalı')
+}
+
+function checkDeletion(r: Rec, bad: (m: string) => void) {
+  if (!isStr(r.id) || !r.id) bad('id eksik veya geçersiz')
+  if (r.table !== 'notes' && r.table !== 'sources' && r.table !== 'collections') bad('table geçersiz')
+  if (!isStr(r.recordId)) bad('recordId metin olmalı')
+  if (!isNum(r.deletedAt)) bad('deletedAt sayı olmalı')
+}
+
+const TABLES: {
+  key: keyof BackupData
+  label: string
+  check: (r: Rec, bad: (m: string) => void) => void
+  /** Missing array is allowed (v1 files). */
+  optional?: boolean
+  idKey?: string
+}[] = [
   { key: 'sources', label: 'Kaynak', check: checkSource },
   { key: 'notes', label: 'Not', check: checkNote },
   { key: 'collections', label: 'Koleksiyon', check: checkCollection },
   { key: 'pdfFiles', label: 'PDF dosyası', check: checkPdfFile },
   { key: 'pdfPageTexts', label: 'PDF sayfa metni', check: checkPageText },
+  { key: 'covers', label: 'Kapak', check: checkCover, optional: true, idKey: 'sourceId' },
+  { key: 'deletions', label: 'Silinme kaydı', check: checkDeletion, optional: true },
 ]
 
 /**
@@ -214,7 +271,8 @@ export function validateBackup(raw: unknown): BackupFile {
   const problems = new Problems()
   if (raw.app !== BACKUP_APP)
     throw new BackupValidationError(['Bu dosya Akademik Not yedeği değil (app alanı uyuşmuyor).'])
-  if (raw.formatVersion !== BACKUP_FORMAT_VERSION) {
+  const fv = raw.formatVersion
+  if (typeof fv !== 'number' || !Number.isInteger(fv) || fv < BACKUP_MIN_FORMAT_VERSION || fv > BACKUP_FORMAT_VERSION) {
     const v = raw.formatVersion
     throw new BackupValidationError([
       typeof v === 'number' && v > BACKUP_FORMAT_VERSION
@@ -231,6 +289,7 @@ export function validateBackup(raw: unknown): BackupFile {
   const data = raw.data
   for (const t of TABLES) {
     const arr = data[t.key]
+    if (arr === undefined && t.optional) continue
     if (!Array.isArray(arr)) {
       problems.add(`data.${t.key} bir liste olmalı`)
       continue
@@ -241,11 +300,12 @@ export function validateBackup(raw: unknown): BackupFile {
         problems.add(`${t.label} #${i + 1}: nesne olmalı`)
         return
       }
-      const label = `${t.label} #${i + 1}${isStr(item.id) ? ` (${item.id.slice(0, 8)})` : ''}`
+      const idv = item[t.idKey ?? 'id']
+      const label = `${t.label} #${i + 1}${isStr(idv) ? ` (${idv.slice(0, 8)})` : ''}`
       t.check(item, (m) => problems.add(`${label}: ${m}`))
-      if (isStr(item.id)) {
-        if (seen.has(item.id)) problems.add(`${label}: yinelenen id`)
-        seen.add(item.id)
+      if (isStr(idv)) {
+        if (seen.has(idv)) problems.add(`${label}: yinelenen id`)
+        seen.add(idv)
       }
     })
   }
@@ -268,7 +328,10 @@ export function parseBackupText(text: string): BackupFile {
 /** Decodes PDF blobs. Must be done before opening DB transactions (async work would break them). */
 export function decodeBackup(file: BackupFile): DecodedBackup {
   const d = file.data
+  const covers = d.covers ?? []
+  const deletions = d.deletions ?? []
   return {
+    formatVersion: file.formatVersion,
     exportedAt: file.exportedAt,
     dbVersion: file.dbVersion,
     counts: {
@@ -277,6 +340,8 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
       collections: d.collections.length,
       pdfFiles: d.pdfFiles.length,
       pdfPageTexts: d.pdfPageTexts.length,
+      covers: covers.length,
+      deletions: deletions.length,
     },
     sources: d.sources,
     notes: d.notes,
@@ -286,6 +351,11 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
       return blobBase64 !== undefined ? { ...meta, blob: base64ToBlob(blobBase64, mimeType) } : { ...meta }
     }),
     pdfPageTexts: d.pdfPageTexts,
+    covers: covers.map((c) => {
+      const { blobBase64, mimeType, ...meta } = c
+      return blobBase64 !== undefined ? { ...meta, blob: base64ToBlob(blobBase64, mimeType) } : { ...meta }
+    }),
+    deletions,
   }
 }
 

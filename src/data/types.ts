@@ -14,7 +14,54 @@ export interface Source {
   pdfFileId?: string
   createdAt: number
   updatedAt: number
+
+  /* ---- library (v2) ---- */
+  /** Missing status is treated as 'to-read' (see sourceStatus()). */
+  status?: ReadingStatus
+  currentPage?: number
+  totalPages?: number
+  startedAt?: number
+  finishedAt?: number
+  /** 1..5 */
+  rating?: number
+  favorite?: boolean
+  /** CSS color; use sourceCoverColor(source) to always get one. */
+  coverColor?: string
+  /** True when a row exists in the `covers` table. */
+  hasCover?: boolean
+
+  /* ---- bibliographic (v2, for citations) ---- */
+  subtitle?: string
+  translators?: string[]
+  editors?: string[]
+  edition?: string
+  city?: string
+  language?: string
+  /** Journal / periodical name (articles). */
+  journal?: string
+  volume?: string
+  issue?: string
+  /** Page range of an article, e.g. "12-34". */
+  pages?: string
+  doi?: string
+  url?: string
+  accessedAt?: number
+  originalYear?: number
+
+  /** Trash (v2): set when soft-deleted. null/undefined = alive. */
+  deletedAt?: number | null
 }
+
+export type ReadingStatus = 'to-read' | 'reading' | 'finished' | 'abandoned'
+
+export const READING_STATUS_LABELS: Record<ReadingStatus, string> = {
+  'to-read': 'Okunacak',
+  reading: 'Okunuyor',
+  finished: 'Bitti',
+  abandoned: 'Yarım bırakıldı',
+}
+
+export const READING_STATUSES: ReadingStatus[] = ['to-read', 'reading', 'finished', 'abandoned']
 
 export type NoteKind = 'quote' | 'thought' | 'summary' | 'free'
 
@@ -68,6 +115,14 @@ export interface Note {
   pdfAnchor?: PdfAnchor
   createdAt: number
   updatedAt: number
+  /** v2 */
+  pinned?: boolean
+  /** Trash (v2): set when soft-deleted. null/undefined = alive. */
+  deletedAt?: number | null
+  /** Set when the note was trashed together with this source (restored with it). */
+  trashedWithSourceId?: string
+  /** Set when the note was detached (sourceId -> null) because this source was trashed; restoring the source relinks. */
+  detachedFromSourceId?: string
 }
 
 export interface Collection {
@@ -94,4 +149,22 @@ export interface PdfPageText {
   /** 1-based */
   page: number
   text: string
+}
+
+/** Cover image blob, kept out of `sources` so lists stay light. */
+export interface CoverRecord {
+  sourceId: string
+  blob: Blob
+  updatedAt: number
+}
+
+export type DeletionTable = 'notes' | 'sources' | 'collections'
+
+/** Tombstone for a PERMANENTLY deleted record (propagated by backup merge). */
+export interface Deletion {
+  /** `${table}:${recordId}` */
+  id: string
+  table: DeletionTable
+  recordId: string
+  deletedAt: number
 }
