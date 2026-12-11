@@ -14,7 +14,7 @@ function ShelfItem({ source }: { source: Source }) {
     <li className={styles.cell}>
       <div className={styles.slot}>
         <Link to={href} className={styles.coverLink} tabIndex={-1} aria-hidden="true">
-          <SourceCover source={source} size={128} />
+          <SourceCover source={source} size={128} decorative />
         </Link>
       </div>
       <div className={styles.info}>

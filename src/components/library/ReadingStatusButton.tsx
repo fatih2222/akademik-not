@@ -10,7 +10,7 @@ import {
   type ReadingStatus,
   type Source,
 } from '../../data'
-import { Button, CheckIcon, Dialog, Field, Input, RatingStars, SegmentedControl, Textarea, useToast } from '../ui'
+import { Button, CheckIcon, ChevronDownIcon, Dialog, Field, Input, RatingStars, SegmentedControl, Textarea, useToast } from '../ui'
 import { plainTextToDoc } from '../notes/content'
 import { progressPercent } from './libraryFilters'
 import { parseOptionalInt } from './sourceValidation'
@@ -147,8 +147,15 @@ export function ReadingStatusButton({ source, disabled }: { source: Source; disa
   const [review, setReview] = useState(false)
   return (
     <>
-      <Button size="sm" disabled={disabled} onClick={() => setOpen(true)} aria-haspopup="dialog">
-        {summary(source)}
+      <Button
+        size="sm"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-label="Okuma durumunu değiştir"
+        iconAfter={<ChevronDownIcon size={16} />}
+      >
+        Durum: {summary(source)}
       </Button>
       {open && (
         <StatusDialog

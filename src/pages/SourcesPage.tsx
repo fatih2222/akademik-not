@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ContinueReading } from '../components/library/ContinueReading'
 import { BookshelfView } from '../components/library/BookshelfView'
 import { SourceFormDialog } from '../components/library/SourceFormDialog'
@@ -81,11 +81,12 @@ const isStoredFilter = (v: unknown): v is StoredFilter => {
 
 export function SourcesPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [view, setView] = usePersistentState<ViewMode>('akademik-not:library-view', 'shelf', 'local', isView)
   const [sort, setSort] = usePersistentState<SourceSort>('akademik-not:library-sort', 'updated', 'local', isSort)
   const [filter, setFilter] = usePersistentState<StoredFilter>('akademik-not:library-filter', NO_FILTER, 'session', isStoredFilter)
   const [query, setQuery] = useState('')
-  const [dialog, setDialog] = useState<null | 'add' | 'isbn'>(null)
+  const [dialog, setDialog] = useState<null | 'add' | 'isbn'>(searchParams.has('add') ? 'add' : null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const stats = useLibraryStats()

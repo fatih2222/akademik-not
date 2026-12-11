@@ -224,3 +224,23 @@
 .barOff {
   fill: var(--color-border);
 }
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.welcomeTitle {
+  margin: 0;
+  font-size: var(--font-size-xl, 1.25rem);
+}
+.welcomeText {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+.welcomeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

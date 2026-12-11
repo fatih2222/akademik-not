@@ -9,14 +9,16 @@ export function SourceMini({ source, size = 22, className }: { source: SourceRef
   const url = useCoverUrl(source.hasCover ? source.id : undefined)
   return (
     <span className={cx(styles.mini, className)}>
-      <BookCover
-        title={source.title}
-        authors={source.authors}
-        color={sourceCoverColor(source)}
-        imageUrl={url ?? undefined}
-        size={size}
-        className={styles.cover}
-      />
+      <span aria-hidden="true" className={styles.decor}>
+        <BookCover
+          title={source.title}
+          authors={source.authors}
+          color={sourceCoverColor(source)}
+          imageUrl={url ?? undefined}
+          size={size}
+          className={styles.cover}
+        />
+      </span>
       <span className={styles.title}>{source.title}</span>
     </span>
   )
@@ -27,13 +29,16 @@ export function SourceCover({
   source,
   size = 'md',
   kind,
+  decorative,
 }: {
   source: SourceRef & { type?: Source['type'] }
   size?: 'sm' | 'md' | 'lg' | number
   kind?: string
+  /** Hide from assistive tech when the title is shown next to the cover. */
+  decorative?: boolean
 }) {
   const url = useCoverUrl(source.hasCover ? source.id : undefined)
-  return (
+  const cover = (
     <BookCover
       title={source.title}
       authors={source.authors}
@@ -42,5 +47,12 @@ export function SourceCover({
       size={size}
       kind={kind}
     />
+  )
+  return decorative ? (
+    <span aria-hidden="true" className={styles.decor}>
+      {cover}
+    </span>
+  ) : (
+    cover
   )
 }

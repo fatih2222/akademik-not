@@ -6,7 +6,6 @@ import {
   Button,
   ChevronDownIcon,
   CloseIcon,
-  HomeIcon,
   Icon,
   IconButton,
   Kbd,
@@ -36,6 +35,7 @@ interface SidebarProps {
 }
 
 const TAGS_PREVIEW = 12
+const MORE_KEY = 'sidebar-more-open'
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
 
 function NavItem({
@@ -78,7 +78,22 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
   const tags = useTagGroups()
   const counts = useLibraryCounts()
   const composer = useNoteComposer()
-  const [tagsOpen, setTagsOpen] = useState(true)
+  const [moreOpen, setMoreOpen] = useState(() => {
+    try {
+      return localStorage.getItem(MORE_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggleMore = () =>
+    setMoreOpen((o) => {
+      try {
+        localStorage.setItem(MORE_KEY, o ? '0' : '1')
+      } catch {
+        /* storage unavailable */
+      }
+      return !o
+    })
   const [allTags, setAllTags] = useState(false)
 
   const quickNote = () => composer.open()
@@ -124,31 +139,33 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
         </div>
 
         <div className={styles.group}>
-          <div className={cx(styles.heading, styles.label)}>Kütüphane</div>
-          <NavItem to="/" end icon={HomeIcon} label="Ana Sayfa" collapsed={collapsed} />
           <NavItem to="/sources" icon={LibraryIcon} label="Kitaplık" count={counts.sources} collapsed={collapsed} />
-          <NavItem to="/notes" icon={NotesIcon} label="Tüm Notlar" count={counts.notes} collapsed={collapsed} />
-          <NavItem to="/collections" icon={ShelfIcon} label="Raflar" count={counts.collections} collapsed={collapsed} />
+          <NavItem to="/notes" icon={NotesIcon} label="Notlar" count={counts.notes} collapsed={collapsed} />
+          <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<span className={styles.kbdHint}><Kbd>{IS_APPLE ? '⌘ K' : 'Ctrl K'}</Kbd></span>} collapsed={collapsed} />
+          <NavItem to="/settings" icon={SettingsIcon} label="Ayarlar" collapsed={collapsed} />
         </div>
 
         <div className={cx(styles.group, styles.tagGroup)}>
           <button
             type="button"
             className={cx(styles.heading, styles.headingBtn, styles.label)}
-            aria-expanded={tagsOpen}
-            onClick={() => setTagsOpen((o) => !o)}
+            aria-expanded={moreOpen}
+            onClick={toggleMore}
           >
-            <span>Etiketler</span>
-            {tags && tags.length > 0 && <span className={styles.headingCount}>{tags.length}</span>}
-            <ChevronDownIcon size={14} className={cx(styles.chev, !tagsOpen && styles.chevClosed)} aria-hidden="true" />
+            <span>Daha fazla</span>
+            <ChevronDownIcon size={14} className={cx(styles.chev, !moreOpen && styles.chevClosed)} aria-hidden="true" />
           </button>
-          {collapsed && (
-            <span className={styles.railTagIcon} title="Etiketler">
-              <TagIcon size={19} aria-hidden="true" />
-            </span>
+          {(moreOpen || collapsed) && (
+            <>
+              <NavItem to="/collections" icon={ShelfIcon} label="Raflar" count={counts.collections} collapsed={collapsed} />
+              <NavItem to="/trash" icon={TrashIcon} label="Çöp Kutusu" count={counts.trash} collapsed={collapsed} />
+            </>
           )}
-          {tagsOpen && (
+          {moreOpen && (
             <div className={styles.label}>
+              <div className={styles.moreSub}>
+                <TagIcon size={14} aria-hidden="true" /> Etiketler
+              </div>
               {tags === undefined ? null : tags.length === 0 ? (
                 <div className={styles.empty}>Henüz etiket yok</div>
               ) : (
@@ -174,13 +191,6 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
               )}
             </div>
           )}
-        </div>
-
-        <div className={styles.group}>
-          <div className={cx(styles.heading, styles.label)}>Araçlar</div>
-          <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<span className={styles.kbdHint}><Kbd>{IS_APPLE ? '⌘ K' : 'Ctrl K'}</Kbd></span>} collapsed={collapsed} />
-          <NavItem to="/trash" icon={TrashIcon} label="Çöp Kutusu" count={counts.trash} collapsed={collapsed} />
-          <NavItem to="/settings" icon={SettingsIcon} label="Ayarlar" collapsed={collapsed} />
         </div>
       </nav>
     </div>

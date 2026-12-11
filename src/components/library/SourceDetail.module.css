@@ -191,3 +191,10 @@
   gap: var(--space-3);
   font-size: var(--font-size-sm);
 }
+
+/* Generated covers (no image) should not dominate on narrow screens. */
+@media (width <= 640px) {
+  .plainCover > span > div {
+    --cover-w: 64px !important;
+  }
+}

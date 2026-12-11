@@ -2,14 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeftIcon,
-  Breadcrumbs,
   Button,
   ButtonLink,
   EmptyState,
   FileTextIcon,
   Page,
   Skeleton,
-  FocusIcon,
   StickyNoteIcon,
   useToast,
 } from '../components/ui'
@@ -157,35 +155,6 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
 
   return (
     <div className={focus ? `${styles.shell} ${styles.focus}` : styles.shell}>
-      {!focus && (
-      <div className={styles.bar}>
-        <ButtonLink to={`/sources/${source.id}`} variant="ghost" size="sm" icon={<ArrowLeftIcon size={16} />}>
-          Kaynak sayfası
-        </ButtonLink>
-        <div className={styles.crumbs}>
-          <Breadcrumbs
-            items={[
-              { label: 'Kitaplık', to: '/sources' },
-              { label: source.title, to: `/sources/${source.id}` },
-              { label: 'PDF' },
-            ]}
-          />
-        </div>
-        <ReadingSessionControl source={source} getPage={getPage} />
-        <Button variant="secondary" size="lg" icon={<FocusIcon size={16} />} onClick={() => setFocus(true)}>
-          Odak
-        </Button>
-        <Button
-          variant={panelOpen ? 'primary' : 'secondary'}
-          size="lg"
-          icon={<StickyNoteIcon size={16} />}
-          aria-pressed={panelOpen}
-          onClick={() => setPanelOpen((o) => !o)}
-        >
-          Not paneli
-        </Button>
-      </div>
-      )}
       <SplitView
         open={panelOpen}
         portrait={portrait}
@@ -214,6 +183,21 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           fitKey={panelOpen}
           jumpRequest={jump}
           onQuote={addQuote}
+          leading={
+            <ButtonLink to={`/sources/${source.id}`} variant="ghost" size="sm" aria-label="Kaynak sayfası" title="Kaynak sayfası" icon={<ArrowLeftIcon size={16} />} />
+          }
+          trailing={
+            <Button
+              variant={panelOpen ? 'primary' : 'secondary'}
+              size="sm"
+              icon={<StickyNoteIcon size={16} />}
+              aria-pressed={panelOpen}
+              onClick={() => setPanelOpen((o) => !o)}
+            >
+              Not paneli
+            </Button>
+          }
+          menuExtra={<ReadingSessionControl source={source} getPage={getPage} />}
         />
       </div>
         }

@@ -22,6 +22,7 @@ import {
   Skeleton,
   type BadgeTone,
 } from '../ui'
+import { noteDisplayParts } from '../notes/noteDisplay'
 import { groupNotesByPage } from './exportMarkdown'
 import { groupNotesByChapter } from './chapters'
 import styles from './SourceNotes.module.css'
@@ -30,8 +31,9 @@ const KIND_TONES: Record<NoteKind, BadgeTone> = { quote: 'accent', thought: 'inf
 
 function NoteItem({ note }: { note: Note }) {
   const isQuote = note.kind === 'quote'
-  const body = snippet(note.plainText || note.title, 320)
-  const showTitle = !isQuote && note.title.trim() !== '' && note.title.trim() !== body
+  const parts = noteDisplayParts(note, note.title)
+  const body = snippet(parts.body || parts.title || '', 320)
+  const showTitle = !isQuote && !!parts.title && parts.body !== ''
   return (
     <article className={styles.note}>
       <div className={styles.noteHead}>
@@ -56,7 +58,7 @@ function NoteItem({ note }: { note: Note }) {
         />
       </div>
       <Link to={`/notes/${note.id}`} className={styles.noteLink}>
-        {showTitle && <span className={styles.noteTitle}>{note.title}</span>}
+        {showTitle && <span className={styles.noteTitle}>{parts.title}</span>}
         {body ? (
           isQuote ? (
             <blockquote className={styles.quote}>{body}</blockquote>

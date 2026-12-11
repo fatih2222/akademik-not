@@ -5,12 +5,14 @@ interface Props {
   source: Pick<Source, 'id' | 'title' | 'authors' | 'coverColor' | 'hasCover' | 'type'>
   size?: BookCoverSize | number
   className?: string
+  /** Hide from assistive tech when the title is shown next to the cover. */
+  decorative?: boolean
 }
 
 /** BookCover wired to the stored cover image (when the source has one) or its generated color. */
-export function SourceCover({ source, size = 'md', className }: Props) {
+export function SourceCover({ source, size = 'md', className, decorative }: Props) {
   const url = useCoverUrl(source.hasCover ? source.id : undefined)
-  return (
+  const cover = (
     <BookCover
       title={source.title}
       authors={source.authors}
@@ -20,5 +22,12 @@ export function SourceCover({ source, size = 'md', className }: Props) {
       size={size}
       className={className}
     />
+  )
+  return decorative ? (
+    <span aria-hidden="true" style={{ display: 'contents' }}>
+      {cover}
+    </span>
+  ) : (
+    cover
   )
 }

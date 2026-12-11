@@ -30,12 +30,21 @@ export default defineConfig(({ command, isPreview }) => ({
   plugins: [
     react(),
     VitePWA({
-      // 'prompt': the new service worker waits until the user taps "Güncelle" (see UpdatePrompt),
-      // so a deploy never swaps chunks under an open editor. Pending edits are flushed first.
+      // 'prompt' mode, but UpdatePrompt applies a waiting update by itself (silently, never while
+      // the user is typing, pending edits flushed first). There is no update button.
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,woff2,bcmap,pfb,ttf,wasm}'],
+        // pdf.js character maps (~170 files, mostly CJK) are not precached: fetched on demand and then
+        // kept for offline use by the runtime cache below.
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,woff2,pfb,ttf,wasm}'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.endsWith('.bcmap'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'pdf-cmaps', expiration: { maxEntries: 200 } },
+          },
+        ],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         clientsClaim: true,

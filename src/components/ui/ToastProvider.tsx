@@ -11,18 +11,30 @@ interface ToastItem extends ToastOptions {
   id: string
   tone: Tone
   message: string
+  count: number
+  stamp: number
 }
 
 const ICONS = { success: SuccessIcon, error: ErrorIcon, info: InfoIcon }
 let counter = 0
+const MERGE_MS = 4000
+const MAX_VISIBLE = 2
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
 
   const dismiss = useCallback((id: string) => setItems((list) => list.filter((t) => t.id !== id)), [])
   const push = useCallback((tone: Tone, message: string, options?: ToastOptions) => {
-    const id = `toast-${++counter}`
-    setItems((list) => [...list.slice(-2), { id, tone, message, ...options }])
+    const now = Date.now()
+    let id = `toast-${++counter}`
+    setItems((list) => {
+      const same = list.find((t) => t.tone === tone && t.message === message && now - t.stamp < MERGE_MS)
+      if (same) {
+        id = same.id
+        return list.map((t) => (t === same ? { ...t, ...options, count: t.count + 1, stamp: now } : t))
+      }
+      return [...list.slice(-(MAX_VISIBLE - 1)), { id, tone, message, ...options, count: 1, stamp: now }]
+    })
     return id
   }, [])
 
@@ -61,7 +73,7 @@ function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
     if (!duration || paused) return
     const t = window.setTimeout(() => dismissRef.current(), duration)
     return () => window.clearTimeout(t)
-  }, [duration, paused])
+  }, [duration, paused, item.stamp])
 
   return (
     <div
@@ -73,7 +85,10 @@ function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
       onBlur={() => setPaused(false)}
     >
       <Icon icon={ICONS[tone]} size={20} className={styles.icon} />
-      <span className={styles.message}>{message}</span>
+      <span className={styles.message}>
+        {message}
+        {item.count > 1 && <span className={styles.count}> ×{item.count}</span>}
+      </span>
       {action && (
         <button
           type="button"

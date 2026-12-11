@@ -77,3 +77,16 @@
     transform: translateY(12px);
   }
 }
+.count {
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+@media (pointer: coarse) {
+  .action {
+    min-height: 44px;
+  }
+  .toast .close {
+    width: 44px;
+    height: 44px;
+  }
+}

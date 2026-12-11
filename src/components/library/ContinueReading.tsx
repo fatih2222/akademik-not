@@ -17,7 +17,7 @@ export function ContinueReading() {
           const pct = progressPercent(s)
           return (
             <Link key={s.id} to={`/sources/${s.id}`} className={styles.continueItem}>
-              <SourceCover source={s} size={112} />
+              <SourceCover source={s} size={112} decorative />
               <span className={styles.continueTitle}>{s.title}</span>
               {pct != null && <ProgressBar value={pct} label={`${s.title} okuma ilerlemesi`} size="sm" />}
               <span className={styles.pageText}>{pageProgressText(s)}</span>

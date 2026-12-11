@@ -134,8 +134,12 @@ export function SourceDetailPage() {
   return (
     <Page width="wide">
       <PageHeader
-        breadcrumbs={[{ label: 'Kitaplık', to: '/sources' }, { label: s.title }]}
-        leading={<SourceCover source={s} size="lg" />}
+        breadcrumbs={[{ label: 'Kitaplık', to: '/sources' }]}
+        leading={
+          <span className={s.hasCover ? undefined : styles.plainCover}>
+            <SourceCover source={s} size="lg" decorative />
+          </span>
+        }
         title={s.title}
         subtitle={s.subtitle}
         meta={

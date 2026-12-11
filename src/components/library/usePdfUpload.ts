@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
-import { addPdf, db } from '../../data'
-import { getPdfIndexStatus, indexPdfText } from '../../features/pdf'
+import { addPdf, db, updateSource } from '../../data'
+import { getPdfIndexStatus, indexPdfText, readPdfTitle } from '../../features/pdf'
 import { useConfirm, useToast } from '../ui'
 
 /** Pure: does the file head look like a PDF (a "%PDF-" marker within the first KB)? */
@@ -56,8 +56,10 @@ export function usePdfUpload({ onSingleAdded }: Options = {}) {
               continue
             }
             const { source, pdfFile } = await addPdf(file)
+            const title = await readPdfTitle(file)
+            if (title && title !== source.title) await updateSource(source.id, { title }).catch(() => undefined)
             added.push(source.id)
-            const label = source.title
+            const label = title
             toast.info(`“${label}” için metin dizinleniyor…`, { duration: 2500 })
             // The pdf feature serializes jobs and never rejects; inspect the result afterwards.
             void indexPdfText(pdfFile.id)

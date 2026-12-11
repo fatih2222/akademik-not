@@ -91,3 +91,9 @@
   background: var(--color-surface);
   border-top: 1px solid var(--color-border);
 }
+
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}

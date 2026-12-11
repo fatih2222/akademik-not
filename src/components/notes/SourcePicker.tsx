@@ -80,7 +80,7 @@ export function SourcePicker({ value, onChange, id }: Props) {
                 aria-pressed={s.id === value}
                 onClick={() => pick(s.id)}
               >
-                <SourceCover source={s} size={34} />
+                <SourceCover source={s} size={34} decorative />
                 <span className={styles.text}>
                   <span className={styles.title}>{s.title}</span>
                   <span className={styles.sub}>

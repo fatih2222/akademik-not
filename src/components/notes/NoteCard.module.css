@@ -147,3 +147,8 @@
     gap: var(--space-3);
   }
 }
+
+.bodyOnly {
+  margin-top: var(--space-2);
+  color: var(--color-text);
+}

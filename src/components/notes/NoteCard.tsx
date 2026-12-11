@@ -5,6 +5,7 @@ import { formatPages, snippet } from '../../lib/format'
 import { CheckIcon, Chip, Icon, cx } from '../ui'
 import { displayTitle } from './autoTitle'
 import { relativeDay } from './dates'
+import { noteDisplayParts } from './noteDisplay'
 import { PinIcon } from './icons'
 import type { NoteLike } from './noteListing'
 import { SourceMini } from './SourceMini'
@@ -25,8 +26,9 @@ interface Props {
 /** One note in a list: kind accent bar, title, 2-line excerpt, source with cover, page, tags, pin. */
 export const NoteCard = memo(function NoteCard({ note, source, hideSource, selectMode, selected, onToggle }: Props) {
   const pages = formatPages(note.pageStart, note.pageEnd)
-  const title = displayTitle(note) || 'Başlıksız not'
-  const excerpt = note.plainText.trim() ? snippet(note.plainText, 240) : ''
+  const parts = noteDisplayParts(note, displayTitle(note))
+  const excerpt = parts.body ? snippet(parts.body, 240) : ''
+  const title = parts.title ?? (excerpt ? snippet(excerpt, 60) : 'Başlıksız not')
 
   const body = (
     <>
@@ -37,8 +39,12 @@ export const NoteCard = memo(function NoteCard({ note, source, hideSource, selec
           {note.pinned && <Icon icon={PinIcon} size={14} className={styles.pin} label="Sabitlenmiş" />}
           <span className={styles.date}>{relativeDay(note.updatedAt)}</span>
         </div>
-        <h3 className={cx(styles.title, !displayTitle(note) && styles.untitled)}>{title}</h3>
-        {excerpt && <p className={styles.excerpt}>{excerpt}</p>}
+        {parts.title ? (
+          <h3 className={styles.title}>{parts.title}</h3>
+        ) : !excerpt ? (
+          <h3 className={cx(styles.title, styles.untitled)}>Başlıksız not</h3>
+        ) : null}
+        {excerpt && <p className={cx(styles.excerpt, !parts.title && styles.bodyOnly)}>{excerpt}</p>}
         <div className={styles.meta}>
           {!hideSource && source && <SourceMini source={source} />}
           {pages && <span className={styles.pages}>{pages}</span>}

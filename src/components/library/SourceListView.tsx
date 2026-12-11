@@ -21,7 +21,7 @@ export function SourceListView({ sources, noteCounts }: { sources: Source[]; not
         {sources.map((s) => (
           <li key={s.id}>
             <Link to={`/sources/${s.id}`} className={styles.row}>
-              <SourceCover source={s} size={36} />
+              <SourceCover source={s} size={36} decorative />
               <span className={styles.rowTitle}>
                 <span className={styles.rowTitleText}>
                   <span>{s.title}</span>

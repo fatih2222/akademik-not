@@ -15,7 +15,6 @@ import {
   Card,
   EmptyState,
   LibraryIcon,
-  NotesIcon,
   Page,
   PageHeader,
   PlusIcon,
@@ -46,6 +45,9 @@ export function HomePage() {
   const [now] = useState(() => new Date())
   const subtitle = now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const sources = useSources()
+  const anyNote = useRecentNotes(1)
+  // Welcome card only for a truly empty library (no books AND no notes).
+  const emptyLibrary = sources !== undefined && anyNote !== undefined && sources.length === 0 && anyNote.length === 0
   const sourceMap = useMemo(() => new Map<string, SourceRef>((sources ?? []).map((s) => [s.id, s])), [sources])
   const composer = useNoteComposer()
 
@@ -61,21 +63,38 @@ export function HomePage() {
         }
       />
 
-      <ReadingStrip />
+      {emptyLibrary ? (
+        <Card padding="lg" className={styles.welcome}>
+          <h2 className={styles.welcomeTitle}>Hoş geldiniz</h2>
+          <p className={styles.welcomeText}>İlk kitabınızı ekleyin, okurken notlarınızı kaydedin.</p>
+          <div className={styles.welcomeActions}>
+            <ButtonLink to="/sources?add=1" variant="primary" icon={<PlusIcon size={18} />}>
+              Kitap ekle
+            </ButtonLink>
+            <Button variant="secondary" icon={<PlusIcon size={18} />} onClick={() => composer.open()}>
+              Not
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <>
+          <ReadingStrip sources={sources} />
 
-      <QuickBackup />
+          <QuickBackup />
 
-      <div className={styles.grid}>
-        <div className={styles.main}>
-          <ResumeCard />
-          <Remember sourceMap={sourceMap} />
-          <ContinueReading />
-          <RecentNotes sourceMap={sourceMap} />
-        </div>
-        <div className={styles.side}>
-          <Pinned sourceMap={sourceMap} />
-        </div>
-      </div>
+          <div className={styles.grid}>
+            <div className={styles.main}>
+              <ResumeCard />
+              <Remember sourceMap={sourceMap} />
+              <ContinueReading />
+              <RecentNotes sourceMap={sourceMap} />
+            </div>
+            <div className={styles.side}>
+              <Pinned sourceMap={sourceMap} />
+            </div>
+          </div>
+        </>
+      )}
     </Page>
   )
 }
@@ -143,8 +162,8 @@ function ContinueReading() {
           title="Şu an okuduğunuz bir kitap yok"
           text="Kitaplıktan bir kaynağın durumunu “Okunuyor” yaptığınızda burada görünür."
           action={
-            <ButtonLink to="/sources" variant="primary">
-              Kitaplığa git
+            <ButtonLink to="/sources?add=1" variant="primary">
+              Kitap ekle
             </ButtonLink>
           }
           compact
@@ -200,6 +219,7 @@ function ReadingCard({ source: s }: { source: Source }) {
 
 function RecentNotes({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> }) {
   const notes = useRecentNotes(6)
+  if (notes && notes.length === 0) return null
   return (
     <Section
       title="Son notlar"
@@ -211,13 +231,6 @@ function RecentNotes({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> 
     >
       {notes === undefined ? (
         <Skeleton height={104} />
-      ) : notes.length === 0 ? (
-        <EmptyState
-          icon={NotesIcon}
-          title="Henüz not yok"
-          text="İlk notunuzu “Not” düğmesiyle oluşturun."
-          compact
-        />
       ) : (
         <ul className={styles.notes}>
           {notes.map((n) => (
@@ -249,10 +262,17 @@ function Pinned({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> }) {
 
 /* ------------------------------------ stats ----------------------------------- */
 
-function ReadingStrip() {
+function ReadingStrip({ sources }: { sources: readonly Source[] | undefined }) {
   const stats = useReadingStats()
   const [goal] = useYearlyGoal()
   if (!stats) return null
+  const active =
+    stats.streakDays > 0 ||
+    stats.weekMs > 0 ||
+    stats.booksFinishedThisYear > 0 ||
+    stats.last7Days.some((d) => d.ms > 0) ||
+    (sources ?? []).some((x) => (x.currentPage ?? 0) > 0)
+  if (!active) return null
   const max = Math.max(1, ...stats.last7Days.map((d) => d.ms))
   const weekMin = Math.round(stats.weekMs / 60000)
   return (

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
@@ -6,8 +7,7 @@ import { getPdfFile } from '../../data'
 import type { Note, PdfAnchor } from '../../data'
 import {
   ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  MoreIcon,
   CloseIcon,
   Icon,
   IconButton,
@@ -59,6 +59,12 @@ export interface PdfViewerProps {
   jumpRequest?: { id: number; page: number } | null
   /** "Alıntı" in the selection bar: selection text and the page it starts on. */
   onQuote?: (page: number, text: string) => void
+  /** Toolbar slot, far left (e.g. a back link). */
+  leading?: ReactNode
+  /** Toolbar slot on the right, before the overflow menu (e.g. the note panel toggle). */
+  trailing?: ReactNode
+  /** Extra items at the top of the overflow menu (e.g. the reading timer). */
+  menuExtra?: ReactNode
 }
 
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
@@ -152,6 +158,9 @@ function PdfViewerInner({
   fitKey,
   jumpRequest,
   onQuote,
+  leading,
+  trailing,
+  menuExtra,
 }: PdfViewerProps) {
   const toast = useToast()
   const prompt = usePrompt()
@@ -173,6 +182,23 @@ function PdfViewerInner({
   const [color, setColor] = useState(loadColor)
   const [pending, setPending] = useState<PendingSelection | null>(null)
   const [highlightMode, setHighlightMode] = useState(() => readFlag(HLMODE_KEY))
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [colorMenu, setColorMenu] = useState(false)
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = (e: Event) => {
+      const t = e.target as HTMLElement | null
+      if (t?.closest('[data-pdf-menu]')) return
+      setMenuOpen(false)
+    }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [menuOpen])
   const [night, setNight] = useState(() => readFlag(NIGHT_KEY))
   const [sidebar, setSidebar] = useState(loadSidebar)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -908,22 +934,15 @@ function PdfViewerInner({
     >
       <div ref={chromeRef} className={`${styles.chrome} ${chromeHidden ? styles.chromeHidden : ''}`}>
         <div className={styles.toolbar} role="toolbar" aria-label="PDF araç çubuğu">
+          {leading}
+          <IconButton
+            label={sidebar.open ? 'Kenar çubuğunu gizle' : 'Sayfalar, içindekiler ve vurgular'}
+            icon={<Icon icon={SidebarIcon} />}
+            pressed={sidebar.open}
+            disabled={!doc}
+            onClick={() => updateSidebar({ open: !sidebar.open })}
+          />
           <div className={styles.group}>
-            <IconButton
-              label={sidebar.open ? 'Kenar çubuğunu gizle' : 'Sayfalar, içindekiler ve vurgular'}
-              icon={<Icon icon={SidebarIcon} />}
-              pressed={sidebar.open}
-              disabled={!doc}
-              onClick={() => updateSidebar({ open: !sidebar.open })}
-            />
-          </div>
-          <div className={styles.group}>
-            <IconButton
-              label="Önceki sayfa"
-              icon={<Icon icon={ChevronLeftIcon} />}
-              disabled={!doc || currentPage <= 1}
-              onClick={() => scrollToPage(currentPage - 1)}
-            />
             <span className={styles.muted}>s.</span>
             <input
               className={styles.pageInput}
@@ -946,103 +965,75 @@ function PdfViewerInner({
               }}
             />
             <span className={styles.muted}>/ {numPages || '–'}</span>
-            <IconButton
-              label="Sonraki sayfa"
-              icon={<Icon icon={ChevronRightIcon} />}
-              disabled={!doc || currentPage >= numPages}
-              onClick={() => scrollToPage(currentPage + 1)}
-            />
-          </div>
-          <div className={styles.group}>
-            <IconButton
-              label="Uzaklaştır (Ctrl −)"
-              className={styles.optional}
-              icon={<Icon icon={MinusIcon} />}
-              disabled={!doc || scale <= MIN_SCALE + 0.01}
-              onClick={() => zoomBy(-1)}
-            />
-            <select
-              className={styles.zoomSelect}
-              aria-label="Yakınlaştırma"
-              disabled={!doc}
-              value={zoomValue}
-              onChange={(e) => setZoomMode(e.target.value === 'fit' ? 'fit' : Number(e.target.value))}
-            >
-              <option value="fit">Sayfaya sığdır ({Math.round(fitScale * 100)}%)</option>
-              {ZOOM_STEPS.map((s) => (
-                <option key={s} value={s}>
-                  {Math.round(s * 100)}%
-                </option>
-              ))}
-              {zoomValue === 'custom' && <option value="custom">{Math.round(scale * 100)}%</option>}
-            </select>
-            <IconButton
-              label="Yakınlaştır (Ctrl +)"
-              className={styles.optional}
-              icon={<Icon icon={PlusIcon} />}
-              disabled={!doc || scale >= MAX_SCALE - 0.01}
-              onClick={() => zoomBy(1)}
-            />
           </div>
           <div className={styles.spacer} />
-          <div className={styles.group}>
-            {onToggleFocus && (
-              <IconButton
-                label={focusMode ? 'Odak modundan çık' : 'Odak: yalnızca sayfa'}
-                icon={<Icon icon={FocusIcon} />}
-                pressed={!!focusMode}
-                onClick={onToggleFocus}
-              />
-            )}
+          <IconButton
+            label="PDF içinde ara (Ctrl F)"
+            icon={<Icon icon={SearchIcon} />}
+            pressed={searchOpen}
+            disabled={!doc}
+            onClick={() => (searchOpen ? closeSearch() : openSearch())}
+          />
+          {trailing}
+          {onToggleFocus && (
+            <button type="button" className={styles.barBtn} aria-pressed={!!focusMode} onClick={onToggleFocus}>
+              <Icon icon={FocusIcon} size={16} /> Odak
+            </button>
+          )}
+          <div className={styles.menuWrap} data-pdf-menu>
             <IconButton
-              label="PDF içinde ara (Ctrl F)"
-              icon={<Icon icon={SearchIcon} />}
-              pressed={searchOpen}
-              disabled={!doc}
-              onClick={() => (searchOpen ? closeSearch() : openSearch())}
+              label="Diğer seçenekler"
+              icon={<Icon icon={MoreIcon} />}
+              pressed={menuOpen}
+              onClick={() => setMenuOpen((o) => !o)}
             />
-            <IconButton
-              label="Gece okuma"
-              icon={<Icon icon={NightIcon} />}
-              pressed={night}
-              onClick={toggleNight}
-            />
-            <IconButton
-              label="Vurgulama modu: seçilen metin otomatik vurgulanır"
-              icon={<Icon icon={HighlightModeIcon} />}
-              pressed={highlightMode}
-              onClick={toggleHighlightMode}
-            />
-          </div>
-          <div className={`${styles.group} ${styles.optional}`} role="radiogroup" aria-label="Vurgu rengi">
-            {HIGHLIGHT_COLORS.map((c) => (
-              <button
-                key={c.color}
-                type="button"
-                role="radio"
-                aria-checked={c.color === color}
-                aria-label={c.label}
-                title={c.label}
-                className={styles.swatchWrap}
-                onClick={() => pickColor(c.color)}
-              >
-                <span
-                  className={`${styles.swatch} ${c.color === color ? styles.swatchActive : ''}`}
-                  style={{ background: c.color }}
+            <div className={styles.menu} hidden={!menuOpen} role="group" aria-label="Diğer seçenekler">
+              <div className={styles.menuRow}>
+                <IconButton
+                  label="Uzaklaştır (Ctrl −)"
+                  icon={<Icon icon={MinusIcon} />}
+                  disabled={!doc || scale <= MIN_SCALE + 0.01}
+                  onClick={() => zoomBy(-1)}
                 />
+                <select
+                  className={styles.zoomSelect}
+                  aria-label="Yakınlaştırma"
+                  disabled={!doc}
+                  value={zoomValue}
+                  onChange={(e) => setZoomMode(e.target.value === 'fit' ? 'fit' : Number(e.target.value))}
+                >
+                  <option value="fit">Sayfaya sığdır ({Math.round(fitScale * 100)}%)</option>
+                  {ZOOM_STEPS.map((z) => (
+                    <option key={z} value={z}>
+                      {Math.round(z * 100)}%
+                    </option>
+                  ))}
+                  {zoomValue === 'custom' && <option value="custom">{Math.round(scale * 100)}%</option>}
+                </select>
+                <IconButton
+                  label="Yakınlaştır (Ctrl +)"
+                  icon={<Icon icon={PlusIcon} />}
+                  disabled={!doc || scale >= MAX_SCALE - 0.01}
+                  onClick={() => zoomBy(1)}
+                />
+              </div>
+              <button type="button" className={styles.menuItem} aria-pressed={night} onClick={toggleNight}>
+                <Icon icon={NightIcon} size={18} /> Gece okuma {night ? '(açık)' : ''}
               </button>
-            ))}
+              <button type="button" className={styles.menuItem} aria-pressed={highlightMode} onClick={toggleHighlightMode}>
+                <Icon icon={HighlightModeIcon} size={18} /> Vurgulama modu {highlightMode ? '(açık)' : ''}
+              </button>
+              {menuExtra && <div className={styles.menuRow}>{menuExtra}</div>}
+              <ul className={styles.legend} aria-label="Vurgu renkleri">
+                {HIGHLIGHT_COLORS.map((c) => (
+                  <li key={c.color}>
+                    <span className={styles.legendDot} style={{ background: c.color }} />
+                    {c.meaning}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-          <button
-            type="button"
-            className={`${styles.selBtn} ${styles.optional}`}
-            disabled={!pending}
-            onMouseDown={(e) => e.preventDefault()}
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={() => createHighlight(color)}
-          >
-            Seçiliyi vurgula
-          </button>
         </div>
         {searchOpen && (
           <div className={styles.searchBar} role="search">
@@ -1170,21 +1161,35 @@ function PdfViewerInner({
           <button type="button" className={onQuote ? styles.floatBtnAlt : styles.floatBtn} onClick={() => createHighlight(color)}>
             Vurgula
           </button>
-          {HIGHLIGHT_COLORS.map((c) => (
-            <button
-              key={c.color}
-              type="button"
-              className={styles.swatchWrap}
-              aria-label={`${c.label} ile vurgula`}
-              title={c.label}
-              onClick={() => createHighlight(c.color)}
-            >
-              <span
-                className={`${styles.swatch} ${c.color === color ? styles.swatchActive : ''}`}
-                style={{ background: c.color }}
-              />
-            </button>
-          ))}
+          <button
+            type="button"
+            className={styles.floatChevron}
+            aria-label="Vurgu rengini seç"
+            aria-expanded={colorMenu}
+            onClick={() => setColorMenu((o) => !o)}
+          >
+            <span className={styles.swatch} style={{ background: color, width: 14, height: 14 }} />
+            <Icon icon={ChevronDownIcon} size={14} />
+          </button>
+          {colorMenu && (
+            <div className={styles.colorMenu} role="menu">
+              {HIGHLIGHT_COLORS.map((c) => (
+                <button
+                  key={c.color}
+                  type="button"
+                  role="menuitem"
+                  className={styles.colorItem}
+                  onClick={() => {
+                    setColorMenu(false)
+                    createHighlight(c.color)
+                  }}
+                >
+                  <span className={styles.legendDot} style={{ background: c.color }} />
+                  {c.meaning}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             className={styles.floatIcon}

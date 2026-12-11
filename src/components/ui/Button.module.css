@@ -102,3 +102,10 @@
     min-height: 36px;
   }
 }
+
+/* Small link-style buttons ("Tümünü gör") need a full touch target. */
+@media (pointer: coarse) {
+  .sm.ghost {
+    min-height: 44px;
+  }
+}
