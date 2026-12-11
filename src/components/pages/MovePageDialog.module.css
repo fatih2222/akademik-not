@@ -21,8 +21,11 @@
   border-radius: var(--radius-md);
   cursor: pointer;
 }
+.option {
+  transition: background var(--duration-fast) var(--ease);
+}
 .option:hover:not(:disabled) {
-  background: var(--color-surface-alt);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
 }
 .current {
   cursor: default;

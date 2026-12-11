@@ -8,7 +8,7 @@
 
 .tabs {
   padding: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
 }
 
 .scroller {
@@ -47,7 +47,7 @@
 }
 
 .thumb:hover {
-  background: var(--color-primary-soft);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
 }
 
 .thumb:focus-visible {
@@ -87,12 +87,12 @@
   color: var(--color-text);
   background: transparent;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 
 .outlineItem:hover {
-  background: var(--color-primary-soft);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
 }
 
 .outlineItem:focus-visible {
@@ -146,7 +146,7 @@
 }
 
 .hlItem:hover {
-  background: var(--color-primary-soft);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
 }
 
 .hlItem:focus-visible {

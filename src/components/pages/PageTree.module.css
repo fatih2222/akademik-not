@@ -28,8 +28,9 @@
   color: var(--color-text-subtle);
   background: none;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   cursor: pointer;
+  transition: background var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 .headAdd:hover,
 .add:hover,
@@ -48,6 +49,7 @@ button.twist:hover {
   gap: 2px;
   min-height: 36px;
   border-radius: var(--radius-md);
+  transition: background var(--duration-fast) var(--ease);
 }
 .row:hover {
   background: color-mix(in srgb, var(--color-text) 5%, transparent);
@@ -70,7 +72,7 @@ button.twist:hover {
   left: -10px;
   top: 0;
   bottom: 0;
-  border-left: 1.5px solid var(--color-border-strong);
+  border-left: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
 }
 .group > li:last-child::before {
   bottom: auto;
@@ -85,7 +87,7 @@ button.twist:hover {
   left: -10px;
   top: 50%;
   width: 8px;
-  border-top: 1.5px solid var(--color-border-strong);
+  border-top: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
 }
 .chev {
   transition: transform var(--duration) var(--ease);
@@ -109,11 +111,11 @@ button.twist:hover {
   text-decoration: none;
 }
 .active {
-  color: var(--color-primary);
+  color: var(--color-text);
   font-weight: 600;
 }
 .row:has(.active) {
-  background: var(--color-primary-soft);
+  background: color-mix(in srgb, var(--color-text) 9%, transparent);
 }
 .label {
   flex: 1;
@@ -162,6 +164,15 @@ button.twist:hover {
   border-radius: var(--radius-md);
   cursor: pointer;
 }
+@media (prefers-reduced-motion: reduce) {
+  .row,
+  .chev,
+  .headAdd,
+  .add,
+  .twist {
+    transition: none;
+  }
+}
 
 /* Drag and drop */
 .row {
@@ -172,8 +183,8 @@ button.twist:hover {
   opacity: 0.45;
 }
 .dropInside {
-  background: var(--color-primary-soft);
-  box-shadow: inset 0 0 0 2px var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--color-primary);
 }
 .dropBefore {
   box-shadow: inset 0 2px 0 0 var(--color-primary);

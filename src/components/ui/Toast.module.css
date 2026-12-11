@@ -15,24 +15,21 @@
   align-items: center;
   gap: var(--space-3);
   width: min(100%, 440px);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-left-width: 4px;
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg);
+  background: var(--material-bg-opaque);
+  border: 0.5px solid var(--hairline);
+  border-radius: 18px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 8%), 0 16px 40px rgb(0 0 0 / 16%);
   pointer-events: auto;
-  animation: slide var(--duration) var(--ease);
+  animation: slide var(--duration) var(--ease-spring);
 }
-.success {
-  border-left-color: var(--color-success);
-}
-.error {
-  border-left-color: var(--color-danger);
-}
-.info {
-  border-left-color: var(--color-primary);
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .toast {
+    background: var(--material-bg);
+    backdrop-filter: var(--material-blur);
+    -webkit-backdrop-filter: var(--material-blur);
+  }
 }
 .icon {
   flex-shrink: 0;
@@ -62,11 +59,12 @@
   color: var(--color-primary);
   background: var(--color-primary-soft);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: 12px;
   cursor: pointer;
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }
-.action:hover {
-  filter: brightness(0.95);
+.action:active {
+  opacity: 0.7;
 }
 .close {
   flex-shrink: 0;

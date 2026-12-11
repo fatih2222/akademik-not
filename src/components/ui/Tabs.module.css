@@ -2,7 +2,7 @@
   display: flex;
   gap: var(--space-1);
   overflow-x: auto;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 0.5px solid var(--hairline);
   scrollbar-width: none;
 }
 .tab {
@@ -22,13 +22,18 @@
   margin-bottom: -1px;
   cursor: pointer;
   white-space: nowrap;
-  transition: color var(--duration-fast) var(--ease);
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
+}
+.tab:active {
+  opacity: 0.7;
 }
 .tab:hover {
   color: var(--color-text);
 }
 .selected {
-  color: var(--color-primary);
+  color: var(--color-text);
   border-bottom-color: var(--color-primary);
   font-weight: 600;
 }

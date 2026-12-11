@@ -40,6 +40,18 @@
   --color-focus: #3f3f46;
   --color-overlay: rgb(20 20 24 / 42%);
   --color-sidebar: #ededef;
+  --color-on-danger: #ffffff;
+  --color-switch-thumb: #ffffff;
+
+  /* Apple-style materials, hairlines and fills */
+  --hairline: color-mix(in srgb, var(--color-text) 11%, transparent);
+  --fill-subtle: color-mix(in srgb, var(--color-text) 6%, transparent);
+  --fill-hover: color-mix(in srgb, var(--color-text) 9%, transparent);
+  --fill-input: color-mix(in srgb, var(--color-text) 7%, transparent);
+  --material-bg: rgb(250 250 251 / 78%);
+  --material-bg-opaque: #fafafb;
+  --material-blur: saturate(180%) blur(20px);
+  --card-shadow: 0 0 0 0.5px rgb(0 0 0 / 5%), 0 1px 2px rgb(25 25 40 / 4%), 0 4px 14px rgb(25 25 40 / 4%);
 
   /* Typography: Inter for UI, Literata for reading text (notes, quotes) */
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -69,6 +81,8 @@
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-xl: 22px;
+  --radius-control: 10px;
+  --radius-card: 14px;
   --radius-full: 999px;
   --shadow-xs: 0 1px 1px rgb(25 25 40 / 4%);
   --shadow-sm: 0 1px 2px rgb(25 25 40 / 6%);
@@ -80,14 +94,16 @@
   --focus-ring: 0 0 0 3px rgb(63 63 70 / 22%);
 
   /* Motion */
-  --duration-fast: 110ms;
-  --duration: 200ms;
-  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --duration-fast: 150ms;
+  --duration: 220ms;
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-standard: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Layout */
   --sidebar-width: 256px;
   --sidebar-width-collapsed: 84px;
-  --topbar-height: 52px;
+  --topbar-height: 56px;
   --bottombar-height: 64px;
   --content-max-width: 960px;
   --content-wide-width: 1240px;
@@ -135,6 +151,8 @@
   --color-focus: #5a5249;
   --color-overlay: rgb(50 36 14 / 42%);
   --color-sidebar: #ebe1cc;
+  --material-bg: rgb(250 245 234 / 78%);
+  --material-bg-opaque: #faf5ea;
   --focus-ring: 0 0 0 3px rgb(90 82 73 / 25%);
 }
 
@@ -166,6 +184,10 @@
   --color-focus: #e4e4e7;
   --color-overlay: rgb(0 0 0 / 60%);
   --color-sidebar: #161618;
+  --color-on-danger: #18181b;
+  --material-bg: rgb(27 27 30 / 72%);
+  --material-bg-opaque: #1b1b1e;
+  --card-shadow: 0 0 0 0.5px rgb(255 255 255 / 6%), 0 2px 8px rgb(0 0 0 / 35%);
   --shadow-xs: 0 1px 1px rgb(0 0 0 / 30%);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-md: 0 4px 16px rgb(0 0 0 / 40%);
@@ -227,7 +249,7 @@ h4 {
   font-family: var(--font-heading);
   font-weight: 700;
   line-height: var(--line-height-tight);
-  letter-spacing: -0.022em;
+  letter-spacing: -0.02em;
   margin: 0 0 var(--space-3);
   text-wrap: balance;
 }
@@ -269,7 +291,7 @@ label[for] {
 
 hr {
   border: 0;
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--hairline);
   margin: var(--space-5) 0;
 }
 
@@ -329,8 +351,8 @@ hr {
   padding: var(--space-7) var(--space-4);
   text-align: center;
   color: var(--color-text-muted);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
+  border: 1px dashed var(--hairline);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 .row {
@@ -351,17 +373,20 @@ hr {
   font-weight: 500;
   color: var(--color-text);
   background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
   cursor: pointer;
   text-decoration: none;
   min-height: var(--touch-target);
   transition:
     background var(--duration-fast) var(--ease),
-    border-color var(--duration-fast) var(--ease);
+    opacity var(--duration-fast) var(--ease);
 }
 .btn:hover {
   background: var(--color-surface-alt);
+}
+.btn:active {
+  opacity: 0.7;
 }
 .btn-primary {
   background: var(--color-primary);
@@ -390,9 +415,9 @@ hr {
   font: inherit;
   font-size: var(--input-font-size);
   color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  background: var(--fill-input);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
   padding: var(--space-2) var(--space-3);
   min-height: var(--touch-target);
 }
@@ -426,14 +451,14 @@ hr {
   font: inherit;
   font-size: var(--font-size-sm);
   color: var(--color-text);
-  background: var(--color-surface-alt);
-  border: 1px solid var(--color-border);
+  background: var(--fill-subtle);
+  border: 1px solid transparent;
   border-radius: var(--radius-full);
   cursor: pointer;
   text-decoration: none;
 }
 .chip:hover {
-  border-color: var(--color-border-strong);
+  background: var(--fill-hover);
 }
 .chip-active {
   background: var(--color-primary);
@@ -447,10 +472,10 @@ hr {
 
 .card {
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-card);
   padding: var(--space-4);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--card-shadow);
 }
 
 /* Touch devices: larger minimum hit targets everywhere the kit uses --touch-target. */

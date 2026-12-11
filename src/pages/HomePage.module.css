@@ -5,8 +5,8 @@
   margin-bottom: var(--space-5);
   padding: var(--space-3) var(--space-4);
   background: var(--color-accent-soft);
-  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+  border-radius: 14px;
 }
 .bannerText {
   flex: 1;
@@ -15,7 +15,7 @@
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5) var(--space-6);
+  gap: var(--space-6) var(--space-6);
   align-items: start;
 }
 .main,
@@ -72,7 +72,7 @@
   -webkit-box-orient: vertical;
 }
 .readTitle:hover {
-  text-decoration: underline;
+  color: var(--color-primary);
 }
 .readAuthor {
   font-size: var(--font-size-sm);
@@ -114,16 +114,22 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: var(--space-3);
+  padding: var(--space-4);
   color: inherit;
   text-decoration: none;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+  border-radius: 14px;
+  box-shadow: var(--shadow-xs);
+  transition:
+    transform var(--duration) var(--ease),
+    box-shadow var(--duration) var(--ease);
 }
 .stat:hover {
-  border-color: var(--color-border-strong);
   box-shadow: var(--shadow-sm);
+}
+.stat:active {
+  transform: scale(0.98);
 }
 .statValue {
   font-family: var(--font-heading);
@@ -134,6 +140,7 @@
 }
 .statLabel {
   font-size: var(--font-size-xs);
+  letter-spacing: 0.01em;
   color: var(--color-text-muted);
 }
 
@@ -193,8 +200,10 @@
 .resumeCover {
   flex-shrink: 0;
   align-self: flex-start;
-  border-radius: var(--radius-sm);
-  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--color-text) 45%, transparent);
+  border-radius: 4px;
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-text) 18%, transparent),
+    0 12px 24px -10px color-mix(in srgb, var(--color-text) 38%, transparent);
   transition: transform var(--duration-fast) var(--ease);
 }
 .resumeCover:hover {
@@ -258,17 +267,18 @@
   color: inherit;
   text-decoration: none;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-accent);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
   transition:
-    border-color var(--duration-fast) var(--ease),
-    box-shadow var(--duration-fast) var(--ease);
+    transform var(--duration) var(--ease),
+    box-shadow var(--duration) var(--ease);
 }
 .resumeNote:hover {
-  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
-  border-left-color: var(--color-accent);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
+}
+.resumeNote:active {
+  transform: scale(0.99);
 }
 .resumeNoteTitle {
   font-family: var(--font-heading);
@@ -345,7 +355,7 @@
   fill: var(--color-accent);
 }
 .barOff {
-  fill: var(--color-border);
+  fill: color-mix(in srgb, var(--color-text) 10%, transparent);
 }
 
 .welcome {
@@ -366,4 +376,17 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat,
+  .resumeNote,
+  .resumeCover {
+    transition: none;
+  }
+  .stat:active,
+  .resumeNote:active,
+  .resumeCover:hover {
+    transform: none;
+  }
 }

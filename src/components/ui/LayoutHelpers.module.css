@@ -37,6 +37,8 @@
 .sectionTitle {
   margin: 0;
   font-size: var(--font-size-lg);
+  font-weight: 650;
+  letter-spacing: -0.015em;
 }
 .sectionDesc {
   margin: 2px 0 0;

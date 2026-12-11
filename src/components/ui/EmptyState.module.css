@@ -4,9 +4,9 @@
   align-items: center;
   text-align: center;
   padding: var(--space-8) var(--space-5);
-  background: var(--color-surface);
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-lg);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-card);
 }
 .compact {
   padding: var(--space-5) var(--space-4);
@@ -18,9 +18,9 @@
   width: 56px;
   height: 56px;
   margin-bottom: var(--space-4);
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  border-radius: 50%;
+  color: var(--color-text-muted);
+  background: var(--fill-subtle);
+  border-radius: 16px;
 }
 .compact .icon {
   width: 44px;
@@ -30,6 +30,8 @@
 .title {
   margin: 0;
   font-size: var(--font-size-lg);
+  font-weight: 650;
+  letter-spacing: -0.015em;
 }
 .text {
   max-width: 44ch;

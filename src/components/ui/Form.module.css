@@ -6,8 +6,8 @@
 }
 .label {
   font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--color-text);
+  font-weight: 500;
+  color: var(--color-text-muted);
 }
 .req {
   color: var(--color-danger);
@@ -40,22 +40,24 @@
   font-size: var(--input-font-size);
   line-height: 1.4;
   color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  background: var(--fill-input);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
   box-shadow: none;
   transition:
-    border-color var(--duration-fast) var(--ease),
-    box-shadow var(--duration-fast) var(--ease);
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
 }
 .control::placeholder {
   color: var(--color-text-subtle);
 }
 .control:hover:not(:disabled) {
-  border-color: var(--color-text-subtle);
+  background: var(--fill-hover);
 }
 .control:focus-visible {
   outline: none;
+  background: var(--color-surface);
   border-color: var(--color-primary);
   box-shadow: var(--focus-ring);
 }

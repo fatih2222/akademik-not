@@ -11,7 +11,14 @@
   min-height: 44px;
   padding: var(--space-1) max(var(--space-4), var(--safe-left)) var(--space-1) max(var(--space-4), var(--safe-right));
   background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .bar {
+    background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
 }
 .crumbs {
   flex: 1;
