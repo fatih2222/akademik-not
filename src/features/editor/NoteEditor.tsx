@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { EditorContent, Extension, useEditor, useEditorState } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
@@ -27,6 +27,16 @@ export interface NoteEditorProps {
   placeholder?: string
   /** Id of the note being edited; excluded from the `[[` suggestions. */
   noteId?: string
+  /** Imperative handle for programmatic edits (e.g. quotes sent from the PDF split view). */
+  editorRef?: Ref<NoteEditorHandle>
+}
+
+export interface NoteEditorHandle {
+  /** Appends a page quote (and an empty paragraph to continue in) at the end of the document. */
+  insertPageQuote: (quote: { text: string; page: number }) => void
+  /** Replaces the whole document (used to load an external change). Does not emit onChange. */
+  setContent: (value: unknown) => void
+  focus: () => void
 }
 
 const FOCUS_KEY = 'akademik-not:editor-focus'
@@ -43,12 +53,12 @@ function readFocusMode(): boolean {
   }
 }
 
-export function NoteEditor({ value, onChange, placeholder, noteId }: NoteEditorProps) {
+export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: handleRef }: NoteEditorProps) {
   const prompt = usePrompt()
   const navigate = useNavigate()
   const navigateRef = useRef(navigate)
   const onChangeRef = useRef(onChange)
-  const editorRef = useRef<Editor | null>(null)
+  const tipRef = useRef<Editor | null>(null)
   const promptRef = useRef(prompt)
   const dirty = useRef(false)
   const timer = useRef<number | undefined>(undefined)
@@ -66,14 +76,14 @@ export function NoteEditor({ value, onChange, placeholder, noteId }: NoteEditorP
   /** Emit the current document if there are unreported changes. */
   const flush = useCallback(() => {
     window.clearTimeout(timer.current)
-    const e = editorRef.current
+    const e = tipRef.current
     if (!dirty.current || !e || e.isDestroyed) return
     dirty.current = false
     onChangeRef.current(e.getJSON(), e.getText({ blockSeparator: '\n' }))
   }, [])
 
   const editLink = useCallback(async () => {
-    const e = editorRef.current
+    const e = tipRef.current
     if (!e) return
     const prev = (e.getAttributes('link').href as string | undefined) ?? ''
     const input = await promptRef.current({
@@ -107,7 +117,7 @@ export function NoteEditor({ value, onChange, placeholder, noteId }: NoteEditorP
   }, [])
 
   const askPageNumber = useCallback(async () => {
-    const e = editorRef.current
+    const e = tipRef.current
     if (!e) return
     const current = e.getAttributes('pageQuote').page as number | null | undefined
     const input = await promptRef.current({
@@ -183,9 +193,40 @@ export function NoteEditor({ value, onChange, placeholder, noteId }: NoteEditorP
   })
 
   useEffect(() => {
-    editorRef.current = editor
+    tipRef.current = editor
     linkRef.current = () => void editLink()
   }, [editor, editLink])
+
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      insertPageQuote: ({ text, page }) => {
+        const e = tipRef.current
+        const body = text.trim().replace(/\s+/g, ' ')
+        if (!e || e.isDestroyed || !body) return
+        const doc = e.state.doc
+        const last = doc.lastChild
+        // Replace a trailing empty paragraph so quotes do not drift apart.
+        const from = last && last.type.name === 'paragraph' && last.childCount === 0 ? doc.content.size - last.nodeSize : doc.content.size
+        e.chain()
+          .insertContentAt({ from, to: doc.content.size }, [
+            { type: 'pageQuote', attrs: { page }, content: [{ type: 'text', text: body }] },
+            { type: 'paragraph' },
+          ])
+          .focus('end')
+          .scrollIntoView()
+          .run()
+      },
+      setContent: (v) => {
+        const e = tipRef.current
+        if (!e || e.isDestroyed) return
+        dirty.current = false
+        e.commands.setContent(toEditorDoc(v), { emitUpdate: false })
+      },
+      focus: () => tipRef.current?.commands.focus(),
+    }),
+    [],
+  )
 
   // Never leave unreported edits behind (tab hidden, app switched, page closed, unmount).
   useEffect(() => {

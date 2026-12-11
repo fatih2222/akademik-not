@@ -45,7 +45,7 @@
 }
 .title {
   width: 100%;
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-1);
   padding: var(--space-2) 0;
   font-family: var(--font-serif);
   font-size: var(--font-size-xl);
@@ -76,7 +76,7 @@
   min-width: 0;
 }
 @media (min-width: 1280px) {
-  .layout {
+  .layoutOpen {
     grid-template-columns: minmax(0, 1fr) 300px;
     grid-template-areas: 'editor panel';
     gap: var(--space-5);

@@ -23,6 +23,8 @@ export interface AutosaveController<P extends object> {
   flush: () => Promise<boolean>
   hasPending: () => boolean
   status: () => SaveStatus
+  /** Drops pending edits and timers (an in-flight write still completes). */
+  discard: () => void
   /** Stops timers (pending edits are kept). Does not flush. */
   stop: () => void
 }
@@ -98,6 +100,12 @@ export function createAutosave<P extends object>(options: AutosaveOptions<P>): A
     flush,
     hasPending: () => pending !== null,
     status: () => status,
+    discard() {
+      pending = null
+      failures = 0
+      clearTimers()
+      if (status !== 'idle') setStatus('idle')
+    },
     stop: clearTimers,
   }
 }
@@ -141,6 +149,8 @@ function installListeners() {
 export interface UseAutosave<P extends object> {
   save: (patch: P) => void
   flush: () => Promise<boolean>
+  hasPending: () => boolean
+  discard: () => void
   status: SaveStatus
 }
 
@@ -195,5 +205,5 @@ export function useAutosave<P extends object>(
     }
   }, [controller])
 
-  return { save: controller.schedule, flush: controller.flush, status }
+  return { save: controller.schedule, flush: controller.flush, hasPending: controller.hasPending, discard: controller.discard, status }
 }

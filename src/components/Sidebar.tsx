@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
-import { createNote } from '../data'
-import { ThemeSwitcher } from './preferences'
+import { NavLink } from 'react-router-dom'
+import { useNoteComposer } from './compose'
 import {
   Badge,
   Button,
@@ -78,14 +77,11 @@ function NavItem({
 export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: SidebarProps) {
   const tags = useTagGroups()
   const counts = useLibraryCounts()
-  const navigate = useNavigate()
+  const composer = useNoteComposer()
   const [tagsOpen, setTagsOpen] = useState(true)
   const [allTags, setAllTags] = useState(false)
 
-  async function quickNote() {
-    const note = await createNote({ kind: 'free' })
-    navigate(`/notes/${note.id}`)
-  }
+  const quickNote = () => composer.open()
 
   const shownTags = tags ? (allTags ? tags : tags.slice(0, TAGS_PREVIEW)) : []
 
@@ -119,10 +115,10 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
       <nav className={styles.nav} aria-label="Ana gezinti">
         <div className={styles.quick}>
           {collapsed && !onCloseDrawer ? (
-            <IconButton label="Hızlı not" icon={<PlusIcon size={20} />} variant="primary" onClick={quickNote} data-quick="" />
+            <IconButton label="Not ekle" icon={<PlusIcon size={20} />} variant="primary" onClick={quickNote} data-quick="" />
           ) : (
             <Button variant="primary" icon={<PlusIcon size={18} />} block onClick={quickNote} data-quick="" className={styles.quickBtn}>
-              <span className={styles.label}>Hızlı not</span>
+              <span className={styles.label}>Not</span>
             </Button>
           )}
         </div>
@@ -182,20 +178,11 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
 
         <div className={styles.group}>
           <div className={cx(styles.heading, styles.label)}>Araçlar</div>
-          <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<Kbd>{IS_APPLE ? '⌘ K' : 'Ctrl K'}</Kbd>} collapsed={collapsed} />
+          <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<span className={styles.kbdHint}><Kbd>{IS_APPLE ? '⌘ K' : 'Ctrl K'}</Kbd></span>} collapsed={collapsed} />
           <NavItem to="/trash" icon={TrashIcon} label="Çöp Kutusu" count={counts.trash} collapsed={collapsed} />
           <NavItem to="/settings" icon={SettingsIcon} label="Ayarlar" collapsed={collapsed} />
         </div>
       </nav>
-
-      <div className={styles.footer}>
-        <div className={styles.footerFull}>
-          <ThemeSwitcher />
-        </div>
-        <div className={styles.footerRail}>
-          <ThemeSwitcher compact />
-        </div>
-      </div>
     </div>
   )
 }

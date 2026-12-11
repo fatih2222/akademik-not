@@ -1,21 +1,19 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useNoteComposer } from '../components/compose'
 import { greeting } from '../components/notes/dates'
-import { plainTextToDoc } from '../components/notes/content'
 import { NoteCard } from '../components/notes/NoteCard'
 import { usePinnedNotes } from '../components/notes/noteData'
 import { PlayIcon } from '../components/notes/icons'
 import { SourceCover } from '../components/notes/SourceMini'
 import type { SourceRef } from '../components/notes/NoteGroupList'
 import {
-  AlertIcon,
   Button,
+  CloseIcon,
+  IconButton,
   ButtonLink,
   Card,
   EmptyState,
-  Field,
-  Icon,
-  Input,
   LibraryIcon,
   NotesIcon,
   Page,
@@ -23,32 +21,20 @@ import {
   PlusIcon,
   ProgressBar,
   Section,
-  SegmentedControl,
-  Select,
   Skeleton,
-  Textarea,
-  useToast,
 } from '../components/ui'
 import {
-  NOTE_KIND_LABELS,
   READING_STATUS_LABELS,
-  createNote,
   useContinueReading,
   useLibraryStats,
   useRecentNotes,
   useSources,
-  type NoteKind,
   type Source,
 } from '../data'
 import { useBackupReminder } from '../features/backup'
-import { parsePage } from '../components/notes/pageRange'
 import styles from './HomePage.module.css'
 
-const KIND_OPTIONS = (['free', 'quote', 'thought', 'summary'] as NoteKind[]).map((k) => ({
-  value: k,
-  label: NOTE_KIND_LABELS[k],
-}))
-
+const DISMISS_KEY = 'akademik-not:backupReminderDismissed'
 const nf = new Intl.NumberFormat('tr-TR')
 
 export function HomePage() {
@@ -57,6 +43,8 @@ export function HomePage() {
   const sources = useSources()
   const sourceMap = useMemo(() => new Map<string, SourceRef>((sources ?? []).map((s) => [s.id, s])), [sources])
   const reminder = useBackupReminder()
+  const composer = useNoteComposer()
+  const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(DISMISS_KEY) === '1')
 
   return (
     <Page width="wide">
@@ -64,26 +52,29 @@ export function HomePage() {
         title={greeting(now)}
         subtitle={subtitle}
         actions={
-          <>
-            <ButtonLink to="/sources" icon={<LibraryIcon size={18} />}>
-              Kitaplık
-            </ButtonLink>
-            <NewNoteButton />
-          </>
+          <Button variant="primary" icon={<PlusIcon size={18} />} onClick={() => composer.open()}>
+            Not
+          </Button>
         }
       />
 
-      {reminder.due && (
-        <div className={styles.banner} role="status">
-          <Icon icon={AlertIcon} size={20} />
-          <span className={styles.bannerText}>
-            {reminder.daysSince === null
-              ? 'Henüz yedek almadınız. Notlarınızı korumak için bir yedek alın.'
-              : `Son yedeğinizin üzerinden ${reminder.daysSince} gün geçti.`}
+      <StatsLine />
+
+      {reminder.due && !dismissed && (
+        <div className={styles.reminder} role="status">
+          <span className={styles.reminderText}>
+            {reminder.daysSince === null ? 'Henüz yedek almadınız.' : `Son yedeğinizin üzerinden ${reminder.daysSince} gün geçti.`}{' '}
+            <Link to="/settings">Yedekle</Link>
           </span>
-          <ButtonLink to="/settings" size="sm" variant="secondary">
-            Yedekle
-          </ButtonLink>
+          <IconButton
+            size="sm"
+            label="Hatırlatmayı kapat"
+            icon={<CloseIcon size={14} />}
+            onClick={() => {
+              sessionStorage.setItem(DISMISS_KEY, '1')
+              setDismissed(true)
+            }}
+          />
         </div>
       )}
 
@@ -93,21 +84,10 @@ export function HomePage() {
           <RecentNotes sourceMap={sourceMap} />
         </div>
         <div className={styles.side}>
-          <QuickNote sources={sources} />
-          <Stats />
           <Pinned sourceMap={sourceMap} />
         </div>
       </div>
     </Page>
-  )
-}
-
-function NewNoteButton() {
-  const navigate = useNavigate()
-  return (
-    <Button variant="primary" icon={<PlusIcon size={18} />} onClick={async () => navigate(`/notes/${(await createNote()).id}`)}>
-      Yeni not
-    </Button>
   )
 }
 
@@ -200,7 +180,7 @@ function RecentNotes({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> 
         <EmptyState
           icon={NotesIcon}
           title="Henüz not yok"
-          text="İlk notunuzu sağdaki hızlı not kartıyla ya da “Yeni not” ile oluşturun."
+          text="İlk notunuzu “Not” düğmesiyle oluşturun."
           compact
         />
       ) : (
@@ -234,106 +214,13 @@ function Pinned({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> }) {
 
 /* ------------------------------------ stats ----------------------------------- */
 
-function Stats() {
+function StatsLine() {
   const stats = useLibraryStats()
-  const tiles = stats
-    ? [
-        { label: 'Okunuyor', value: stats.byStatus.reading, to: '/sources' },
-        { label: 'Bitti', value: stats.byStatus.finished, to: '/sources' },
-        { label: 'Okunacak', value: stats.byStatus['to-read'], to: '/sources' },
-        { label: 'Toplam not', value: stats.notesTotal, to: '/notes' },
-        { label: 'Bu hafta not', value: stats.notesThisWeek, to: '/notes' },
-        { label: 'Okunan sayfa', value: stats.pagesRead, to: '/sources' },
-      ]
-    : []
-  return (
-    <Section title="Kitaplığım">
-      {stats === undefined ? (
-        <Skeleton height={140} />
-      ) : (
-        <ul className={styles.stats}>
-          {tiles.map((t) => (
-            <li key={t.label}>
-              <Link to={t.to} className={styles.stat}>
-                <span className={styles.statValue}>{nf.format(t.value)}</span>
-                <span className={styles.statLabel}>{t.label}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
-  )
-}
-
-/* -------------------------------- quick capture -------------------------------- */
-
-function QuickNote({ sources }: { sources: Source[] | undefined }) {
-  const toast = useToast()
-  const navigate = useNavigate()
-  const [sourceId, setSourceId] = useState('')
-  const [page, setPage] = useState('')
-  const [kind, setKind] = useState<NoteKind>('free')
-  const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const pageParsed = parsePage(page)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    const body = text.trim()
-    if (!body || pageParsed.error) return
-    setBusy(true)
-    try {
-      const note = await createNote({
-        sourceId: sourceId || null,
-        kind,
-        pageStart: pageParsed.value,
-        content: plainTextToDoc(body),
-        plainText: body,
-      })
-      setText('')
-      setPage('')
-      toast.success('Not kaydedildi.', { action: { label: 'Aç', onClick: () => navigate(`/notes/${note.id}`) } })
-    } catch {
-      toast.error('Not kaydedilemedi. Lütfen tekrar deneyin.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Section title="Hızlı not">
-      <Card padding="md">
-        <form onSubmit={submit} className={styles.quick}>
-          <SegmentedControl aria-label="Not türü" size="sm" options={KIND_OPTIONS} value={kind} onChange={setKind} block />
-          <div className={styles.quickRow}>
-            <Field label="Kaynak (isteğe bağlı)" className={styles.quickSource}>
-              <Select value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
-                <option value="">Kaynak yok</option>
-                {(sources ?? []).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Sayfa" error={pageParsed.error} className={styles.quickPage}>
-              <Input inputMode="numeric" pattern="[0-9]*" value={page} onChange={(e) => setPage(e.target.value)} />
-            </Field>
-          </div>
-          <Field label="Not" hideLabel>
-            <Textarea
-              rows={4}
-              value={text}
-              placeholder="Aklınıza gelen alıntıyı ya da düşünceyi yazın…"
-              onChange={(e) => setText(e.target.value)}
-            />
-          </Field>
-          <Button type="submit" variant="primary" loading={busy} disabled={!text.trim() || !!pageParsed.error} block>
-            Notu kaydet
-          </Button>
-        </form>
-      </Card>
-    </Section>
-  )
+  if (!stats) return null
+  const parts = [
+    `${nf.format(stats.byStatus.reading)} kitap okunuyor`,
+    `${nf.format(stats.notesTotal)} not`,
+    `bu hafta ${nf.format(stats.notesThisWeek)} not`,
+  ]
+  return <p className={styles.statsLine}>{parts.join(' · ')}</p>
 }

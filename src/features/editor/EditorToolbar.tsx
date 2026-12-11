@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import { useEditorState } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
 import { DropdownMenu, Icon, IconButton, type MenuItem } from '../../components/ui'
@@ -96,19 +95,7 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
       inTable: e.isActive('table'),
     }),
   })
-  const rootRef = useRef<HTMLDivElement>(null)
-  const [compact, setCompact] = useState(false)
-  const [hlOpen, setHlOpen] = useState(false)
   const chain = () => editor.chain().focus()
-
-  useEffect(() => {
-    const el = rootRef.current
-    if (!el) return
-    const ro = new ResizeObserver(() => setCompact(el.clientWidth < 620))
-    ro.observe(el)
-    setCompact(el.clientWidth < 620)
-    return () => ro.disconnect()
-  }, [])
 
   const history: Act[] = [
     { id: 'undo', label: 'Geri al', icon: UndoIcon, run: () => chain().undo().run(), disabled: !s.canUndo, shortcut: `${MOD}+Z` },
@@ -162,54 +149,6 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
       ]
     : []
 
-  const highlightButton = (
-    <span className={styles.hlWrap}>
-      <IconButton
-        label="Vurgula"
-        icon={<Icon icon={HighlightIcon} size={18} />}
-        pressed={s.highlight}
-        aria-haspopup="menu"
-        aria-expanded={hlOpen}
-        {...keepSelection}
-        onClick={() => setHlOpen((o) => !o)}
-      />
-      {hlOpen && (
-        <span className={styles.hlMenu} role="menu">
-          {HIGHLIGHT_COLORS.map((c) => (
-            <button
-              key={c.color}
-              type="button"
-              role="menuitem"
-              className={styles.swatch}
-              style={{ background: c.color }}
-              title={`Vurgu: ${c.label}`}
-              aria-label={`Vurgu: ${c.label}`}
-              {...keepSelection}
-              onClick={() => {
-                chain().setHighlight({ color: c.color }).run()
-                setHlOpen(false)
-              }}
-            />
-          ))}
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.swatchClear}
-            title="Vurguyu kaldır"
-            aria-label="Vurguyu kaldır"
-            {...keepSelection}
-            onClick={() => {
-              chain().unsetHighlight().run()
-              setHlOpen(false)
-            }}
-          >
-            ✕
-          </button>
-        </span>
-      )}
-    </span>
-  )
-
   const toMenu = (acts: Act[]): MenuItem[] =>
     acts.map((a) => ({
       label: a.label,
@@ -219,82 +158,82 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
       onSelect: a.run,
     }))
 
-  if (compact) {
-    const overflow: MenuItem[] = [
-      ...toMenu(blocks),
-      { type: 'separator' },
-      ...toMenu([underline, strike]),
-      { type: 'separator' },
-      ...toMenu([ordered, task, quote, pageQuote, code, hr]),
-      { type: 'separator' },
-      ...toMenu(align),
-      { type: 'separator' },
-      ...toMenu([table, ...tableOps]),
-    ]
-    return (
-      <div ref={rootRef} className={styles.toolbar} role="toolbar" aria-label="Biçimlendirme araç çubuğu">
-        {history.map((a) => (
-          <ActButton key={a.id} a={a} />
-        ))}
-        <Sep />
-        {[bold, italic].map((a) => (
-          <ActButton key={a.id} a={a} />
-        ))}
-        {highlightButton}
-        <ActButton a={link} />
-        <Sep />
-        <ActButton a={bullet} />
-        <DropdownMenu
-          label="Diğer biçimlendirme araçları"
-          items={overflow}
-          trigger={({ open, toggle, id, ref }) => (
-            <IconButton
-              ref={ref}
-              label="Diğer araçlar"
-              icon={<Icon icon={MoreIcon} size={18} />}
-              aria-haspopup="menu"
-              aria-expanded={open}
-              aria-controls={open ? id : undefined}
-              {...keepSelection}
-              onClick={toggle}
-            />
-          )}
+  const swatch = (color: string) => (
+    <span style={{ display: 'inline-block', width: 16, height: 16, borderRadius: 4, background: color, border: '1px solid var(--color-border-strong)' }} />
+  )
+  const highlightItems: MenuItem[] = [
+    ...HIGHLIGHT_COLORS.map((c) => ({
+      label: `Vurgu: ${c.label}`,
+      icon: swatch(c.color),
+      onSelect: () => chain().setHighlight({ color: c.color }).run(),
+    })),
+    { label: 'Vurguyu kaldır', icon: <Icon icon={HighlightIcon} size={16} />, onSelect: () => chain().unsetHighlight().run() },
+  ]
+  const overflow: MenuItem[] = [
+    ...toMenu([underline, strike]),
+    ...highlightItems,
+    { type: 'separator' },
+    ...toMenu([code, hr]),
+    { type: 'separator' },
+    ...toMenu(align),
+    { type: 'separator' },
+    ...toMenu([table, ...tableOps]),
+    { type: 'separator' },
+    ...toMenu([history[1]]),
+  ]
+
+  const dropdown = (label: string, icon: LucideIcon, pressed: boolean, items: Act[]) => (
+    <DropdownMenu
+      label={label}
+      items={toMenu(items)}
+      align="start"
+      trigger={({ open, toggle, id, ref }) => (
+        <IconButton
+          ref={ref}
+          label={label}
+          icon={<Icon icon={icon} size={18} />}
+          pressed={pressed}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          {...keepSelection}
+          onClick={toggle}
         />
-      </div>
-    )
-  }
+      )}
+    />
+  )
+  const headingIcon = s.h1 ? Heading1Icon : s.h2 ? Heading2Icon : s.h3 ? Heading3Icon : ParagraphIcon
+  const listIcon = s.ordered ? OrderedListIcon : s.task ? TaskListIcon : BulletListIcon
 
   return (
-    <div ref={rootRef} className={styles.toolbar} role="toolbar" aria-label="Biçimlendirme araç çubuğu">
-      {history.map((a) => (
-        <ActButton key={a.id} a={a} />
-      ))}
+    <div className={styles.toolbar} role="toolbar" aria-label="Biçimlendirme araç çubuğu">
+      <ActButton a={history[0]} />
+      <ActButton a={bold} />
+      <ActButton a={italic} />
       <Sep />
-      {blocks.map((a) => (
-        <ActButton key={a.id} a={a} />
-      ))}
+      {dropdown('Başlık', headingIcon, s.h1 || s.h2 || s.h3, blocks)}
+      {dropdown('Liste', listIcon, s.bullet || s.ordered || s.task, [bullet, ordered, task])}
       <Sep />
-      {[bold, italic, underline, strike].map((a) => (
-        <ActButton key={a.id} a={a} />
-      ))}
-      {highlightButton}
-      <Sep />
-      {[bullet, ordered, task].map((a) => (
-        <ActButton key={a.id} a={a} />
-      ))}
-      <Sep />
-      {[quote, pageQuote, code, hr, link].map((a) => (
-        <ActButton key={a.id} a={a} />
-      ))}
-      <Sep />
-      {align.map((a) => (
-        <ActButton key={a.id} a={a} />
-      ))}
-      <Sep />
-      <ActButton a={table} />
-      {tableOps.map((a) => (
-        <ActButton key={a.id} a={a} />
-      ))}
+      <ActButton a={quote} />
+      <ActButton a={pageQuote} />
+      <ActButton a={link} />
+      <DropdownMenu
+        label="Diğer biçimlendirme araçları"
+        items={overflow}
+        trigger={({ open, toggle, id, ref }) => (
+          <IconButton
+            ref={ref}
+            label="Diğer araçlar"
+            icon={<Icon icon={MoreIcon} size={18} />}
+            pressed={s.underline || s.strike || s.highlight || s.code}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            aria-controls={open ? id : undefined}
+            {...keepSelection}
+            onClick={toggle}
+          />
+        )}
+      />
     </div>
   )
 }

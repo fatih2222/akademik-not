@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNoteComposer } from '../components/compose'
 import { NoteList } from '../components/NoteList'
 import { ShelfDialog } from '../components/notes/ShelfDialog'
 import { SourceCover } from '../components/notes/SourceMini'
@@ -22,7 +23,6 @@ import {
 } from '../components/ui'
 import {
   SOURCE_TYPE_LABELS,
-  createNote,
   deleteCollection,
   updateCollection,
   useCollection,
@@ -39,6 +39,7 @@ export function CollectionDetailPage() {
   const notes = useNotesByCollection(id)
   const sources = useSourcesFiltered(id ? { collectionId: id, sort: 'title' } : {})
   const navigate = useNavigate()
+  const composer = useNoteComposer()
   const toast = useToast()
   const confirm = useConfirm()
   const [editing, setEditing] = useState(false)
@@ -108,7 +109,7 @@ export function CollectionDetailPage() {
             <Button
               variant="primary"
               icon={<PlusIcon size={18} />}
-              onClick={async () => navigate(`/notes/${(await createNote({ collectionIds: [col.id] })).id}`)}
+              onClick={() => composer.open({ collectionIds: [col.id] })}
             >
               Not ekle
             </Button>

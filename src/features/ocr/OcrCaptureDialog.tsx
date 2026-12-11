@@ -18,7 +18,12 @@ interface OcrWorker {
 
 const NETWORK_ERROR = 'İlk kullanımda internet gerekiyor. Bağlantınızı kontrol edip yeniden deneyin.'
 
-export function OcrCaptureDialog({ open, onClose, onUse }: OcrCaptureDialogProps) {
+/** Mounted only while open, so every opening starts from a fresh state (no reset effect needed). */
+export function OcrCaptureDialog(props: OcrCaptureDialogProps) {
+  return props.open ? <OcrCaptureBody {...props} /> : null
+}
+
+function OcrCaptureBody({ open, onClose, onUse }: OcrCaptureDialogProps) {
   const [phase, setPhase] = useState<Phase>('pick')
   const [error, setError] = useState<string | null>(null)
   const [turns, setTurns] = useState(0)
@@ -43,24 +48,14 @@ export function OcrCaptureDialog({ open, onClose, onUse }: OcrCaptureDialogProps
     void w?.then((x) => x.terminate()).catch(() => {})
   }, [])
 
-  // Reset + free the worker whenever the dialog closes.
-  useEffect(() => {
-    if (open) return
-    runId.current++
-    terminate()
-    imgRef.current = null
-    canvasRef.current = null
-    setPhase('pick')
-    setError(null)
-    setTurns(0)
-    setCrop(null)
-    setPreview('')
-    setLines([])
-    setSel(null)
-    setText('')
-  }, [open, terminate])
-
-  useEffect(() => terminate, [terminate])
+  // Free the worker and cancel any run when the dialog unmounts (it is only mounted while open).
+  useEffect(
+    () => () => {
+      runId.current++
+      terminate()
+    },
+    [terminate],
+  )
 
   const refreshPreview = useCallback((t: number) => {
     const img = imgRef.current

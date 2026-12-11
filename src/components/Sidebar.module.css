@@ -272,3 +272,9 @@
     padding-top: calc(var(--space-3) + var(--safe-top));
   }
 }
+
+@media (pointer: coarse) {
+  .kbdHint {
+    display: none;
+  }
+}

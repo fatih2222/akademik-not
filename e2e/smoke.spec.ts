@@ -4,13 +4,15 @@ test('new note opens the editor with the service worker active', async ({ page }
   await page.goto('./')
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()
-  await page.getByRole('button', { name: /Yeni not/ }).first().click()
+  await page.getByRole('button', { name: /^Not( ekle)?$/ }).first().click()
+  await page.getByRole('button', { name: 'Tam ekranda aç' }).click()
   await expect(page.locator('.ProseMirror')).toBeVisible({ timeout: 15_000 })
 })
 
 test('text typed right before an abrupt reload is not lost', async ({ page }) => {
   await page.goto('./')
-  await page.getByRole('button', { name: /Yeni not/ }).first().click()
+  await page.getByRole('button', { name: /^Not( ekle)?$/ }).first().click()
+  await page.getByRole('button', { name: 'Tam ekranda aç' }).click()
   await page.locator('.ProseMirror').click()
   await page.keyboard.type('Tablet testi')
   await page.goto('./notes') // no wait: the debounced write has not run yet

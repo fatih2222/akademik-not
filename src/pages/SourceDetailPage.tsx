@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ExportDialog } from '../features/export'
-import { CitationCard } from '../components/library/CitationCard'
+import { formatCitation } from '../features/citation'
+import { useNoteComposer } from '../components/compose'
+import { copyText } from '../components/library/clipboard'
+import { citationLang } from '../components/library/format'
+import { buildNotesMarkdown } from '../components/library/exportMarkdown'
+import { readCitationStyle } from '../components/library/useCitationStyle'
+import { BookInfoSection } from '../components/library/BookInfoSection'
 import { CoverDialog } from '../components/library/CoverDialog'
 import { PdfIndexNotice } from '../components/library/PdfIndexNotice'
-import { ReadingProgressCard } from '../components/library/ReadingProgressCard'
+import { ReadingStatusButton } from '../components/library/ReadingStatusButton'
 import { SourceCover } from '../components/library/SourceCover'
 import { SourceFormDialog } from '../components/library/SourceFormDialog'
 import { SourceNotesSection } from '../components/library/SourceNotesSection'
@@ -14,18 +20,19 @@ import {
   ButtonLink,
   Button,
   Chip,
+  CopyIcon,
+  Dialog,
   DownloadIcon,
   DropdownMenu,
   EditIcon,
   EmptyState,
   FileTextIcon,
-  IconButton,
   LibraryIcon,
+  PlusIcon,
   Page,
   PageHeader,
   RatingStars,
   Skeleton,
-  SplitPane,
   StarIcon,
   TrashIcon,
   UndoIcon,
@@ -33,22 +40,21 @@ import {
 } from '../components/ui'
 import {
   SOURCE_TYPE_LABELS,
-  READING_STATUS_LABELS,
   restoreSource,
-  sourceStatus,
   toggleFavorite,
   trashSource,
   updateSource,
-  useNotesBySource,
+  useNotesForSourceOrdered,
   useSource,
 } from '../data'
-import { STATUS_TONES } from '../components/library/format'
 import styles from '../components/library/SourceDetail.module.css'
 
 export function SourceDetailPage() {
   const { id } = useParams()
   const source = useSource(id)
-  const notes = useNotesBySource(id)
+  const notes = useNotesForSourceOrdered(id, true)
+  const composer = useNoteComposer()
+  const [ratingOpen, setRatingOpen] = useState(false)
   const navigate = useNavigate()
   const toast = useToast()
   const [editing, setEditing] = useState(false)
@@ -94,7 +100,6 @@ export function SourceDetailPage() {
 
   const s = source
   const trashed = !!s.deletedAt
-  const status = sourceStatus(s)
 
   async function moveToTrash(withNotes: boolean) {
     setTrashOpen(false)
@@ -115,6 +120,13 @@ export function SourceDetailPage() {
     navigate('/sources')
   }
 
+  async function copyNotes() {
+    const citation = formatCitation(s, readCitationStyle(), { lang: citationLang(s) }).text
+    const md = buildNotesMarkdown({ title: s.title, subtitle: s.subtitle, authors: s.authors, citation, notes: notes ?? [], exportedAt: new Date() })
+    if (await copyText(md)) toast.success('Notlar Markdown olarak panoya kopyalandı.')
+    else toast.error('Panoya kopyalanamadı.')
+  }
+
   const byline = s.authors.join(', ')
   const imprint = [s.publisher, s.year].filter(Boolean).join(' · ')
 
@@ -131,27 +143,13 @@ export function SourceDetailPage() {
             {imprint && <p className={styles.headLine}>{imprint}</p>}
             <div className={styles.badgeRow}>
               <Badge tone="accent">{SOURCE_TYPE_LABELS[s.type]}</Badge>
-              <Badge tone={STATUS_TONES[status]}>{READING_STATUS_LABELS[status]}</Badge>
               {s.tags.map((t) => (
                 <Chip key={t} tag size="sm" to={`/tags/${encodeURIComponent(t)}`}>
                   {t}
                 </Chip>
               ))}
             </div>
-            <div className={styles.badgeRow}>
-              <RatingStars
-                value={s.rating ?? 0}
-                label="Puan"
-                onChange={trashed ? undefined : (v) => void updateSource(s.id, { rating: v || undefined })}
-              />
-              <IconButton
-                label={s.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
-                pressed={!!s.favorite}
-                disabled={trashed}
-                icon={<StarIcon size={20} fill={s.favorite ? 'currentColor' : 'none'} />}
-                onClick={() => void toggleFavorite(s.id)}
-              />
-            </div>
+            <ReadingStatusButton source={s} disabled={trashed} />
           </div>
         }
         actions={
@@ -163,16 +161,25 @@ export function SourceDetailPage() {
             )}
             {!trashed && (
               <>
-                <Button icon={<EditIcon size={18} />} onClick={() => setEditing(true)}>
-                  Düzenle
-                </Button>
-                <Button icon={<DownloadIcon size={18} />} onClick={() => setExportOpen(true)}>
-                  Dışa aktar
+                <Button
+                  variant="primary"
+                  icon={<PlusIcon size={18} />}
+                  onClick={() => composer.open({ sourceId: s.id, pageStart: s.currentPage, kind: 'quote' })}
+                >
+                  Not
                 </Button>
                 <DropdownMenu
-                  label="Kaynak işlemleri"
+                  label="Diğer işlemler"
                   items={[
                     { label: 'Düzenle', icon: <EditIcon size={16} />, onSelect: () => setEditing(true) },
+                    {
+                      label: s.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle',
+                      icon: <StarIcon size={16} />,
+                      onSelect: () => void toggleFavorite(s.id),
+                    },
+                    { label: 'Puan ver', icon: <StarIcon size={16} />, onSelect: () => setRatingOpen(true) },
+                    { label: 'Dışa aktar', icon: <DownloadIcon size={16} />, onSelect: () => setExportOpen(true) },
+                    { label: 'Notları kopyala', icon: <CopyIcon size={16} />, disabled: !notes?.length, onSelect: () => void copyNotes() },
                     { label: 'Kapak değiştir', onSelect: () => setCoverOpen(true) },
                     { type: 'separator' },
                     { label: 'Çöp kutusuna taşı', icon: <TrashIcon size={16} />, danger: true, onSelect: () => setTrashOpen(true) },
@@ -202,19 +209,23 @@ export function SourceDetailPage() {
 
       {s.pdfFileId && !trashed && <PdfIndexNotice fileId={s.pdfFileId} />}
 
-      <SplitPane
-        endWidth={380}
-        start={<SourceNotesSection source={s} />}
-        end={
-          <div className={styles.side}>
-            <ReadingProgressCard source={s} />
-            <CitationCard source={s} />
-          </div>
-        }
-      />
+      <SourceNotesSection source={s} readOnly={trashed} />
+      <BookInfoSection source={s} />
 
       <SourceFormDialog key={`edit-${editing}`} open={editing} source={s} onClose={() => setEditing(false)} />
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} scope={{ kind: 'source', sourceId: s.id }} />
+      <Dialog open={ratingOpen} onClose={() => setRatingOpen(false)} title="Puan ver" size="sm">
+        <div className={styles.ratingDialog}>
+          <RatingStars
+            value={s.rating ?? 0}
+            size={36}
+            onChange={(v) => {
+              void updateSource(s.id, { rating: v || undefined })
+              setRatingOpen(false)
+            }}
+          />
+        </div>
+      </Dialog>
       <CoverDialog source={s} open={coverOpen} onClose={() => setCoverOpen(false)} />
       <TrashSourceDialog
         open={trashOpen}

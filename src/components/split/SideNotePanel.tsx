@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { journalEdit, settleJournal } from '../notes/draftJournal'
 import { flushAllAutosaves, useAutosave, type SaveStatus } from '../notes/useAutosave'
 import { Button, CloseIcon, IconButton, PlusIcon, useToast } from '../ui'
-import { NoteEditor } from '../../features/editor'
+import { NoteEditor, type NoteEditorHandle } from '../../features/editor'
 import { createNote, db, getNote, useNotesBySource, type Note } from '../../data'
 import { appendPageQuote, type QuoteRequest } from './quote'
 import styles from './split.module.css'
@@ -29,6 +29,7 @@ function SideNoteEditor({ note, request, onRequestDone }: EditorProps) {
   const [content, setContent] = useState<unknown>(note.content)
   const [rev, setRev] = useState(0) // bumping it remounts the (uncontrolled) editor with `content`
   const latest = useRef({ content: note.content, plainText: note.plainText })
+  const editorHandle = useRef<NoteEditorHandle | null>(null)
 
   const write = useCallback(
     async (patch: Patch) => {
@@ -65,6 +66,13 @@ function SideNoteEditor({ note, request, onRequestDone }: EditorProps) {
   useEffect(() => {
     if (!request || handled.current === request.id) return
     handled.current = request.id
+    // Preferred: insert into the mounted editor (keeps caret and scroll; its onChange saves).
+    if (editorHandle.current) {
+      editorHandle.current.insertPageQuote({ text: request.text, page: request.page })
+      onRequestDone(request.id)
+      return
+    }
+    // Fallback: editor not mounted yet, rewrite the stored JSON and remount.
     const next = appendPageQuote(latest.current.content, request.page, request.text)
     const quote = `“${request.text.trim()}” (s. ${request.page})`
     const plainText = latest.current.plainText ? `${latest.current.plainText}\n${quote}` : quote
@@ -92,6 +100,7 @@ function SideNoteEditor({ note, request, onRequestDone }: EditorProps) {
       </div>
       <NoteEditor
         key={rev}
+        editorRef={editorHandle}
         value={content}
         placeholder="Notunuzu buraya yazın…"
         onChange={(c, plainText) => {

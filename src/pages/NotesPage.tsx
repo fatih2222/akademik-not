@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { useNoteComposer } from '../components/compose'
 import { BulkBar } from '../components/notes/BulkBar'
 import { ShelfPickerDialog, TagPickerDialog } from '../components/notes/BulkDialogs'
 import { NoteGroupList, type SourceRef } from '../components/notes/NoteGroupList'
@@ -37,7 +38,6 @@ import {
 import {
   NOTE_KINDS,
   NOTE_KIND_LABELS,
-  createNote,
   restoreNote,
   useCollections,
   useSources,
@@ -53,7 +53,7 @@ function oneOf<T extends string>(value: string | null, allowed: readonly T[], fa
 }
 
 export function NotesPage() {
-  const navigate = useNavigate()
+  const composer = useNoteComposer()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const notes = useNoteSummaries()
@@ -160,9 +160,9 @@ export function NotesPage() {
             <Button
               variant="primary"
               icon={<PlusIcon size={18} />}
-              onClick={async () => navigate(`/notes/${(await createNote()).id}`)}
+              onClick={() => composer.open()}
             >
-              Yeni not
+              Not ekle
             </Button>
           </>
         }
@@ -183,7 +183,7 @@ export function NotesPage() {
             <Button
               variant="primary"
               icon={<PlusIcon size={18} />}
-              onClick={async () => navigate(`/notes/${(await createNote()).id}`)}
+              onClick={() => composer.open()}
             >
               İlk notu oluştur
             </Button>

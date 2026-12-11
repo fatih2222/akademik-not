@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { NOTE_KINDS, NOTE_KIND_LABELS, useCollections, type NoteKind } from '../../data'
 import { TagInput } from '../TagInput'
@@ -21,21 +20,40 @@ interface Props {
   onTags: (tags: string[]) => void
   collectionIds: string[]
   onCollections: (ids: string[]) => void
-  /** Used in the collapsed summary line. */
-  sourceTitle?: string
 }
 
-/**
- * Note metadata. A sticky side panel on wide screens; on tablets/phones a collapsible block above
- * the editor with a one-line summary.
- */
-export function NoteMetaPanel(p: Props) {
-  const [open, setOpen] = useState(false)
-  const collections = useCollections()
+interface SummaryProps {
+  kind: NoteKind
+  sourceTitle?: string
+  sourceId: string | null
+  pageStart: string
+  pageEnd: string
+  tags: string[]
+  open: boolean
+  onToggle: () => void
+  controlsId: string
+}
+
+/** One compact clickable line under the title ("Alıntı · Kaynak · s. 42 · #etiket") that toggles the panel. */
+export function NoteMetaSummary(p: SummaryProps) {
   const pages = [p.pageStart, p.pageEnd].filter(Boolean).join('–')
-  const summary = [NOTE_KIND_LABELS[p.kind], p.sourceTitle, pages && `s. ${pages}`, p.tags.length ? `${p.tags.length} etiket` : '']
-    .filter(Boolean)
-    .join(' · ')
+  const parts = [
+    NOTE_KIND_LABELS[p.kind],
+    p.sourceId ? (p.sourceTitle ?? 'Kaynak') : 'Kaynak ekle',
+    pages ? `s. ${pages}` : 'Sayfa ekle',
+    p.tags.length ? p.tags.map((t) => `#${t}`).join(' ') : 'Etiket ekle',
+  ]
+  return (
+    <button type="button" className={styles.summaryLine} aria-expanded={p.open} aria-controls={p.controlsId} onClick={p.onToggle}>
+      <span className={styles.summaryText}>{parts.join(' · ')}</span>
+      <ChevronDownIcon size={16} className={cx(styles.chev, p.open && styles.chevOpen)} aria-hidden="true" />
+    </button>
+  )
+}
+
+/** Note metadata side panel; the page renders it only while open. */
+export function NoteMetaPanel(p: Props) {
+  const collections = useCollections()
   const bodyId = `${p.idPrefix}-meta`
 
   function toggleShelf(id: string) {
@@ -43,22 +61,8 @@ export function NoteMetaPanel(p: Props) {
   }
 
   return (
-    <aside className={styles.panel} aria-label="Not bilgileri">
-      <button
-        type="button"
-        className={styles.toggle}
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span className={styles.toggleText}>
-          <strong>Not bilgileri</strong>
-          <span className={styles.summary}>{summary}</span>
-        </span>
-        <ChevronDownIcon size={18} className={cx(styles.chev, open && styles.chevOpen)} aria-hidden="true" />
-      </button>
-
-      <div id={bodyId} className={cx(styles.body, open && styles.bodyOpen)}>
+    <aside id={bodyId} className={styles.panel} aria-label="Not bilgileri">
+      <div className={styles.body}>
         <div className={styles.field}>
           <label className={styles.label} htmlFor={`${p.idPrefix}-kind`}>
             Tür

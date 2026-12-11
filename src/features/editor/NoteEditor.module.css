@@ -14,7 +14,9 @@
   top: 0;
   z-index: 5;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
@@ -25,6 +27,10 @@
 }
 
 /* Focus mode: the toolbar fades out and comes back on hover / keyboard focus. */
+.toolbar > * {
+  flex-shrink: 0;
+}
+
 .focusMode .toolbar {
   opacity: 0;
 }

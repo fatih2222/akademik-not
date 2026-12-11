@@ -63,7 +63,7 @@ const snapshot = () => `${getLastExportAt() ?? ''}|${getReminderDays()}`
  */
 export function useBackupReminder(): BackupReminder {
   const snap = useSyncExternalStore(subscribe, snapshot, () => '|7')
-  const hasData = useLiveQuery(async () => (await db.notes.count()) + (await db.sources.count()) > 0, [], false)
+  const hasData = useLiveQuery(async () => (await db.notes.count()) > 0, [], false)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30 * 60 * 1000)

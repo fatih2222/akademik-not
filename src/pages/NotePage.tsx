@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { NoteMetaPanel } from '../components/notes/NoteMetaPanel'
+import { NoteMetaPanel, NoteMetaSummary } from '../components/notes/NoteMetaPanel'
+import { readMetaOpen, writeMetaOpen } from '../components/notes/metaOpen'
+import { decideExternalChange } from '../components/notes/externalChange'
 import { noteToMarkdown } from '../components/notes/content'
 import { useAutosave, type SaveStatus } from '../components/notes/useAutosave'
 import { journalEdit, settleJournal } from '../components/notes/draftJournal'
@@ -26,7 +28,7 @@ import {
   type BreadcrumbItem,
   type MenuItem,
 } from '../components/ui'
-import { Backlinks, NoteEditor } from '../features/editor'
+import { Backlinks, NoteEditor, type NoteEditorHandle } from '../features/editor'
 import {
   createNote,
   db,
@@ -115,6 +117,10 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const [pageEnd, setPageEnd] = useState(initial.pageEnd?.toString() ?? '')
   const [tags, setTags] = useState(initial.tags)
   const [collectionIds, setCollectionIds] = useState(initial.collectionIds)
+  const [metaOpen, setMetaOpen] = useState(readMetaOpen)
+  const editorHandle = useRef<NoteEditorHandle | null>(null)
+  const knownUpdatedAt = useRef(initial.updatedAt)
+  const [conflict, setConflict] = useState<Note | null>(null)
   const latest = useRef({ title, kind, sourceId, tags, collectionIds, pageStart, pageEnd, content: initial.content, plainText: initial.plainText })
   useEffect(() => {
     latest.current = { ...latest.current, title, kind, sourceId, tags, collectionIds, pageStart, pageEnd }
@@ -123,6 +129,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const errorToast = useRef<string | null>(null)
   const write = useCallback(async (patch: Patch) => {
     const startedAt = Date.now()
+    knownUpdatedAt.current = Math.max(knownUpdatedAt.current, startedAt)
     const updated = await db.notes.update(noteId, { ...patch, updatedAt: startedAt })
     if (updated === 0) throw new NoteMissingError()
     settleJournal(noteId, startedAt)
@@ -153,6 +160,75 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
     },
     [noteId, autosaveSave],
   )
+
+  // Same note changed in another tab/window: reload it, or ask when this tab has unsaved edits.
+  const { hasPending, discard } = autosave
+  const applyExternal = useCallback(
+    (n: Note) => {
+      knownUpdatedAt.current = n.updatedAt
+      latest.current = {
+        ...latest.current,
+        title: n.title,
+        kind: n.kind,
+        sourceId: n.sourceId,
+        tags: n.tags,
+        collectionIds: n.collectionIds,
+        pageStart: n.pageStart?.toString() ?? '',
+        pageEnd: n.pageEnd?.toString() ?? '',
+        content: n.content,
+        plainText: n.plainText,
+      }
+      setTitle(n.title)
+      setKind(n.kind)
+      setSourceId(n.sourceId)
+      setTags(n.tags)
+      setCollectionIds(n.collectionIds)
+      setPageStart(n.pageStart?.toString() ?? '')
+      setPageEnd(n.pageEnd?.toString() ?? '')
+      editorHandle.current?.setContent(n.content)
+      setConflict(null)
+    },
+    [],
+  )
+  useEffect(() => {
+    const differs =
+      initial.title !== latest.current.title || JSON.stringify(initial.content) !== JSON.stringify(latest.current.content)
+    const action = decideExternalChange({
+      dbUpdatedAt: initial.updatedAt,
+      knownUpdatedAt: knownUpdatedAt.current,
+      differs,
+      hasPending: hasPending(),
+    })
+    if (action === 'reload') applyExternal(initial)
+    else if (action === 'conflict') setConflict((c) => (c && c.updatedAt === initial.updatedAt ? c : initial))
+    else if (initial.updatedAt > knownUpdatedAt.current && !hasPending()) knownUpdatedAt.current = initial.updatedAt
+  }, [initial, hasPending, applyExternal])
+
+  function loadTheirs() {
+    if (!conflict) return
+    discard()
+    settleJournal(noteId, Date.now())
+    applyExternal(conflict)
+  }
+  function keepMine() {
+    if (!conflict) return
+    knownUpdatedAt.current = conflict.updatedAt
+    setConflict(null)
+    const l = latest.current
+    const r = validatePageRange(l.pageStart, l.pageEnd)
+    save({
+      title: l.title,
+      kind: l.kind,
+      sourceId: l.sourceId,
+      tags: l.tags,
+      collectionIds: l.collectionIds,
+      content: l.content,
+      plainText: l.plainText,
+      linkedNoteIds: extractLinkedNoteIds(l.content),
+      pageStart: r.start.error ? undefined : r.start.value,
+      pageEnd: r.end.error ? undefined : r.end.value,
+    })
+  }
 
   // Leaving an untouched note: remove it so empty notes do not pile up. (Deferred by a microtask so
   // React StrictMode's simulated unmount/remount in development does not delete a fresh note.)
@@ -315,6 +391,19 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         </div>
       </div>
 
+      {conflict && (
+        <div className={styles.trashBanner} role="alert">
+          <Icon icon={AlertIcon} size={18} />
+          <span className={styles.trashText}>Bu not başka bir pencerede değiştirildi</span>
+          <Button size="sm" variant="secondary" onClick={loadTheirs}>
+            Onları yükle
+          </Button>
+          <Button size="sm" variant="secondary" onClick={keepMine}>
+            Benimkini koru
+          </Button>
+        </div>
+      )}
+
       <input
         className={styles.title}
         placeholder="Başlıksız not"
@@ -327,8 +416,23 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         }}
       />
 
-      <div className={styles.layout}>
-        <NoteMetaPanel
+      <NoteMetaSummary
+        kind={kind}
+        sourceId={sourceId}
+        sourceTitle={source?.title}
+        pageStart={pageStart}
+        pageEnd={pageEnd}
+        tags={tags}
+        open={metaOpen}
+        controlsId={`${uid}-meta`}
+        onToggle={() => {
+          writeMetaOpen(!metaOpen)
+          setMetaOpen(!metaOpen)
+        }}
+      />
+
+      <div className={`${styles.layout} ${metaOpen ? styles.layoutOpen : ''}`}>
+        {metaOpen && <NoteMetaPanel
           idPrefix={uid}
           kind={kind}
           onKind={(k) => {
@@ -355,8 +459,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
             setCollectionIds(c)
             save({ collectionIds: c })
           }}
-          sourceTitle={source?.title}
-        />
+        />}
 
         <div className={styles.editorCol} onBlur={() => void flush()}>
           {pdfLink && (
@@ -365,6 +468,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
             </Link>
           )}
           <NoteEditor
+            editorRef={editorHandle}
             value={initial.content}
             noteId={noteId}
             placeholder="Notunuzu buraya yazın…"

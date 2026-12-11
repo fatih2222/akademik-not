@@ -1,0 +1,16 @@
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+.row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.source {
+  flex: 1;
+  min-width: 0;
+}
+.page {
+  width: 90px;
+}
