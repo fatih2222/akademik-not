@@ -6,6 +6,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { getPdfFile } from '../../data'
 import type { Note, PdfAnchor } from '../../data'
 import {
+  BookOpenIcon,
   ChevronDownIcon,
   MoreIcon,
   CloseIcon,
@@ -31,6 +32,7 @@ import {
 } from './gesture'
 import { getPdfIndexStatus, indexPdfText, subscribePdfIndexProgress } from './indexPdfText'
 import type { PdfIndexStatus } from './indexStatus'
+import { clampPage, classifySwipe, edgeZone, pagedFitScale, pagedWindow } from './paged'
 import { PdfPageView } from './PdfPageView'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
 import { ChevronUpIcon, CommentHighlightIcon, FocusIcon, HighlightModeIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
@@ -75,6 +77,8 @@ const COLOR_KEY = 'pdf-highlight-color'
 const NIGHT_KEY = 'akademik-not:pdf-night'
 const HLMODE_KEY = 'akademik-not:pdf-highlight-mode'
 const SIDEBAR_KEY = 'akademik-not:pdf-sidebar'
+const PAGED_KEY = 'akademik-not:pdf-paged'
+const PAGED_PADDING = 12
 const EMPTY_NOTES: Note[] = []
 const COLORS = HIGHLIGHT_COLORS.map((c) => c.color)
 
@@ -177,7 +181,11 @@ function PdfViewerInner({
   const [containerWidth, setContainerWidth] = useState(0)
   const [saved] = useState(() => loadSavedView(fileId))
   const [zoom, setZoom] = useState<ZoomMode>(saved?.zoom ?? 'fit')
-  const [currentPage, setCurrentPage] = useState(1)
+  const [paged, setPaged] = useState(() => readFlag(PAGED_KEY))
+  const [stageHeight, setStageHeight] = useState(0)
+  const [turnDir, setTurnDir] = useState<-1 | 0 | 1>(0)
+  // Paged mode starts on the requested page right away (continuous mode scrolls there once sizes are known).
+  const [currentPage, setCurrentPage] = useState(() => (readFlag(PAGED_KEY) ? Math.max(1, (initialPage ?? saved?.page) || 1) : 1))
   const [pageDraft, setPageDraft] = useState<string | null>(null)
   const [color, setColor] = useState(loadColor)
   const [pending, setPending] = useState<PendingSelection | null>(null)
@@ -221,6 +229,7 @@ function PdfViewerInner({
   const programmaticUntil = useRef(0)
   const keepChrome = useRef(false)
   const tapStart = useRef<{ x: number; y: number; t: number } | null>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
 
   const search = usePdfSearch(doc, fileId, currentPage)
 
@@ -325,6 +334,7 @@ function PdfViewerInner({
     const syncVars = () => {
       root.style.setProperty('--pdf-chrome-h', `${chromeRef.current?.offsetHeight ?? 56}px`)
       root.style.setProperty('--pdf-viewport-h', `${sr?.clientHeight ?? window.innerHeight}px`)
+      setStageHeight(Math.max(0, (sr?.clientHeight ?? window.innerHeight) - (chromeRef.current?.offsetHeight ?? 56)))
     }
     syncVars()
     const ro2 = new ResizeObserver(syncVars)
@@ -338,7 +348,12 @@ function PdfViewerInner({
   }, [])
 
   const firstWidth = sizes[0]?.w ?? 595
-  const fitScale = containerWidth > 0 ? Math.max(MIN_SCALE, (containerWidth - PAGE_PADDING * 2) / firstWidth) : 1
+  const widthFitScale = containerWidth > 0 ? Math.max(MIN_SCALE, (containerWidth - PAGE_PADDING * 2) / firstWidth) : 1
+  const curSize = sizes[currentPage - 1] ?? sizes[0]
+  const fitScale =
+    paged && curSize && containerWidth > 0 && stageHeight > 0
+      ? pagedFitScale(containerWidth, stageHeight, curSize.w, curSize.h, PAGED_PADDING + 12, MIN_SCALE, MAX_SCALE)
+      : widthFitScale
   const scale = Math.min(MAX_SCALE, zoom === 'fit' ? Math.min(fitScale, MAX_SCALE) : zoom)
   const scaleRef = useRef(scale)
   const fitScaleRef = useRef(fitScale)
@@ -357,17 +372,22 @@ function PdfViewerInner({
   const scrollToPage = useCallback(
     (n: number, behavior: ScrollBehavior = 'auto') => {
       const target = Math.min(Math.max(1, n), Math.max(1, numPages))
+      if (paged) {
+        setTurnDir(0)
+        setCurrentPage(target)
+        return
+      }
       programmaticUntil.current = Date.now() + 900
       pageEl(target)?.scrollIntoView({ block: 'start', behavior })
     },
-    [numPages, pageEl],
+    [numPages, pageEl, paged],
   )
 
   // Current page + anchor (page and fraction) from the scroll position: binary search over the
   // page boxes (O(log n) layout reads, fine for 300+ pages).
   const updateCurrent = useCallback(() => {
     const pages = pagesRef.current
-    if (!pages || pages.children.length === 0) return
+    if (paged || !pages || pages.children.length === 0) return
     const top = scrollRoot ? scrollRoot.getBoundingClientRect().top : 0
     const line = top + chromeHeight() + 24
     const kids = pages.children
@@ -386,7 +406,7 @@ function PdfViewerInner({
     const page = found + 1
     lastAnchor.current = { page, frac: Math.min(1, Math.max(0, frac)) }
     setCurrentPage(page)
-  }, [scrollRoot])
+  }, [scrollRoot, paged])
 
   // ---- Selection -> floating highlight bar / highlight mode ----
   const updateSelection = useCallback(() => {
@@ -475,7 +495,9 @@ function PdfViewerInner({
   useLayoutEffect(() => {
     if (!doc) return
     if (prevScale.current !== null && prevScale.current !== scale) {
-      if (skipAnchorRestore.current) {
+      if (paged) {
+        /* paged mode has no scroll position to keep */
+      } else if (skipAnchorRestore.current) {
         skipAnchorRestore.current = false
       } else {
         const { page, frac } = lastAnchor.current
@@ -487,7 +509,7 @@ function PdfViewerInner({
       }
     }
     prevScale.current = scale
-  }, [scale, doc, pageEl, scrollRoot])
+  }, [scale, doc, pageEl, scrollRoot, paged])
 
   // ---- initialPage / remembered page ----
   const handledInitial = useRef<number | undefined>(undefined)
@@ -538,6 +560,82 @@ function PdfViewerInner({
     if (jumpId !== undefined && jumpPage && doc) scrollToPage(jumpPage)
   }, [jumpId, jumpPage, doc, scrollToPage])
 
+  // ---- Paged mode: page turns, mode switch ----
+  const currentPageRef = useRef(currentPage)
+  useEffect(() => {
+    currentPageRef.current = currentPage
+  }, [currentPage])
+
+  // The saved/requested page may exceed the real page count.
+  useEffect(() => {
+    if (paged && numPages > 0 && currentPage > numPages) setCurrentPage(numPages)
+  }, [paged, numPages, currentPage])
+
+  const goToPage = useCallback(
+    (n: number, dir: -1 | 0 | 1) => {
+      const target = clampPage(n, numPages)
+      if (target === currentPageRef.current) return
+      userMoved.current = true
+      window.getSelection()?.removeAllRanges()
+      setPending(null)
+      setTurnDir(dir)
+      setCurrentPage(target)
+      stageRef.current?.scrollTo(0, 0)
+    },
+    [numPages],
+  )
+  const turnPage = useCallback((delta: -1 | 1) => goToPage(currentPageRef.current + delta, delta), [goToPage])
+
+  const prevPaged = useRef(paged)
+  useLayoutEffect(() => {
+    if (prevPaged.current === paged) return
+    prevPaged.current = paged
+    if (!doc) return
+    userMoved.current = true
+    const page = currentPageRef.current
+    if (paged) {
+      setTurnDir(0)
+    } else {
+      lastAnchor.current = { page, frac: 0 }
+      const raf = requestAnimationFrame(() => scrollToPage(page))
+      return () => cancelAnimationFrame(raf)
+    }
+  }, [paged, doc, scrollToPage])
+
+  const togglePaged = () => {
+    const next = !paged
+    setPaged(next)
+    writeFlag(PAGED_KEY, next)
+    setChromeHidden(!!focusMode)
+  }
+
+  // Swipe (touch / pen) on the page stage; never while text is selected or a second finger is down.
+  const swipe = useRef<{ id: number; x: number; y: number; t: number; bad: boolean } | null>(null)
+  const hasSelection = () => window.getSelection()?.isCollapsed === false
+  const onStageDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse') return
+    if (swipe.current) {
+      swipe.current.bad = true
+      return
+    }
+    swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), bad: hasSelection() }
+  }
+  const onStageUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const s = swipe.current
+    if (!s || s.id !== e.pointerId) return
+    swipe.current = null
+    if (e.type !== 'pointerup') return
+    const dir = classifySwipe({
+      dx: e.clientX - s.x,
+      dy: e.clientY - s.y,
+      dt: performance.now() - s.t,
+      hasSelection: s.bad || hasSelection(),
+      zoomed: scale > fitScale * 1.02,
+      multiTouch: false,
+    })
+    if (dir) turnPage(dir)
+  }
+
   // ---- Zoom (buttons, pinch, double tap, ctrl+wheel) ----
   const setZoomMode = (next: ZoomMode) => {
     setZoom(typeof next === 'number' ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, next)) : next)
@@ -555,7 +653,7 @@ function PdfViewerInner({
 
   useEffect(() => {
     const pages = pagesRef.current
-    if (!pages || !doc) return
+    if (!pages || !doc || paged) return
 
     const begin = (clientX: number, clientY: number) => {
       const r = pages.getBoundingClientRect()
@@ -709,7 +807,7 @@ function PdfViewerInner({
       }
       gestureRef.current = null
     }
-  }, [doc, scrollRoot])
+  }, [doc, scrollRoot, paged])
 
   // ---- Highlights ----
   const pickColor = (c: string) => {
@@ -825,7 +923,10 @@ function PdfViewerInner({
     }
     const t = e.target as HTMLElement
     if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA') return
-    if (e.key === 'PageDown') {
+    if (paged && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'PageDown' || e.key === 'PageUp' || ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && scale <= fitScale * 1.02))) {
+      e.preventDefault()
+      turnPage(e.key === 'PageDown' || e.key === 'ArrowRight' ? 1 : -1)
+    } else if (e.key === 'PageDown') {
       e.preventDefault()
       scrollToPage(currentPage + 1)
     } else if (e.key === 'PageUp') {
@@ -856,10 +957,18 @@ function PdfViewerInner({
     if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10 || Date.now() - s.t > 450) return
     if (window.getSelection()?.isCollapsed === false) return
     const t = e.target as HTMLElement
-    if (t.closest('button, a, input, select, textarea, aside, [role="toolbar"], [role="search"], [data-text-layer] span')) return
+    if (t.closest('button, a, input, select, textarea, aside, [role="toolbar"], [role="search"]')) return
+    // A short, still tap on text is not a selection gesture: in paged mode it may turn the page.
+    if (!paged && t.closest('[data-text-layer] span')) return
     const r = (scrollRoot ?? document.documentElement).getBoundingClientRect()
     if (e.clientY - r.top < 64) {
       setChromeHidden(false)
+      return
+    }
+    if (paged) {
+      const sr = stageRef.current?.getBoundingClientRect() ?? r
+      const z = edgeZone(e.clientX, sr.left, sr.width)
+      if (z) turnPage(z)
       return
     }
     const edge = Math.max(44, r.width * 0.1)
@@ -973,6 +1082,13 @@ function PdfViewerInner({
             pressed={searchOpen}
             disabled={!doc}
             onClick={() => (searchOpen ? closeSearch() : openSearch())}
+          />
+          <IconButton
+            label={paged ? 'Kaydırarak oku' : 'Sayfa sayfa oku'}
+            icon={<Icon icon={BookOpenIcon} />}
+            pressed={paged}
+            disabled={!doc}
+            onClick={togglePaged}
           />
           {trailing}
           {onToggleFocus && (
@@ -1120,6 +1236,50 @@ function PdfViewerInner({
             </div>
           ) : !doc ? (
             <div className={styles.status}>PDF yükleniyor…</div>
+          ) : paged ? (
+            <div
+              ref={stageRef}
+              className={styles.pagedStage}
+              data-paged-stage=""
+              data-zoomed={scale > fitScale * 1.02 ? '' : undefined}
+              onPointerDown={onStageDown}
+              onPointerUp={onStageUp}
+              onPointerCancel={onStageUp}
+            >
+              <div ref={pagesRef} className={`${styles.pagedPages} ${night ? styles.night : ''}`}>
+                {pagedWindow(currentPage, numPages).map((p) => {
+                  const size = sizes[p - 1] ?? defaultSize
+                  const isCurrent = p === currentPage
+                  return (
+                    <div
+                      key={p}
+                      className={`${isCurrent ? styles.pagedSlot : styles.pagedSlotHidden} ${
+                        isCurrent && turnDir !== 0 ? (turnDir > 0 ? styles.enterNext : styles.enterPrev) : ''
+                      }`}
+                      aria-hidden={isCurrent ? undefined : true}
+                    >
+                      <PdfPageView
+                        doc={doc}
+                        pageNumber={p}
+                        baseWidth={size.w}
+                        baseHeight={size.h}
+                        scale={scale}
+                        scrollRoot={scrollRoot}
+                        eager
+                        highlights={byPage.get(p) ?? EMPTY_NOTES}
+                        onHighlightClick={onHighlightClick}
+                        searchQuery={searchQuery}
+                        activeMatch={search.active?.page === p ? search.active.index : -1}
+                        activeSerial={search.serial}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+              <div className={styles.pageBadge} aria-hidden="true">
+                {currentPage} / {numPages}
+              </div>
+            </div>
           ) : (
             <div ref={pagesRef} className={`${styles.pages} ${night ? styles.night : ''}`}>
               {Array.from({ length: numPages }, (_, i) => {

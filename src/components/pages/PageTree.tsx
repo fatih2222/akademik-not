@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { createPage, pageLabel, usePageTree, type PageNode, type PageTree as Tree } from '../../data'
+import { createPage, pageLabel, placeNote, usePageTree, type PageNode, type PageTree as Tree } from '../../data'
 import { ChevronRightIcon, FileTextIcon, PlusIcon, cx, useToast } from '../ui'
+import { DragGhost } from './DragGhost'
+import { useTreeDrag } from './useTreeDrag'
 import styles from './PageTree.module.css'
+
+type Dnd = ReturnType<typeof useTreeDrag>
 
 const OPEN_KEY = 'akademik-not:page-tree-open'
 
@@ -88,9 +92,33 @@ export function PageTree() {
     void createPage(id)
   }
 
+  const toast = useToast()
+  const dnd = useTreeDrag({
+    scope: 'sidebar',
+    reorder: true,
+    onDrop: (id, t) => {
+      void (async () => {
+        try {
+          if (t.kind === 'root') await placeNote(id, { parentId: null })
+          else if (t.kind === 'inside') {
+            await placeNote(id, { parentId: t.id })
+            setOpen((prev) => {
+              const next = new Set(prev).add(t.id)
+              writeOpen(next)
+              return next
+            })
+          } else await placeNote(id, t.kind === 'before' ? { before: t.id } : { after: t.id })
+          toast.success('Taşındı')
+        } catch (err) {
+          toast.error(err instanceof Error && err.message === 'cycle' ? 'Bir sayfa kendi alt sayfasının içine taşınamaz.' : 'Taşınamadı.')
+        }
+      })()
+    },
+  })
+
   return (
     <div className={styles.root}>
-      <div className={styles.head}>
+      <div className={cx(styles.head, dnd.rootActive && styles.dropRoot)} {...dnd.rootProps}>
         <span className={styles.heading}>Sayfalar</span>
         <button type="button" data-quick="" className={styles.headAdd} onClick={() => void createPage(null)} aria-label="Yeni sayfa" title="Yeni sayfa">
           <PlusIcon size={16} aria-hidden="true" />
@@ -103,10 +131,11 @@ export function PageTree() {
       ) : (
         <ul className={styles.list} role="tree" aria-label="Sayfalar">
           {tree.roots.map((n) => (
-            <TreeRow key={n.id} node={n} tree={tree} depth={0} open={open} onToggle={toggle} onAdd={addChild} />
+            <TreeRow key={n.id} node={n} tree={tree} depth={0} open={open} onToggle={toggle} onAdd={addChild} dnd={dnd} />
           ))}
         </ul>
       )}
+      <DragGhost drag={dnd.drag} />
     </div>
   )
 }
@@ -118,6 +147,7 @@ function TreeRow({
   open,
   onToggle,
   onAdd,
+  dnd,
 }: {
   node: PageNode
   tree: Tree
@@ -125,12 +155,17 @@ function TreeRow({
   open: Set<string>
   onToggle: (id: string) => void
   onAdd: (id: string) => void
+  dnd: Dnd
 }) {
   const kids = tree.children.get(node.id) ?? []
   const expanded = kids.length > 0 && open.has(node.id)
+  const drop = dnd.dropAt(node.id)
   return (
     <li role="treeitem" aria-expanded={kids.length ? expanded : undefined} aria-selected={false}>
-      <div className={cx(styles.row, depth > 0 && styles.branchRow)}>
+      <div
+        className={cx(styles.row, depth > 0 && styles.branchRow, dnd.isDragging(node.id) && styles.dragging, drop === 'inside' && styles.dropInside, drop === 'before' && styles.dropBefore, drop === 'after' && styles.dropAfter)}
+        {...dnd.rowProps(node.id, pageLabel(node))}
+      >
         {kids.length > 0 ? (
           <button
             type="button"
@@ -156,7 +191,7 @@ function TreeRow({
       {expanded && (
         <ul role="group" className={cx(styles.list, styles.group)}>
           {kids.map((k) => (
-            <TreeRow key={k.id} node={k} tree={tree} depth={depth + 1} open={open} onToggle={onToggle} onAdd={onAdd} />
+            <TreeRow key={k.id} node={k} tree={tree} depth={depth + 1} open={open} onToggle={onToggle} onAdd={onAdd} dnd={dnd} />
           ))}
         </ul>
       )}

@@ -212,3 +212,21 @@ button.twist:hover,
     -webkit-box-orient: vertical;
   }
 }
+
+/* Drag and drop: drop on a note to nest it, or on the empty area to move it to the top level. */
+.zone {
+  border-radius: var(--radius-lg);
+}
+.row {
+  -webkit-touch-callout: none;
+}
+.dragging {
+  opacity: 0.45;
+}
+.dropInside {
+  background: var(--color-primary-soft);
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+.dropRoot {
+  box-shadow: 0 0 0 2px var(--color-primary);
+}

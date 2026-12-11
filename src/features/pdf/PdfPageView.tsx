@@ -28,6 +28,8 @@ export interface PdfPageViewProps {
   activeMatch: number
   /** Bumped every time the user navigates to a match (re-centers even for the same match). */
   activeSerial: number
+  /** Paged mode: render regardless of scroll position (current page and its prefetched neighbours). */
+  eager?: boolean
 }
 
 /** Keep fewer pages alive when zoomed in (pixel budget instead of a fixed distance). */
@@ -101,12 +103,14 @@ function PdfPageViewImpl({
   searchQuery,
   activeMatch,
   activeSerial,
+  eager,
 }: PdfPageViewProps) {
   const pageRef = useRef<HTMLDivElement>(null)
   const canvasHostRef = useRef<HTMLDivElement>(null)
   const textHostRef = useRef<HTMLDivElement>(null)
   const renderedScale = useRef<number | null>(null)
-  const [near, setNear] = useState(false)
+  const [observedNear, setNear] = useState(false)
+  const near = observedNear || !!eager
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [textVersion, setTextVersion] = useState(0)
   const [hits, setHits] = useState<PdfRect[][]>([])

@@ -591,3 +591,83 @@
 .colorItem:hover {
   background: var(--color-surface-alt);
 }
+
+/* ---- Paged mode ("Sayfa sayfa"): one page fitted to the area ---- */
+.pagedStage {
+  position: relative;
+  display: flex;
+  height: calc(var(--pdf-viewport-h, 100dvh) - var(--pdf-chrome-h, 56px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* Horizontal drags must reach us as swipes, so the browser may only pan vertically (or both when zoomed). */
+  touch-action: pan-y;
+}
+
+.pagedStage[data-zoomed] {
+  touch-action: pan-x pan-y;
+}
+
+.pagedPages {
+  position: relative;
+  flex: none;
+  margin: auto;
+  padding: var(--space-3);
+  overflow: clip;
+}
+
+.pagedSlot {
+  position: relative;
+}
+
+/* Prefetched neighbours: rendered but invisible and inert. */
+.pagedSlotHidden {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.enterNext {
+  animation: pagedInNext var(--duration) var(--ease);
+}
+
+.enterPrev {
+  animation: pagedInPrev var(--duration) var(--ease);
+}
+
+@keyframes pagedInNext {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+@keyframes pagedInPrev {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enterNext,
+  .enterPrev {
+    animation: none;
+  }
+}
+
+.pageBadge {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-2);
+  transform: translateX(-50%);
+  padding: 2px var(--space-3);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full, 999px);
+  pointer-events: none;
+}

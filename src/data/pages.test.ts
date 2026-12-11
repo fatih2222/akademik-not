@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import { createNote, createSource, getNote } from './repo'
-import { buildPageTree, createPage, descendantIds, listAncestors, listSubpages, moveNote } from './pages'
+import { buildPageTree, createPage, descendantIds, listAncestors, listSubpages, moveNote, placeNote } from './pages'
 import { emptyTrash, purgeNote, restoreNote, trashNote, trashNotesWithSubpages } from './trash'
 
 beforeEach(async () => {
@@ -108,5 +108,69 @@ describe('empty pages that hold sub-pages', () => {
     expect(await discardNoteIfEmpty(parent.id)).toBe(false)
     expect(await cleanupEmptyNotes(0, Date.now() + 1000)).toBe(0)
     expect(await getNote(parent.id)).toBeDefined()
+  })
+})
+
+describe('placeNote', () => {
+  const order = async (parentId: string | null) =>
+    (await db.notes.filter((n) => !n.deletedAt && (n.parentId ?? null) === parentId).toArray())
+      .sort((a, b) => (a.position ?? a.createdAt) - (b.position ?? b.createdAt))
+      .map((n) => n.title)
+  const seed = async (titles: string[], parentId: string | null = null) => {
+    const out = []
+    for (const [i, title] of titles.entries()) {
+      const n = await createNote({ title, parentId, position: (i + 1) * 100 })
+      out.push(n)
+    }
+    return out
+  }
+
+  it('reorders among siblings (before and after)', async () => {
+    const [a, b, c] = await seed(['A', 'B', 'C'])
+    await placeNote(c.id, { before: a.id })
+    expect(await order(null)).toEqual(['C', 'A', 'B'])
+    await placeNote(c.id, { after: b.id })
+    expect(await order(null)).toEqual(['A', 'B', 'C'])
+    await placeNote(a.id, { after: b.id })
+    expect(await order(null)).toEqual(['B', 'A', 'C'])
+  })
+
+  it('renumbers siblings when there is no gap between neighbours', async () => {
+    const [a, b, c] = await seed(['A', 'B', 'C'])
+    await db.notes.update(a.id, { position: 1 })
+    await db.notes.update(b.id, { position: 2 })
+    await placeNote(c.id, { before: b.id })
+    expect(await order(null)).toEqual(['A', 'C', 'B'])
+  })
+
+  it('moves into another page (last child) and between its children', async () => {
+    const [a, b] = await seed(['A', 'B'])
+    const [x, y] = await seed(['X', 'Y'], a.id)
+    await placeNote(b.id, { parentId: a.id })
+    expect((await getNote(b.id))?.parentId).toBe(a.id)
+    expect(await order(a.id)).toEqual(['X', 'Y', 'B'])
+    await placeNote(b.id, { before: y.id })
+    expect(await order(a.id)).toEqual(['X', 'B', 'Y'])
+    expect(x.id).toBeTruthy()
+  })
+
+  it('moves to the top level, before a sibling of the old parent', async () => {
+    const [a, b] = await seed(['A', 'B'])
+    const [x] = await seed(['X'], a.id)
+    await placeNote(x.id, { parentId: null })
+    expect((await getNote(x.id))?.parentId).toBeNull()
+    expect(await order(null)).toEqual(['A', 'B', 'X'])
+    await placeNote(x.id, { before: b.id })
+    expect(await order(null)).toEqual(['A', 'X', 'B'])
+  })
+
+  it('rejects moves into its own subtree', async () => {
+    const [a] = await seed(['A'])
+    const [b] = await seed(['B'], a.id)
+    const [c] = await seed(['C'], b.id)
+    await expect(placeNote(a.id, { parentId: c.id })).rejects.toThrow('cycle')
+    await expect(placeNote(a.id, { before: c.id })).rejects.toThrow('cycle')
+    await expect(placeNote(a.id, { after: a.id })).rejects.toThrow('cycle')
+    expect((await getNote(a.id))?.parentId).toBeFalsy()
   })
 })

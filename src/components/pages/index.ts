@@ -1,4 +1,6 @@
 export { PageTree, useCreatePage } from './PageTree'
+export { useTreeDrag, type DropTarget } from './useTreeDrag'
+export { DragGhost } from './DragGhost'
 export { Subpages } from './Subpages'
 export { MovePageDialog } from './MovePageDialog'
 export { TemplatePicker, type AppliedTemplate } from './TemplatePicker'

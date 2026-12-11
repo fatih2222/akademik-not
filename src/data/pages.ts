@@ -106,6 +106,70 @@ export async function moveNote(id: string, parentId: string | null): Promise<voi
   })
 }
 
+export interface PlaceTarget {
+  /** New parent (null = top level). Ignored when `before` / `after` is given (the anchor's parent wins). */
+  parentId?: string | null
+  /** Place right before / after this sibling. */
+  before?: string
+  after?: string
+}
+
+const GAP = 1024
+
+/**
+ * Moves a note to a spot in the tree: under `parentId` as the last child, or right before/after a
+ * sibling. Computes a position between the neighbours (renumbering the siblings when there is no gap)
+ * and refuses moves into the note's own subtree ('cycle'), all in one transaction.
+ */
+export async function placeNote(id: string, target: PlaceTarget): Promise<void> {
+  await db.transaction('rw', db.notes, async () => {
+    const anchorId = target.before ?? target.after
+    if (anchorId === id) throw new Error('cycle')
+    const anchor = anchorId ? await db.notes.get(anchorId) : undefined
+    if (anchorId && (!anchor || anchor.deletedAt)) throw new Error('missing')
+    const parentId = anchor ? (anchor.parentId ?? null) : (target.parentId ?? null)
+    if (parentId === id) throw new Error('cycle')
+    // Walk up from the new parent: reaching `id` means the move would create a loop.
+    let cursor = parentId
+    for (let guard = 0; cursor && guard < 1000; guard++) {
+      if (cursor === id) throw new Error('cycle')
+      const p = await db.notes.get(cursor)
+      cursor = p?.parentId ?? null
+    }
+
+    const now = Date.now()
+    const posOf = (n: Note) => n.position ?? n.createdAt
+    const rows = parentId
+      ? await db.notes.where('parentId').equals(parentId).filter(alive).toArray()
+      : await db.notes.filter((n) => alive(n) && !n.parentId).toArray()
+    const siblings = rows.filter((n) => n.id !== id).sort((a, b) => posOf(a) - posOf(b) || a.id.localeCompare(b.id))
+
+    let index = siblings.length // default: last child
+    if (anchor) {
+      const at = siblings.findIndex((n) => n.id === anchor.id)
+      index = target.before ? at : at + 1
+    }
+    const prev = siblings[index - 1]
+    const next = siblings[index]
+    let position: number
+    if (prev && next) position = (posOf(prev) + posOf(next)) / 2
+    else if (next) position = posOf(next) - GAP
+    else if (prev) position = anchor ? posOf(prev) + GAP : Math.max(posOf(prev) + 1, now)
+    else position = now
+
+    if (prev && next && !(position > posOf(prev) && position < posOf(next))) {
+      // No room between the neighbours: renumber the siblings with even gaps.
+      const ordered = [...siblings.slice(0, index), null, ...siblings.slice(index)]
+      for (let i = 0; i < ordered.length; i++) {
+        const n = ordered[i]
+        if (n) await db.notes.update(n.id, { position: (i + 1) * GAP })
+        else position = (i + 1) * GAP
+      }
+    }
+    await db.notes.update(id, { parentId, position, updatedAt: now })
+  })
+}
+
 /** Ancestors of a note, top-most first (stops at trashed or missing pages). */
 export async function listAncestors(id: string): Promise<Note[]> {
   const out: Note[] = []

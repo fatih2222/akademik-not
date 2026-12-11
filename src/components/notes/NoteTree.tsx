@@ -1,9 +1,9 @@
 import { memo, useMemo, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { NOTE_KIND_LABELS } from '../../data'
+import { NOTE_KIND_LABELS, placeNote } from '../../data'
 import { formatPages, snippet } from '../../lib/format'
-import { useCreatePage } from '../pages'
-import { Button, CheckIcon, ChevronDownIcon, ChevronRightIcon, FileTextIcon, Icon, PlusIcon, cx } from '../ui'
+import { DragGhost, useCreatePage, useTreeDrag } from '../pages'
+import { Button, CheckIcon, ChevronDownIcon, ChevronRightIcon, FileTextIcon, Icon, PlusIcon, cx, useToast } from '../ui'
 import { displayTitle } from './autoTitle'
 import { relativeDay } from './dates'
 import { PinIcon } from './icons'
@@ -13,6 +13,8 @@ import type { SourceRef } from './NoteGroupList'
 import type { NoteLike } from './noteListing'
 import { SourceMini } from './SourceMini'
 import styles from './NoteTree.module.css'
+
+type Dnd = ReturnType<typeof useTreeDrag>
 
 const CLOSED_KEY = 'akademik-not:note-tree-closed'
 const PAGE = 60
@@ -49,6 +51,7 @@ export function NoteTree({ notes, sources, hideSource, selectMode, selectedIds, 
   const [closed, setClosed] = useState(readClosed)
   const [limit, setLimit] = useState(PAGE)
   const createPage = useCreatePage()
+  const toast = useToast()
 
   const fold = (id: string) =>
     setClosed((prev) => {
@@ -63,10 +66,29 @@ export function NoteTree({ notes, sources, hideSource, selectMode, selectedIds, 
     void createPage(id)
   }
 
-  const ctx: RowCtx = { forest, sources, hideSource, selectMode, selectedIds, onToggle, closed, fold, addSub }
+  const dnd = useTreeDrag({
+    scope: 'notes',
+    enabled: !selectMode,
+    reorder: false,
+    onDrop: (id, t) => {
+      void (async () => {
+        try {
+          if (t.kind === 'root') await placeNote(id, { parentId: null })
+          else {
+            await placeNote(id, { parentId: t.id })
+            if (closed.has(t.id)) fold(t.id)
+          }
+          toast.success('Taşındı')
+        } catch (err) {
+          toast.error(err instanceof Error && err.message === 'cycle' ? 'Bir sayfa kendi alt sayfasının içine taşınamaz.' : 'Taşınamadı.')
+        }
+      })()
+    },
+  })
+  const ctx: RowCtx = { forest, sources, hideSource, selectMode, selectedIds, onToggle, closed, fold, addSub, dnd }
   const shown = forest.roots.slice(0, limit)
   return (
-    <>
+    <div className={cx(styles.zone, dnd.rootActive && styles.dropRoot)} {...dnd.rootProps}>
       <ul className={styles.tree} role="tree" aria-label="Notlar">
         {shown.map((n) => (
           <Row key={n.id} note={n} depth={0} ctx={ctx} />
@@ -79,7 +101,8 @@ export function NoteTree({ notes, sources, hideSource, selectMode, selectedIds, 
           </Button>
         </div>
       )}
-    </>
+      <DragGhost drag={dnd.drag} />
+    </div>
   )
 }
 
@@ -93,6 +116,7 @@ interface RowCtx {
   closed: Set<string>
   fold: (id: string) => void
   addSub: (id: string) => void
+  dnd: Dnd
 }
 
 function Row({ note, depth, ctx }: { note: NoteLike; depth: number; ctx: RowCtx }) {
@@ -102,7 +126,10 @@ function Row({ note, depth, ctx }: { note: NoteLike; depth: number; ctx: RowCtx 
   const source = note.sourceId && !ctx.hideSource ? ctx.sources.get(note.sourceId) : undefined
   return (
     <li role="treeitem" aria-expanded={kids.length ? open : undefined} aria-selected={!!ctx.selectedIds?.has(note.id)}>
-      <div className={cx(styles.row, depth > 0 && styles.branch)}>
+      <div
+        className={cx(styles.row, depth > 0 && styles.branch, ctx.dnd.isDragging(note.id) && styles.dragging, ctx.dnd.dropAt(note.id) === 'inside' && styles.dropInside)}
+        {...ctx.dnd.rowProps(note.id, note.title.trim() || displayTitle(note))}
+      >
         {kids.length > 0 ? (
           <button type="button" className={styles.twist} onClick={() => ctx.fold(note.id)} aria-label={open ? 'Alt notları gizle' : 'Alt notları göster'}>
             <ChevronRightIcon size={16} className={cx(styles.chev, open && styles.chevOpen)} aria-hidden="true" />
