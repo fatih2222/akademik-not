@@ -48,6 +48,7 @@ export {
   ChevronDown as ChevronDownIcon,
   ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
+  CornerDownRight as BranchIcon,
   Copy as CopyIcon,
   Download as DownloadIcon,
   ExternalLink as ExternalLinkIcon,

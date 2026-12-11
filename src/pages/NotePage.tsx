@@ -10,7 +10,7 @@ import { journalEdit, settleJournal } from '../components/notes/draftJournal'
 import { validatePageRange } from '../components/notes/pageRange'
 import { PinIcon, PinOffIcon, RestoreIcon } from '../components/notes/icons'
 import { QuoteCardDialog } from '../components/share/QuoteCardDialog'
-import { MovePageDialog, Subpages, TemplatePicker, type AppliedTemplate } from '../components/pages'
+import { MovePageDialog, Subpages, TemplatePicker, useCreatePage, type AppliedTemplate } from '../components/pages'
 import {
   Breadcrumbs,
   Button,
@@ -25,6 +25,7 @@ import {
   Skeleton,
   TrashIcon,
   ChevronLeftIcon,
+  BranchIcon,
   ChevronRightIcon,
   AlertIcon,
   useToast,
@@ -131,6 +132,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const [quoteOpen, setQuoteOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
   const ancestors = useAncestors(noteId)
+  const createSubpage = useCreatePage()
   const [quoteText, setQuoteText] = useState('')
   const editorHandle = useRef<NoteEditorHandle | null>(null)
   const knownUpdatedAt = useRef(initial.updatedAt)
@@ -329,8 +331,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
 
   async function addSubpage() {
     await flush()
-    const n = await createNote({ kind: 'free', parentId: noteId, position: Date.now() })
-    navigate(`/notes/${n.id}`)
+    await createSubpage(noteId)
   }
 
   async function duplicate() {
@@ -474,6 +475,14 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         </div>
       )}
 
+      {ancestors && ancestors.length > 0 && (
+        <Link to={`/notes/${ancestors[ancestors.length - 1].id}`} className={styles.branch}>
+          <BranchIcon size={15} aria-hidden="true" />
+          <span>
+            <strong>{pageLabel(ancestors[ancestors.length - 1])}</strong> notunun alt notu
+          </span>
+        </Link>
+      )}
       <input
         className={styles.title}
         placeholder="Başlıksız not"

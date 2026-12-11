@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
+import { createNote } from './repo'
 import type { Note, NoteKind } from './types'
 
 /* Page tree (Notion-like): every note can hold sub-pages via `parentId`. */
@@ -136,4 +137,22 @@ export function useAncestors(id: string | undefined): Note[] | undefined {
 
 export function useSubpages(id: string | undefined): Note[] | undefined {
   return useLiveQuery(async () => (id ? listSubpages(id) : []), [id])
+}
+
+/**
+ * Creates a page; a sub-page starts with its parent's source (book) so it lands in the same
+ * book folder. The caller may change it afterwards. Returns the note and the inherited source id.
+ */
+export async function createPage(parentId: string | null, init: { title?: string } = {}): Promise<{ note: Note; inheritedSourceId: string | null }> {
+  const parent = parentId ? await db.notes.get(parentId) : undefined
+  const source = parent?.sourceId ? await db.sources.get(parent.sourceId) : undefined
+  const inheritedSourceId = source && !source.deletedAt ? source.id : null
+  const note = await createNote({
+    kind: 'free',
+    parentId: parent && !parent.deletedAt ? parent.id : null,
+    position: Date.now(),
+    title: init.title ?? '',
+    sourceId: inheritedSourceId,
+  })
+  return { note, inheritedSourceId }
 }

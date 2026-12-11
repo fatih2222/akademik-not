@@ -43,6 +43,35 @@
   font-weight: 600;
   color: var(--color-danger);
 }
+.branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: var(--space-3);
+  padding: 4px 12px 4px 10px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+}
+.branch span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.branch strong {
+  font-weight: 650;
+  color: var(--color-text);
+}
+.branch:hover {
+  border-color: var(--color-border-strong);
+}
+.branch:hover strong {
+  color: var(--color-primary);
+}
 .title {
   width: 100%;
   margin-bottom: var(--space-1);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { createNote, pageLabel, usePageTree, type PageNode, type PageTree as Tree } from '../../data'
+import { createPage, pageLabel, usePageTree, type PageNode, type PageTree as Tree } from '../../data'
 import { ChevronRightIcon, FileTextIcon, PlusIcon, cx, useToast } from '../ui'
 import styles from './PageTree.module.css'
 
@@ -22,15 +22,21 @@ function writeOpen(ids: Set<string>) {
   }
 }
 
-/** Creates an empty page (optionally under a parent) and opens it. Untouched empty pages are discarded on leave. */
+/**
+ * Creates an empty page (optionally under a parent) and opens it. A sub-page inherits the parent's
+ * book (the toast says so). Untouched empty pages are discarded on leave.
+ */
 export function useCreatePage() {
   const navigate = useNavigate()
   const toast = useToast()
   return useCallback(
     async (parentId: string | null, init?: { title?: string }) => {
       try {
-        const n = await createNote({ kind: 'free', parentId, position: Date.now(), title: init?.title ?? '' })
-        navigate(`/notes/${n.id}`)
+        const { note, inheritedSourceId } = await createPage(parentId, init)
+        navigate(`/notes/${note.id}`)
+        if (inheritedSourceId) {
+          toast.info('Kaynak üst nottan alındı. Başlığın altındaki kaynak alanından değiştirebilirsin.')
+        }
       } catch {
         toast.error('Sayfa oluşturulamadı.')
       }
@@ -124,7 +130,7 @@ function TreeRow({
   const expanded = kids.length > 0 && open.has(node.id)
   return (
     <li role="treeitem" aria-expanded={kids.length ? expanded : undefined} aria-selected={false}>
-      <div className={styles.row} style={{ paddingLeft: `calc(${depth} * 14px)` }}>
+      <div className={cx(styles.row, depth > 0 && styles.branchRow)}>
         {kids.length > 0 ? (
           <button
             type="button"
@@ -148,7 +154,7 @@ function TreeRow({
         </button>
       </div>
       {expanded && (
-        <ul role="group" className={styles.list}>
+        <ul role="group" className={cx(styles.list, styles.group)}>
           {kids.map((k) => (
             <TreeRow key={k.id} node={k} tree={tree} depth={depth + 1} open={open} onToggle={onToggle} onAdd={onAdd} />
           ))}

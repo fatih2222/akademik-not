@@ -52,6 +52,41 @@ button.twist:hover {
 .row:hover {
   background: color-mix(in srgb, var(--color-text) 5%, transparent);
 }
+/* Sub-pages hang off their parent like branches: a vertical guide under the parent's
+   chevron that ends at the last child, and a short elbow into each child row. */
+.root {
+  --tree-row: 36px;
+}
+.group {
+  margin-left: 13px;
+  padding-left: 10px;
+}
+.group > li {
+  position: relative;
+}
+.group > li::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid var(--color-border-strong);
+}
+.group > li:last-child::before {
+  bottom: auto;
+  height: calc(var(--tree-row) / 2);
+}
+.branchRow {
+  position: relative;
+}
+.branchRow::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 50%;
+  width: 8px;
+  border-top: 1.5px solid var(--color-border-strong);
+}
 .chev {
   transition: transform var(--duration) var(--ease);
 }
@@ -101,6 +136,9 @@ button.twist:hover {
   opacity: 1;
 }
 @media (pointer: coarse) {
+  .root {
+    --tree-row: 42px;
+  }
   .add {
     opacity: 0.7;
   }

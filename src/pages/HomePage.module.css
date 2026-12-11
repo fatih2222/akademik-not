@@ -172,17 +172,140 @@
 }
 
 .resume {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-6);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
 }
-.resumeItem {
+@media (min-width: 900px) {
+  .resumeTwo {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+.resumeBook {
   display: flex;
-  flex: 1 1 220px;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  overflow: hidden;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--color-primary) 10%, transparent), transparent 60%),
+    var(--color-surface);
+}
+.resumeCover {
+  flex-shrink: 0;
+  align-self: flex-start;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--color-text) 45%, transparent);
+  transition: transform var(--duration-fast) var(--ease);
+}
+.resumeCover:hover {
+  transform: translateY(-2px);
+}
+.resumeBody {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.resumeEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-2xs);
+  font-weight: 650;
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+.resumeTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-text);
+  text-decoration: none;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.resumeTitle:hover {
+  color: var(--color-primary);
+}
+.resumeProgress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 360px;
+  margin-top: var(--space-2);
+}
+.resumePercent {
+  margin-left: var(--space-2);
+  font-weight: 650;
+  color: var(--color-primary);
+}
+.resumeAction {
+  margin-top: var(--space-3);
+}
+.resumeNote {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+  padding: var(--space-5);
+  color: inherit;
+  text-decoration: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-lg);
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
+}
+.resumeNote:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+  border-left-color: var(--color-accent);
+  box-shadow: var(--shadow-sm);
+}
+.resumeNoteTitle {
+  font-family: var(--font-heading);
+  font-weight: 650;
+  line-height: 1.3;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.resumeSnippet {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  color: var(--color-text-muted);
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.resumeNoteFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+.resumeOpen {
+  font-weight: 650;
+  color: var(--color-accent);
+}
+@media (max-width: 520px) {
+  .resumeBook {
+    gap: var(--space-4);
+    padding: var(--space-4);
+  }
 }
 .remember {
   display: flex;

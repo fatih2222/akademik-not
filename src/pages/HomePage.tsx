@@ -2,17 +2,19 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useNoteComposer } from '../components/compose'
 import { readLastOpened } from '../components/palette'
-import { greeting } from '../components/notes/dates'
+import { greeting, relativeDay } from '../components/notes/dates'
 import { NoteCard } from '../components/notes/NoteCard'
 import { usePinnedNotes } from '../components/notes/noteData'
 import { displayTitle } from '../components/notes/autoTitle'
 import { PlayIcon } from '../components/notes/icons'
-import { SourceCover } from '../components/notes/SourceMini'
+import { SourceCover, SourceMini } from '../components/notes/SourceMini'
 import type { SourceRef } from '../components/notes/NoteGroupList'
 import {
   Button,
   ButtonLink,
   Card,
+  EditIcon,
+  cx,
   EmptyState,
   LibraryIcon,
   Page,
@@ -23,6 +25,7 @@ import {
   Skeleton,
 } from '../components/ui'
 import {
+  NOTE_KIND_LABELS,
   READING_STATUS_LABELS,
   useContinueReading,
   useNote,
@@ -114,33 +117,59 @@ function ResumeCard() {
   const usePdf = pdfOk && (!bookOk || last.pdf!.at >= last.source!.at)
   const source = usePdf ? pdfSource : bookOk ? bookSource : null
   const note = lastNote && !lastNote.deletedAt ? lastNote : null
+  const noteBook = useSource(note?.sourceId ?? undefined)
   if (!source && !note) return null
   const page = usePdf ? last.pdf!.page : source?.currentPage
   const to = source ? (usePdf ? `/pdf/${last.pdf!.fileId}?page=${page}` : `/sources/${source.id}`) : ''
+  const openedAt = usePdf ? last.pdf!.at : last.source?.at
+  const total = source?.totalPages
+  const shown = page && total ? Math.min(page, total) : page
+  const percent = shown && total ? Math.round((shown / total) * 100) : null
+  const noteSource = note?.sourceId ? noteBook : undefined
   return (
     <Section title="Kaldığın yerden devam">
-      <Card padding="md">
-        <div className={styles.resume}>
-          {source && (
-            <div className={styles.resumeItem}>
-              <span className={styles.readTitle}>{source.title}</span>
-              <span className={styles.readPage}>{page ? `s. ${page}` : 'Son açılan kaynak'}</span>
-              <ButtonLink to={to} size="sm" variant="primary" icon={<PlayIcon size={14} />}>
-                Devam et
+      <div className={cx(styles.resume, source && note && styles.resumeTwo)}>
+        {source && (
+          <Card padding="none" className={styles.resumeBook}>
+            <Link to={to} className={styles.resumeCover} aria-label={`${source.title} — devam et`}>
+              <SourceCover source={source} size={96} decorative />
+            </Link>
+            <div className={styles.resumeBody}>
+              <span className={styles.resumeEyebrow}>
+                {usePdf ? 'PDF' : 'Kitap'}
+                {openedAt ? ` · ${relativeDay(openedAt)} açıldı` : ''}
+              </span>
+              <Link to={to} className={styles.resumeTitle}>
+                {source.title}
+              </Link>
+              {source.authors.length > 0 && <span className={styles.readAuthor}>{source.authors.join(', ')}</span>}
+              <div className={styles.resumeProgress}>
+                {total && shown ? <ProgressBar value={shown} max={total} label={`${source.title} okuma ilerlemesi`} size="sm" /> : null}
+                <span className={styles.readPage}>
+                  {shown ? (total ? `Sayfa ${shown} / ${total}` : `Sayfa ${shown}`) : 'Henüz sayfa kaydı yok'}
+                  {percent !== null && <strong className={styles.resumePercent}>%${percent}</strong>}
+                </span>
+              </div>
+              <ButtonLink to={to} size="sm" variant="primary" icon={<PlayIcon size={14} />} className={styles.resumeAction}>
+                {shown ? 'Devam et' : 'Okumaya başla'}
               </ButtonLink>
             </div>
-          )}
-          {note && (
-            <div className={styles.resumeItem}>
-              <span className={styles.readTitle}>{note.title.trim() || note.plainText.trim().slice(0, 60) || 'Başlıksız not'}</span>
-              <span className={styles.readPage}>Son düzenlenen not</span>
-              <ButtonLink to={`/notes/${note.id}`} size="sm" variant="secondary">
-                Devam et
-              </ButtonLink>
-            </div>
-          )}
-        </div>
-      </Card>
+          </Card>
+        )}
+        {note && (
+          <Link to={`/notes/${note.id}`} className={styles.resumeNote}>
+            <span className={styles.resumeEyebrow}>
+              <EditIcon size={13} aria-hidden="true" /> Son düzenlenen not · {relativeDay(note.updatedAt)}
+            </span>
+            <span className={styles.resumeNoteTitle}>{displayTitle(note)}</span>
+            {note.plainText.trim() && <span className={styles.resumeSnippet}>{snippet(note.plainText, 140)}</span>}
+            <span className={styles.resumeNoteFoot}>
+              {noteSource ? <SourceMini source={noteSource} size={18} /> : <span>{NOTE_KIND_LABELS[note.kind]}</span>}
+              <span className={styles.resumeOpen}>Aç →</span>
+            </span>
+          </Link>
+        )}
+      </div>
     </Section>
   )
 }

@@ -14,6 +14,8 @@ interface Props {
   groupBy?: NoteGroupBy
   dayField?: 'updatedAt' | 'createdAt'
   hideSource?: boolean
+  /** Note id -> label, to show a sub-note's parent. */
+  parents?: ReadonlyMap<string, string>
   selectMode?: boolean
   selectedIds?: ReadonlySet<string>
   onToggle?: (id: string) => void
@@ -30,6 +32,7 @@ export function NoteGroupList({
   groupBy = 'none',
   dayField,
   hideSource,
+  parents,
   selectMode,
   selectedIds,
   onToggle,
@@ -61,6 +64,7 @@ export function NoteGroupList({
                   note={n}
                   source={n.sourceId ? sources.get(n.sourceId) : undefined}
                   hideSource={hideSource || groupBy === 'source'}
+                  parentLabel={n.parentId ? parents?.get(n.parentId) : undefined}
                   selectMode={selectMode}
                   selected={selectedIds?.has(n.id)}
                   onToggle={onToggle}

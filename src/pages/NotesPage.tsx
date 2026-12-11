@@ -33,7 +33,7 @@ import {
   useToast,
   type LucideIcon,
 } from '../components/ui'
-import { NOTE_KINDS, NOTE_KIND_LABELS, restoreNote, useCollections, useSources, type NoteKind, type Source } from '../data'
+import { NOTE_KINDS, NOTE_KIND_LABELS, pageLabel, restoreNote, useCollections, useSources, type NoteKind, type Source } from '../data'
 import styles from './NotesPage.module.css'
 
 const SORTS: NoteSort[] = ['updated', 'created', 'source']
@@ -102,6 +102,7 @@ export function NotesPage() {
   const known = useMemo(() => new Set(sourceMap.keys()), [sourceMap])
   const sourceTitles = useMemo(() => new Map([...sourceMap].map(([id, s]) => [id, s.title])), [sourceMap])
   const summary = useMemo(() => summarizeFolders(notes ?? [], known), [notes, known])
+  const parents = useMemo(() => new Map((notes ?? []).map((n) => [n.id, pageLabel(n)])), [notes])
   const book = bookId ? sourceMap.get(bookId) : undefined
 
   const filters: NoteFilters = { kind: null, sourceId: null, collectionId: shelfId, tag, pinnedOnly: false }
@@ -363,6 +364,7 @@ export function NotesPage() {
                 notes={visible}
                 sources={sourceRefs}
                 hideSource={!!book}
+                parents={parents}
                 dayField={sort === 'created' ? 'createdAt' : 'updatedAt'}
                 selectMode={selectMode}
                 selectedIds={selected}

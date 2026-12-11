@@ -2,7 +2,7 @@ import { memo, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { NOTE_KIND_LABELS, type NoteKind, type Source } from '../../data'
 import { formatPages, snippet } from '../../lib/format'
-import { CheckIcon, Chip, Icon, cx } from '../ui'
+import { BranchIcon, CheckIcon, Chip, Icon, cx } from '../ui'
 import { displayTitle } from './autoTitle'
 import { relativeDay } from './dates'
 import { noteDisplayParts } from './noteDisplay'
@@ -17,6 +17,8 @@ interface Props {
   note: NoteLike
   source?: Pick<Source, 'id' | 'title' | 'authors' | 'hasCover' | 'coverColor'>
   hideSource?: boolean
+  /** Title of the parent note when this is a sub-note. */
+  parentLabel?: string
   /** Selection mode: the card toggles instead of navigating. */
   selectMode?: boolean
   selected?: boolean
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** One note in a list: kind accent bar, title, 2-line excerpt, source with cover, page, tags, pin. */
-export const NoteCard = memo(function NoteCard({ note, source, hideSource, selectMode, selected, onToggle }: Props) {
+export const NoteCard = memo(function NoteCard({ note, source, hideSource, parentLabel, selectMode, selected, onToggle }: Props) {
   const pages = formatPages(note.pageStart, note.pageEnd)
   const parts = noteDisplayParts(note, displayTitle(note))
   const excerpt = parts.body ? snippet(parts.body, 240) : ''
@@ -39,6 +41,13 @@ export const NoteCard = memo(function NoteCard({ note, source, hideSource, selec
           {note.pinned && <Icon icon={PinIcon} size={14} className={styles.pin} label="Sabitlenmiş" />}
           <span className={styles.date}>{relativeDay(note.updatedAt)}</span>
         </div>
+        {parentLabel && (
+          <span className={styles.parent}>
+            <BranchIcon size={13} aria-hidden="true" />
+            <span className={styles.parentLabel}>{parentLabel}</span>
+            <span className={styles.parentSuffix}>altında</span>
+          </span>
+        )}
         {parts.title ? (
           <h3 className={styles.title}>{parts.title}</h3>
         ) : !excerpt ? (

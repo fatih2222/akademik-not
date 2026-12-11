@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import { createNote, createSource, getNote } from './repo'
-import { buildPageTree, descendantIds, listAncestors, listSubpages, moveNote } from './pages'
+import { buildPageTree, createPage, descendantIds, listAncestors, listSubpages, moveNote } from './pages'
 import { emptyTrash, purgeNote, restoreNote, trashNote } from './trash'
 
 beforeEach(async () => {
@@ -10,6 +10,18 @@ beforeEach(async () => {
 })
 
 describe('page tree', () => {
+  it('a new sub-page inherits its parent\'s book; a top-level page and a trashed book do not', async () => {
+    const src = await createSource({ type: 'book', title: 'Kitap' })
+    const parent = await createNote({ title: 'Bölüm 1', sourceId: src.id })
+    const sub = await createPage(parent.id)
+    expect(sub.inheritedSourceId).toBe(src.id)
+    expect((await getNote(sub.note.id))?.sourceId).toBe(src.id)
+    expect((await getNote(sub.note.id))?.parentId).toBe(parent.id)
+    expect((await createPage(null)).inheritedSourceId).toBeNull()
+    await db.sources.update(src.id, { deletedAt: Date.now() })
+    expect((await createPage(parent.id)).inheritedSourceId).toBeNull()
+  })
+
   it('builds roots and children; book notes stay out of the top level', async () => {
     const a = await createNote({ title: 'A' })
     const b = await createNote({ title: 'B', parentId: a.id })
