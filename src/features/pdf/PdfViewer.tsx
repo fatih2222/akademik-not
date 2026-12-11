@@ -38,7 +38,7 @@ import { canSpread, spreadFitDims, spreadLabel, spreadPages, spreadStart, spread
 import { useWakeLock } from './wakeLock'
 import { PdfPageView } from './PdfPageView'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
-import { ChevronUpIcon, CommentHighlightIcon, FocusIcon, HighlightModeIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
+import { ChevronUpIcon, CommentHighlightIcon, FillIcon, FocusIcon, HighlightModeIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
 import { loadSavedView, saveView } from './savedView'
 import { markSelectingLayers, placeEndOfContent, readSelection, type ReadSelection } from './selection'
 import { usePdfSearch } from './usePdfSearch'
@@ -56,6 +56,9 @@ export interface PdfViewerProps {
   /** Reading-first mode: toolbar starts hidden (tap the top edge or scroll up to bring it back). */
   focusMode?: boolean
   onToggleFocus?: () => void
+  /** Fill the screen: the page spans the reading area's width (one page, scroll within it). */
+  fillMode?: boolean
+  onToggleFill?: () => void
   /** Fewer toolbar controls (narrow pane next to the note panel). */
   compact?: boolean
   /** When this turns true the zoom switches to fit-width (e.g. the note panel opened). */
@@ -163,6 +166,8 @@ function PdfViewerInner({
   onPageChange,
   focusMode,
   onToggleFocus,
+  fillMode,
+  onToggleFill,
   compact,
   fitKey,
   jumpRequest,
@@ -374,7 +379,7 @@ function PdfViewerInner({
   const firstWidth = sizes[0]?.w ?? 595
   const widthFitScale = containerWidth > 0 ? Math.max(MIN_SCALE, (containerWidth - PAGE_PADDING * 2) / firstWidth) : 1
   const spreadAvailable = canSpread(containerWidth, stageHeight, sizes[0])
-  const spreadOn = paged && spreadPref && spreadAvailable && numPages > 0
+  const spreadOn = paged && !fillMode && spreadPref && spreadAvailable && numPages > 0
   const spreadOnRef = useRef(spreadOn)
   // The pages on screen in paged mode: one, or a spread whose left page is the current page.
   const shownPages = useMemo(
@@ -384,7 +389,9 @@ function PdfViewerInner({
   const curSize = sizes[currentPage - 1] ?? sizes[0]
   const fitDims = spreadOn ? spreadFitDims(shownPages.map((p) => sizes[p - 1] ?? sizes[0])) : curSize
   const fitScale =
-    paged && fitDims && containerWidth > 0 && stageHeight > 0
+    paged && fillMode && curSize && containerWidth > 0
+      ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, (containerWidth - (PAGED_PADDING + 12) * 2) / curSize.w))
+      : paged && fitDims && containerWidth > 0 && stageHeight > 0
       ? pagedFitScale(containerWidth, stageHeight, fitDims.w, fitDims.h, PAGED_PADDING + 12, MIN_SCALE, MAX_SCALE)
       : widthFitScale
   const scale = Math.min(MAX_SCALE, zoom === 'fit' ? Math.min(fitScale, MAX_SCALE) : zoom)
@@ -603,6 +610,10 @@ function PdfViewerInner({
   useEffect(() => {
     if (fitKey) setZoom('fit')
   }, [fitKey])
+  // Entering or leaving fill mode always lands on the matching fit.
+  useEffect(() => {
+    setZoom('fit')
+  }, [fillMode])
   const jumpId = jumpRequest?.id
   const jumpPage = jumpRequest?.page
   useEffect(() => {
@@ -1174,6 +1185,11 @@ function PdfViewerInner({
             onClick={togglePaged}
           />
           {trailing}
+          {onToggleFill && (
+            <button type="button" className={styles.barBtn} aria-pressed={!!fillMode} onClick={onToggleFill} title={fillMode ? 'Eski haline döndür' : 'Ekranı doldur'}>
+              <Icon icon={FillIcon} size={16} /> Ekranı doldur
+            </button>
+          )}
           {onToggleFocus && (
             <button type="button" className={styles.barBtn} aria-pressed={!!focusMode} onClick={onToggleFocus}>
               <Icon icon={FocusIcon} size={16} /> Odak
@@ -1201,7 +1217,7 @@ function PdfViewerInner({
                   value={zoomValue}
                   onChange={(e) => setZoomMode(e.target.value === 'fit' ? 'fit' : Number(e.target.value))}
                 >
-                  <option value="fit">Sayfaya sığdır ({Math.round(fitScale * 100)}%)</option>
+                  <option value="fit">{fillMode ? 'Ekranı doldur' : 'Sayfaya sığdır'} ({Math.round(fitScale * 100)}%)</option>
                   {ZOOM_STEPS.map((z) => (
                     <option key={z} value={z}>
                       {Math.round(z * 100)}%

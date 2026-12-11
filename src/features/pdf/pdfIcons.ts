@@ -10,4 +10,5 @@ export {
   PanelLeft as SidebarIcon,
   MessageSquarePlus as CommentHighlightIcon,
   Maximize as FocusIcon,
+  Expand as FillIcon,
 } from 'lucide-react'

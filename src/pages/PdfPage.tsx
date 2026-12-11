@@ -31,6 +31,14 @@ import styles from './PdfPage.module.css'
 
 const PROGRESS_WRITE_INTERVAL_MS = 3000
 
+function enterFullscreen() {
+  if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined)
+}
+
+function leaveFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+}
+
 function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: string; pageParam: number | undefined }) {
   const navigate = useNavigate()
   const toast = useToast()
@@ -61,15 +69,26 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   const [focus, setFocus] = useState(false)
   // Focus = real full screen where the browser allows it (hides Android's bars too). Leaving full
   // screen any way (back gesture, Esc, system UI) also leaves focus mode.
+  // Fill = system bars hidden and the page spread across the width; the note panel stays usable.
+  const [fill, setFill] = useState(false)
   const toggleFocus = useCallback(() => {
     const next = !focus
     setFocus(next)
-    if (next) void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined)
-    else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
-  }, [focus])
+    if (next) enterFullscreen()
+    else if (!fill) leaveFullscreen()
+  }, [focus, fill])
+  const toggleFill = useCallback(() => {
+    const next = !fill
+    setFill(next)
+    if (next) enterFullscreen()
+    else if (!focus) leaveFullscreen()
+  }, [focus, fill])
   useEffect(() => {
     const onChange = () => {
-      if (!document.fullscreenElement) setFocus(false)
+      if (!document.fullscreenElement) {
+        setFocus(false)
+        setFill(false)
+      }
     }
     document.addEventListener('fullscreenchange', onChange)
     return () => {
@@ -218,6 +237,8 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           onPageChange={onPageChange}
           focusMode={focus}
           onToggleFocus={toggleFocus}
+          fillMode={fill}
+          onToggleFill={toggleFill}
           compact={panelOpen}
           fitKey={panelOpen}
           jumpRequest={jump}
