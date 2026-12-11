@@ -402,3 +402,52 @@
 .floatIcon:hover {
   background: var(--color-primary-soft);
 }
+
+/* ---- reading-first additions ---- */
+.chrome {
+  transition: transform var(--duration) var(--ease);
+}
+.chromeHidden {
+  transform: translateY(-110%);
+  pointer-events: none;
+  box-shadow: none;
+}
+/* Touch targets >= 44px, no hover-only controls. */
+.toolbar button,
+.floating button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.pageInput,
+.zoomSelect,
+.searchInput {
+  min-height: 44px;
+}
+.pageInput {
+  width: 3.25rem;
+}
+.selBtn {
+  min-height: 44px;
+}
+.floating {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.floatBtn,
+.floatBtnAlt {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.floatBtnAlt {
+  color: var(--color-text);
+  background: var(--color-surface-alt);
+}
+/* Narrow pane next to the note panel: keep the toolbar to one calm row. */
+[data-compact] .optional {
+  display: none;
+}

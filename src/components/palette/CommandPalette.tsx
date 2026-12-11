@@ -1,0 +1,211 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAllTags, useCollections } from '../../data'
+import { foldTurkish, getSearchIndex } from '../../features/search'
+import { useNoteComposer } from '../compose'
+import { SourceFormDialog } from '../library/SourceFormDialog'
+import { usePreferences } from '../preferences'
+import { Dialog, Kbd, SearchIcon, useToast } from '../ui'
+import { pushRecent, readLastOpened, readRecents } from './lastOpened'
+import styles from './palette.module.css'
+
+interface Item {
+  id: string
+  group: string
+  label: string
+  hint?: string
+  keywords?: string
+  to?: string
+  run?: () => void
+}
+
+const HIT_HINT = { note: 'Not', source: 'Kaynak', pdf: 'PDF' } as const
+
+const fold = (s: string) => foldTurkish(s)
+
+export function PaletteButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className={styles.fab} onClick={onClick} aria-label="Komut paleti ve arama">
+      <SearchIcon size={16} aria-hidden="true" />
+      <span>Ara</span>
+      <Kbd>Ctrl K</Kbd>
+    </button>
+  )
+}
+
+export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const navigate = useNavigate()
+  const composer = useNoteComposer()
+  const toast = useToast()
+  const { setTheme } = usePreferences()
+  const [addSource, setAddSource] = useState(false)
+  const tags = useAllTags()
+  const shelves = useCollections()
+  const index = getSearchIndex()
+  useSyncExternalStore(index.subscribe, index.getVersion)
+  const [query, setQuery] = useState('')
+  const [active, setActive] = useState(0)
+  const listRef = useRef<HTMLUListElement>(null)
+
+  useEffect(() => {
+    if (open) void index.start()
+    else setQuery('')
+  }, [open, index])
+
+  const items = useMemo<Item[]>(() => {
+    if (!open) return []
+    const go = (to: string) => ({ to })
+    const last = readLastOpened()
+    const commands: Item[] = [
+      { id: 'c-note', group: 'Komutlar', label: 'Yeni not', keywords: 'ekle olustur not', run: () => composer.open() },
+      { id: 'c-book', group: 'Komutlar', label: 'Kitap ekle', keywords: 'kaynak yeni', run: () => setAddSource(true) },
+      ...(['light', 'sepia', 'dark'] as const).map((t, i) => ({
+        id: `c-theme-${t}`,
+        group: 'Komutlar',
+        label: `Tema: ${['Açık', 'Sepya', 'Koyu'][i]}`,
+        keywords: 'gorunum renk',
+        run: () => {
+          setTheme(t)
+          toast.success('Tema değişti')
+        },
+      })),
+      { id: 'c-backup', group: 'Komutlar', label: 'Yedekle', keywords: 'yedek indir disa aktar', ...go('/settings') },
+      ...(last.pdf
+        ? [{ id: 'c-pdf', group: 'Komutlar', label: "Son PDF'e dön", ...go(`/pdf/${last.pdf.fileId}?page=${last.pdf.page}`) }]
+        : []),
+      { id: 'g-home', group: 'Git', label: 'Ana Sayfa', hint: 'G H', ...go('/') },
+      { id: 'g-lib', group: 'Git', label: 'Kitaplık', hint: 'G K', ...go('/sources') },
+      { id: 'g-notes', group: 'Git', label: 'Tüm Notlar', hint: 'G N', ...go('/notes') },
+      { id: 'g-shelves', group: 'Git', label: 'Raflar', ...go('/collections') },
+      { id: 'g-trash', group: 'Git', label: 'Çöp Kutusu', ...go('/trash') },
+      { id: 'g-settings', group: 'Git', label: 'Ayarlar', hint: 'G A', ...go('/settings') },
+    ]
+    const q = fold(query.trim())
+    if (!q) {
+      const recents = readRecents().map((r, i) => ({ id: `r-${i}`, group: 'Son kullanılanlar', label: r.label, hint: r.hint, to: r.to }))
+      return [...recents, ...commands.filter((c) => c.group === 'Komutlar')]
+    }
+    const match = (s: string) => fold(s).includes(q)
+    const out: Item[] = commands.filter((c) => match(`${c.label} ${c.keywords ?? ''}`))
+    for (const s of shelves ?? []) if (match(s.name)) out.push({ id: `s-${s.id}`, group: 'Raflar', label: s.name, to: `/collections/${s.id}` })
+    for (const t of (tags ?? []).filter((t) => match(t.tag)).slice(0, 5))
+      out.push({ id: `t-${t.tag}`, group: 'Etiketler', label: `#${t.tag}`, hint: String(t.count), to: `/tags/${encodeURIComponent(t.tag)}` })
+    try {
+      let pdfs = 0
+      for (const h of index.search({ query }).hits) {
+        if (h.type === 'pdf' && pdfs++ >= 3) continue
+        out.push({ id: `h-${h.key}`, group: 'Sonuçlar', label: h.title || '(başlıksız)', hint: HIT_HINT[h.type], to: h.link })
+        if (out.length > 24) break
+      }
+    } catch {
+      /* index still building */
+    }
+    out.push({ id: 'all', group: 'Sonuçlar', label: 'Tüm sonuçları gör', hint: query.trim(), to: `/search?q=${encodeURIComponent(query.trim())}` })
+    return out
+    // index.getVersion() changes when the index updates
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, query, tags, shelves, index.getVersion(), composer, setTheme, toast])
+
+  const current = Math.min(active, Math.max(0, items.length - 1))
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [current, items])
+
+  function choose(item: Item | undefined) {
+    if (!item) return
+    onClose()
+    if (item.to) {
+      if (item.group === 'Sonuçlar' || item.group === 'Etiketler' || item.group === 'Raflar')
+        pushRecent({ label: item.label, to: item.to, hint: item.hint })
+      navigate(item.to)
+    } else item.run?.()
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      onClose()
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const d = e.key === 'ArrowDown' ? 1 : -1
+      setActive((current + d + items.length) % Math.max(1, items.length))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      choose(items[current])
+    } else if (e.key === 'Tab') e.preventDefault()
+  }
+
+  return (
+    <>
+      {open && (
+        <div className={styles.overlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+          <div className={styles.panel} role="dialog" aria-modal="true" aria-label="Komut paleti" onKeyDown={onKeyDown}>
+            <input
+              autoFocus
+              className={styles.input}
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="palette-list"
+              aria-activedescendant={items[current] ? `pal-${items[current].id}` : undefined}
+              placeholder="Not, kitap, etiket ara ya da komut yaz…"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setActive(0)
+              }}
+            />
+            <ul id="palette-list" role="listbox" className={styles.list} ref={listRef}>
+              {items.length === 0 && <li className={styles.empty}>Sonuç yok</li>}
+              {items.map((it, i) => (
+                <li key={it.id} role="presentation">
+                  {(i === 0 || items[i - 1].group !== it.group) && <div className={styles.group}>{it.group}</div>}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    id={`pal-${it.id}`}
+                    role="option"
+                    aria-selected={i === current}
+                    className={styles.item}
+                    onMouseMove={() => setActive(i)}
+                    onClick={() => choose(it)}
+                  >
+                    <span className={styles.label}>{it.label}</span>
+                    {it.hint && <span className={styles.hint}>{it.hint}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+      <SourceFormDialog open={addSource} onClose={() => setAddSource(false)} onSaved={(s) => navigate(`/sources/${s.id}`)} />
+    </>
+  )
+}
+
+const SHORTCUTS: Array<[string, string]> = [
+  ['Ctrl K', 'Komut paleti / arama'],
+  ['G sonra H', 'Ana Sayfa'],
+  ['G sonra K', 'Kitaplık'],
+  ['G sonra N', 'Tüm Notlar'],
+  ['G sonra A', 'Ayarlar'],
+  ['Ctrl Enter', 'Yeni not penceresinde kaydet'],
+  ['?', 'Bu liste'],
+]
+
+export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Dialog open={open} onClose={onClose} title="Klavye kısayolları" size="sm">
+      <dl className={styles.help}>
+        {SHORTCUTS.map(([k, d]) => (
+          <div key={k} style={{ display: 'contents' }}>
+            <dt>
+              <Kbd>{k}</Kbd>
+            </dt>
+            <dd>{d}</dd>
+          </div>
+        ))}
+      </dl>
+    </Dialog>
+  )
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { getPdfFile } from '../../data'
@@ -33,7 +33,7 @@ import { getPdfIndexStatus, indexPdfText, subscribePdfIndexProgress } from './in
 import type { PdfIndexStatus } from './indexStatus'
 import { PdfPageView } from './PdfPageView'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
-import { ChevronUpIcon, CommentHighlightIcon, HighlightModeIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
+import { ChevronUpIcon, CommentHighlightIcon, FocusIcon, HighlightModeIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
 import { loadSavedView, saveView } from './savedView'
 import { markSelectingLayers, readSelection, type ReadSelection } from './selection'
 import { usePdfSearch } from './usePdfSearch'
@@ -48,6 +48,17 @@ export interface PdfViewerProps {
   onHighlightClick?: (noteId: string) => void
   /** Called (debounced) when the visible page changes; use it to update reading progress. */
   onPageChange?: (page: number, pageCount: number) => void
+  /** Reading-first mode: toolbar starts hidden (tap the top edge or scroll up to bring it back). */
+  focusMode?: boolean
+  onToggleFocus?: () => void
+  /** Fewer toolbar controls (narrow pane next to the note panel). */
+  compact?: boolean
+  /** When this turns true the zoom switches to fit-width (e.g. the note panel opened). */
+  fitKey?: boolean
+  /** Scrolls to `page` whenever `id` changes. */
+  jumpRequest?: { id: number; page: number } | null
+  /** "Alıntı" in the selection bar: selection text and the page it starts on. */
+  onQuote?: (page: number, text: string) => void
 }
 
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
@@ -135,6 +146,12 @@ function PdfViewerInner({
   onCreateHighlight,
   onHighlightClick,
   onPageChange,
+  focusMode,
+  onToggleFocus,
+  compact,
+  fitKey,
+  jumpRequest,
+  onQuote,
 }: PdfViewerProps) {
   const toast = useToast()
   const prompt = usePrompt()
@@ -159,6 +176,7 @@ function PdfViewerInner({
   const [night, setNight] = useState(() => readFlag(NIGHT_KEY))
   const [sidebar, setSidebar] = useState(loadSidebar)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [chromeHidden, setChromeHidden] = useState(!!focusMode)
   const [indexInfo, setIndexInfo] = useState<{ progress: [number, number] | null; status: PdfIndexStatus | null }>({
     progress: null,
     status: null,
@@ -172,6 +190,10 @@ function PdfViewerInner({
   const pointerDown = useRef(false)
   const selecting = useRef<Set<Element>>(new Set())
   const numPages = doc?.numPages ?? 0
+  const lastTop = useRef(0)
+  const programmaticUntil = useRef(0)
+  const keepChrome = useRef(false)
+  const tapStart = useRef<{ x: number; y: number; t: number } | null>(null)
 
   const search = usePdfSearch(doc, fileId, currentPage)
 
@@ -308,6 +330,7 @@ function PdfViewerInner({
   const scrollToPage = useCallback(
     (n: number, behavior: ScrollBehavior = 'auto') => {
       const target = Math.min(Math.max(1, n), Math.max(1, numPages))
+      programmaticUntil.current = Date.now() + 900
       pageEl(target)?.scrollIntoView({ block: 'start', behavior })
     },
     [numPages, pageEl],
@@ -395,6 +418,15 @@ function PdfViewerInner({
       raf = requestAnimationFrame(() => {
         raf = 0
         updateCurrent()
+        // Auto-hide the toolbar while reading down, bring it back on scroll up.
+        const top = scrollRoot ? scrollRoot.scrollTop : window.scrollY
+        const d = top - lastTop.current
+        if (Date.now() < programmaticUntil.current) lastTop.current = top
+        else if (Math.abs(d) > 14) {
+          lastTop.current = top
+          if (d < 0 || top < 80) setChromeHidden(false)
+          else if (!keepChrome.current) setChromeHidden(true)
+        }
         if (window.getSelection()?.isCollapsed === false) updateSelection()
       })
     }
@@ -455,6 +487,22 @@ function PdfViewerInner({
     const t = window.setTimeout(() => onPageChange(currentPage, doc.numPages), 300)
     return () => window.clearTimeout(t)
   }, [doc, currentPage, onPageChange])
+
+  useEffect(() => {
+    setChromeHidden(!!focusMode)
+  }, [focusMode])
+  useEffect(() => {
+    keepChrome.current = searchOpen || pageDraft !== null
+    if (keepChrome.current) setChromeHidden(false)
+  }, [searchOpen, pageDraft])
+  useEffect(() => {
+    if (fitKey) setZoom('fit')
+  }, [fitKey])
+  const jumpId = jumpRequest?.id
+  const jumpPage = jumpRequest?.page
+  useEffect(() => {
+    if (jumpId !== undefined && jumpPage && doc) scrollToPage(jumpPage)
+  }, [jumpId, jumpPage, doc, scrollToPage])
 
   // ---- Zoom (buttons, pinch, double tap, ctrl+wheel) ----
   const setZoomMode = (next: ZoomMode) => {
@@ -749,6 +797,9 @@ function PdfViewerInner({
     } else if (e.key === 'PageUp') {
       e.preventDefault()
       scrollToPage(currentPage - 1)
+    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.ctrlKey && !e.metaKey && !e.altKey && scale <= fitScale * 1.02) {
+      e.preventDefault()
+      scrollToPage(currentPage + (e.key === 'ArrowRight' ? 1 : -1))
     } else if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
       e.preventDefault()
       zoomBy(1)
@@ -758,6 +809,49 @@ function PdfViewerInner({
     } else if (e.key === 'Escape' && searchOpen) {
       closeSearch()
     }
+  }
+
+  const onTapDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    tapStart.current = { x: e.clientX, y: e.clientY, t: Date.now() }
+  }
+  // Touch/pen taps: top edge reveals the toolbar, left/right edges turn pages (continuous scroll: one viewport).
+  const onTapUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const s = tapStart.current
+    tapStart.current = null
+    if (!s || e.pointerType === 'mouse') return
+    if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10 || Date.now() - s.t > 450) return
+    if (window.getSelection()?.isCollapsed === false) return
+    const t = e.target as HTMLElement
+    if (t.closest('button, a, input, select, textarea, aside, [role="toolbar"], [role="search"], [data-text-layer] span')) return
+    const r = (scrollRoot ?? document.documentElement).getBoundingClientRect()
+    if (e.clientY - r.top < 64) {
+      setChromeHidden(false)
+      return
+    }
+    const edge = Math.max(44, r.width * 0.1)
+    const dir = e.clientX - r.left < edge ? -1 : r.right - e.clientX < edge ? 1 : 0
+    if (!dir || !scrollRoot) return
+    programmaticUntil.current = Date.now() + 900
+    scrollRoot.scrollBy({ top: dir * scrollRoot.clientHeight * 0.9, behavior: 'smooth' })
+  }
+
+  const selectionText = () => (pending ? pending.parts.map((p) => p.text.trim()).join(' ') : '')
+  const quoteSelection = () => {
+    if (!pending || !onQuote) return
+    onQuote(pending.parts[0].page, selectionText())
+    window.getSelection()?.removeAllRanges()
+    setPending(null)
+    toast.success('Nota eklendi')
+  }
+  const copySelection = () => {
+    const text = selectionText()
+    if (!text) return
+    void navigator.clipboard?.writeText(text).then(
+      () => toast.success('Kopyalandı'),
+      () => toast.error('Kopyalanamadı'),
+    )
+    window.getSelection()?.removeAllRanges()
+    setPending(null)
   }
 
   const commitPageDraft = () => {
@@ -791,9 +885,12 @@ function PdfViewerInner({
       className={styles.root}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      onPointerDown={() => {
+      onPointerDown={(e) => {
         userMoved.current = true
+        onTapDown(e)
       }}
+      onPointerUp={onTapUp}
+      data-compact={compact ? '' : undefined}
       onWheel={() => {
         userMoved.current = true
       }}
@@ -801,7 +898,7 @@ function PdfViewerInner({
         userMoved.current = true
       }}
     >
-      <div ref={chromeRef} className={styles.chrome}>
+      <div ref={chromeRef} className={`${styles.chrome} ${chromeHidden ? styles.chromeHidden : ''}`}>
         <div className={styles.toolbar} role="toolbar" aria-label="PDF araç çubuğu">
           <div className={styles.group}>
             <IconButton
@@ -819,6 +916,7 @@ function PdfViewerInner({
               disabled={!doc || currentPage <= 1}
               onClick={() => scrollToPage(currentPage - 1)}
             />
+            <span className={styles.muted}>s.</span>
             <input
               className={styles.pageInput}
               type="text"
@@ -850,6 +948,7 @@ function PdfViewerInner({
           <div className={styles.group}>
             <IconButton
               label="Uzaklaştır (Ctrl −)"
+              className={styles.optional}
               icon={<Icon icon={MinusIcon} />}
               disabled={!doc || scale <= MIN_SCALE + 0.01}
               onClick={() => zoomBy(-1)}
@@ -871,6 +970,7 @@ function PdfViewerInner({
             </select>
             <IconButton
               label="Yakınlaştır (Ctrl +)"
+              className={styles.optional}
               icon={<Icon icon={PlusIcon} />}
               disabled={!doc || scale >= MAX_SCALE - 0.01}
               onClick={() => zoomBy(1)}
@@ -878,6 +978,14 @@ function PdfViewerInner({
           </div>
           <div className={styles.spacer} />
           <div className={styles.group}>
+            {onToggleFocus && (
+              <IconButton
+                label={focusMode ? 'Odak modundan çık' : 'Odak: yalnızca sayfa'}
+                icon={<Icon icon={FocusIcon} />}
+                pressed={!!focusMode}
+                onClick={onToggleFocus}
+              />
+            )}
             <IconButton
               label="PDF içinde ara (Ctrl F)"
               icon={<Icon icon={SearchIcon} />}
@@ -898,7 +1006,7 @@ function PdfViewerInner({
               onClick={toggleHighlightMode}
             />
           </div>
-          <div className={styles.group} role="radiogroup" aria-label="Vurgu rengi">
+          <div className={`${styles.group} ${styles.optional}`} role="radiogroup" aria-label="Vurgu rengi">
             {HIGHLIGHT_COLORS.map((c) => (
               <button
                 key={c.color}
@@ -919,7 +1027,7 @@ function PdfViewerInner({
           </div>
           <button
             type="button"
-            className={styles.selBtn}
+            className={`${styles.selBtn} ${styles.optional}`}
             disabled={!pending}
             onMouseDown={(e) => e.preventDefault()}
             onPointerDown={(e) => e.preventDefault()}
@@ -1046,7 +1154,12 @@ function PdfViewerInner({
           onMouseDown={(e) => e.preventDefault()}
           onPointerDown={(e) => e.preventDefault()}
         >
-          <button type="button" className={styles.floatBtn} onClick={() => createHighlight(color)}>
+          {onQuote && (
+            <button type="button" className={styles.floatBtn} onClick={quoteSelection}>
+              Alıntı
+            </button>
+          )}
+          <button type="button" className={onQuote ? styles.floatBtnAlt : styles.floatBtn} onClick={() => createHighlight(color)}>
             Vurgula
           </button>
           {HIGHLIGHT_COLORS.map((c) => (
@@ -1072,6 +1185,9 @@ function PdfViewerInner({
             onClick={() => void createCommented()}
           >
             <Icon icon={CommentHighlightIcon} size={18} />
+          </button>
+          <button type="button" className={styles.floatBtnAlt} onClick={copySelection}>
+            Kopyala
           </button>
         </div>
       )}

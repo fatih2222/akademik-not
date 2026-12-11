@@ -3,6 +3,8 @@ import styles from './split.module.css'
 
 const KEY_LANDSCAPE = 'akademik-not:split-width'
 const KEY_PORTRAIT = 'akademik-not:split-height'
+const DEFAULT_WIDE = 0.38
+const DEFAULT_TALL = 0.45
 const MIN = 0.22
 const MAX = 0.75
 
@@ -21,13 +23,17 @@ interface SplitViewProps {
   open: boolean
   /** Bottom sheet (half-height panel) instead of a right-hand panel. */
   portrait: boolean
+  /** Remember the size per key (e.g. per source) instead of globally. */
+  storageKey?: string
 }
 
 /** Main content plus a resizable side panel (right in landscape, bottom sheet in portrait). */
-export function SplitView({ main, panel, open, portrait }: SplitViewProps) {
+export function SplitView({ main, panel, open, portrait, storageKey }: SplitViewProps) {
+  const keyW = storageKey ? `${KEY_LANDSCAPE}:${storageKey}` : KEY_LANDSCAPE
+  const keyH = storageKey ? `${KEY_PORTRAIT}:${storageKey}` : KEY_PORTRAIT
   const rootRef = useRef<HTMLDivElement>(null)
-  const [wide, setWide] = useState(() => load(KEY_LANDSCAPE, 0.4))
-  const [tall, setTall] = useState(() => load(KEY_PORTRAIT, 0.5))
+  const [wide, setWide] = useState(() => load(keyW, DEFAULT_WIDE))
+  const [tall, setTall] = useState(() => load(keyH, DEFAULT_TALL))
   const size = portrait ? tall : wide
 
   const set = useCallback(
@@ -37,14 +43,14 @@ export function SplitView({ main, panel, open, portrait }: SplitViewProps) {
       else setWide(v)
       if (persist) {
         try {
-          localStorage.setItem(portrait ? KEY_PORTRAIT : KEY_LANDSCAPE, String(v))
+          localStorage.setItem(portrait ? keyH : keyW, String(v))
         } catch {
           /* ignore */
         }
       }
       return v
     },
-    [portrait],
+    [portrait, keyW, keyH],
   )
 
   function fromPointer(e: PointerEvent): number {

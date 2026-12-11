@@ -9,6 +9,7 @@ import {
   FileTextIcon,
   Page,
   Skeleton,
+  FocusIcon,
   StickyNoteIcon,
   useToast,
 } from '../components/ui'
@@ -36,14 +37,57 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   const toast = useToast()
   const highlights = usePdfHighlights(source.id)
   const portrait = usePortrait()
-  const [panelOpen, setPanelOpen] = useState(false)
+  const panelKey = `akademik-not:pdf-panel:${source.id}`
+  const [panelOpen, setPanelOpenState] = useState(() => {
+    try {
+      return localStorage.getItem(panelKey) === '1'
+    } catch {
+      return false
+    }
+  })
+  const setPanelOpen = useCallback(
+    (next: boolean | ((o: boolean) => boolean)) => {
+      setPanelOpenState((o) => {
+        const v = typeof next === 'function' ? next(o) : next
+        try {
+          localStorage.setItem(panelKey, v ? '1' : '0')
+        } catch {
+          /* ignore */
+        }
+        return v
+      })
+    },
+    [panelKey],
+  )
+  const [focus, setFocus] = useState(false)
+  const [jump, setJump] = useState<{ id: number; page: number } | null>(null)
+  const jumpSeq = useRef(0)
+  const jumpToPage = useCallback((page: number) => {
+    jumpSeq.current += 1
+    setJump({ id: jumpSeq.current, page })
+  }, [])
   const [quote, setQuote] = useState<QuoteRequest | null>(null)
   const quoteSeq = useRef(0)
   const addQuote = useCallback((page: number, text: string) => {
     quoteSeq.current += 1
     setPanelOpen(true)
     setQuote({ id: quoteSeq.current, page, text })
-  }, [])
+  }, [setPanelOpen])
+
+  // N toggles the note panel, Esc leaves focus mode (not while typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault()
+        setPanelOpen((o) => !o)
+      } else if (e.key === 'Escape') setFocus(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [setPanelOpen])
   const quoteDone = useCallback((id: number) => setQuote((q) => (q && q.id === id ? null : q)), [])
   // Resume where the reader left off unless the URL asks for a page; fixed for this visit.
   const [initialPage] = useState(() => pageParam ?? (source.currentPage && source.currentPage > 0 ? source.currentPage : undefined))
@@ -108,7 +152,8 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   }
 
   return (
-    <div className={styles.shell}>
+    <div className={focus ? `${styles.shell} ${styles.focus}` : styles.shell}>
+      {!focus && (
       <div className={styles.bar}>
         <ButtonLink to={`/sources/${source.id}`} variant="ghost" size="sm" icon={<ArrowLeftIcon size={16} />}>
           Kaynak sayfası
@@ -122,9 +167,12 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
             ]}
           />
         </div>
+        <Button variant="secondary" size="lg" icon={<FocusIcon size={16} />} onClick={() => setFocus(true)}>
+          Odak
+        </Button>
         <Button
           variant={panelOpen ? 'primary' : 'secondary'}
-          size="sm"
+          size="lg"
           icon={<StickyNoteIcon size={16} />}
           aria-pressed={panelOpen}
           onClick={() => setPanelOpen((o) => !o)}
@@ -132,10 +180,20 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           Not paneli
         </Button>
       </div>
+      )}
       <SplitView
         open={panelOpen}
         portrait={portrait}
-        panel={<SideNotePanel sourceId={source.id} request={quote} onRequestDone={quoteDone} onClose={() => setPanelOpen(false)} />}
+        storageKey={source.id}
+        panel={
+          <SideNotePanel
+            sourceId={source.id}
+            request={quote}
+            onRequestDone={quoteDone}
+            onClose={() => setPanelOpen(false)}
+            onJumpToPage={jumpToPage}
+          />
+        }
         main={
       <div className={styles.viewer}>
         <PdfViewer
@@ -145,6 +203,12 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           onCreateHighlight={onCreateHighlight}
           onHighlightClick={(noteId) => navigate(`/notes/${noteId}`)}
           onPageChange={onPageChange}
+          focusMode={focus}
+          onToggleFocus={() => setFocus((f) => !f)}
+          compact={panelOpen}
+          fitKey={panelOpen}
+          jumpRequest={jump}
+          onQuote={addQuote}
         />
       </div>
         }

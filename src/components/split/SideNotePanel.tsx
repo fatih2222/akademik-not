@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { journalEdit, settleJournal } from '../notes/draftJournal'
 import { flushAllAutosaves, useAutosave, type SaveStatus } from '../notes/useAutosave'
 import { Button, CloseIcon, IconButton, PlusIcon, useToast } from '../ui'
@@ -19,10 +20,11 @@ interface EditorProps {
   note: Note
   request: QuoteRequest | null
   onRequestDone: (id: number) => void
+  onJumpToPage?: (page: number) => void
 }
 
 /** Edits one note with the same autosave + journal pattern as NotePage. */
-function SideNoteEditor({ note, request, onRequestDone }: EditorProps) {
+function SideNoteEditor({ note, request, onRequestDone, onJumpToPage }: EditorProps) {
   const toast = useToast()
   const noteId = note.id
   const [title, setTitle] = useState(note.title)
@@ -63,11 +65,13 @@ function SideNoteEditor({ note, request, onRequestDone }: EditorProps) {
 
   // Append a page quote requested from the PDF: write it through autosave and remount the editor.
   const handled = useRef(-1)
+  const mountedAt = useRef(Date.now())
   useEffect(() => {
     if (!request || handled.current === request.id) return
     handled.current = request.id
     // Preferred: insert into the mounted editor (keeps caret and scroll; its onChange saves).
-    if (editorHandle.current) {
+    // A freshly mounted editor may not be created yet (the handle then silently ignores the call).
+    if (editorHandle.current && Date.now() - mountedAt.current > 800) {
       editorHandle.current.insertPageQuote({ text: request.text, page: request.page })
       onRequestDone(request.id)
       return
@@ -84,7 +88,16 @@ function SideNoteEditor({ note, request, onRequestDone }: EditorProps) {
   }, [request, save, onRequestDone])
 
   return (
-    <div className={styles.body} onBlur={() => void flush()}>
+    <div
+      className={styles.body}
+      onBlur={() => void flush()}
+      onClick={(e) => {
+        // Tapping a page quote jumps the PDF to its page.
+        const el = (e.target as HTMLElement).closest('blockquote[data-page]')
+        const page = Number(el?.getAttribute('data-page'))
+        if (onJumpToPage && page > 0 && window.getSelection()?.isCollapsed !== false) onJumpToPage(page)
+      }}
+    >
       <input
         className={styles.title}
         placeholder="Başlıksız not"
@@ -117,9 +130,12 @@ interface PanelProps {
   request: QuoteRequest | null
   onRequestDone: (id: number) => void
   onClose: () => void
+  onJumpToPage?: (page: number) => void
+  /** Fires when the note shown in the panel changes. */
+  onNoteChange?: (noteId: string | null) => void
 }
 
-export function SideNotePanel({ sourceId, request, onRequestDone, onClose }: PanelProps) {
+export function SideNotePanel({ sourceId, request, onRequestDone, onClose, onJumpToPage, onNoteChange }: PanelProps) {
   const toast = useToast()
   const notes = useNotesBySource(sourceId)
   const [current, setCurrent] = useState<Note | null | undefined>(undefined)
@@ -172,6 +188,11 @@ export function SideNotePanel({ sourceId, request, onRequestDone, onClose }: Pan
     })
   }, [request, current, newNote])
 
+  const currentId = current?.id ?? null
+  useEffect(() => {
+    onNoteChange?.(currentId)
+  }, [currentId, onNoteChange])
+
   const options = notes ?? []
   return (
     <>
@@ -193,10 +214,15 @@ export function SideNotePanel({ sourceId, request, onRequestDone, onClose }: Pan
         <Button variant="secondary" icon={<PlusIcon size={16} />} onClick={() => void newNote()}>
           Yeni not
         </Button>
+        {current && (
+          <Link className={styles.fullLink} to={`/notes/${current.id}`}>
+            Notu tam ekranda aç
+          </Link>
+        )}
         <IconButton label="Not panelini kapat" icon={<CloseIcon size={18} />} onClick={onClose} />
       </div>
       {current ? (
-        <SideNoteEditor key={current.id} note={current} request={request} onRequestDone={onRequestDone} />
+        <SideNoteEditor key={current.id} note={current} request={request} onRequestDone={onRequestDone} onJumpToPage={onJumpToPage} />
       ) : (
         <div className={styles.empty}>{current === undefined ? 'Yükleniyor…' : 'Bu kaynak için bir not seçin ya da yeni not oluşturun.'}</div>
       )}

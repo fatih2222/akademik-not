@@ -9,4 +9,5 @@ export {
   Minus as MinusIcon,
   PanelLeft as SidebarIcon,
   MessageSquarePlus as CommentHighlightIcon,
+  Maximize as FocusIcon,
 } from 'lucide-react'

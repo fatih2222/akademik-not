@@ -31,5 +31,6 @@
   box-shadow: var(--shadow-md);
 }
 .interactive:active {
-  transform: translateY(1px);
+  transform: scale(0.995);
+  box-shadow: var(--shadow-xs);
 }

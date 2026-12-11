@@ -115,3 +115,21 @@
   text-align: center;
   color: var(--color-text-muted);
 }
+.fullLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+.body blockquote[data-page] {
+  cursor: pointer;
+}
+.head {
+  flex-wrap: wrap;
+}
+.picker {
+  flex: 1 1 8rem;
+}

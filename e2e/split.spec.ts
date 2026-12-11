@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 function tinyPdf(): Buffer {
   const objs = [
@@ -23,10 +23,7 @@ function tinyPdf(): Buffer {
   return Buffer.from(out, 'latin1')
 }
 
-test('PDF split view: note panel opens and accepts text', async ({ page }) => {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  await page.setViewportSize({ width: 1280, height: 800 })
+async function openPdf(page: Page) {
   await page.goto('./sources')
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'PDF yükle' }).first().click()
@@ -38,6 +35,13 @@ test('PDF split view: note panel opens and accepts text', async ({ page }) => {
     if (await open.count()) await open.click()
   }
   await expect(page).toHaveURL(/\/pdf\//, { timeout: 10_000 })
+}
+
+test('PDF split view: note panel opens and accepts text', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openPdf(page)
   await page.getByRole('button', { name: /Not paneli/ }).click()
   await page.getByRole('button', { name: /Yeni not/ }).last().click()
   const ed = page.locator('.ProseMirror').last()
@@ -47,5 +51,30 @@ test('PDF split view: note panel opens and accepts text', async ({ page }) => {
   await page.waitForTimeout(1000)
   await page.goto('./notes')
   await expect(page.getByText('Yan panel notu').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('PDF reader: selecting text and tapping Alıntı quotes into the side note; panel is remembered', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openPdf(page)
+  const span = page.locator('[data-text-layer] span').first()
+  await expect(span).toBeVisible({ timeout: 15_000 })
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-text-layer] span')!
+    const r = document.createRange()
+    r.selectNodeContents(el)
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.addRange(r)
+  })
+  await page.getByRole('button', { name: 'Alıntı', exact: true }).click({ timeout: 10_000 })
+  const quote = page.locator('.ProseMirror blockquote[data-page="1"]')
+  await expect(quote).toContainText('Deneme', { timeout: 10_000 })
+  await page.waitForTimeout(1200)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Not paneli', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.ProseMirror blockquote[data-page="1"]')).toContainText('Deneme', { timeout: 10_000 })
   expect(errors).toEqual([])
 })

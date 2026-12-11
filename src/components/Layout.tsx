@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
-import { useGlobalSearchShortcut } from '../features/search'
+import { Outlet, useLocation } from 'react-router-dom'
+import { CommandPalette, PaletteButton, ShortcutsDialog, usePaletteHotkey, useQuickSwitch, useTrackLastOpened } from './palette'
 import { IconButton, MenuIcon, SearchIcon } from './ui'
 import { Sidebar } from './Sidebar'
 import { ErrorBoundary } from './shell/ErrorBoundary'
@@ -62,7 +62,13 @@ export function Layout() {
   const menuBtn = useRef<HTMLButtonElement>(null)
   const sidebarRef = useRef<HTMLElement>(null)
   const mainRef = useRef<HTMLElement>(null)
-  useGlobalSearchShortcut()
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const togglePalette = useCallback(() => setPaletteOpen((o) => !o), [])
+  const openHelp = useCallback(() => setHelpOpen(true), [])
+  usePaletteHotkey(togglePalette)
+  useQuickSwitch(openHelp)
+  useTrackLastOpened()
   useEditorShortcutShield()
   useStartupTasks()
   useMainScroll(mainRef)
@@ -134,9 +140,7 @@ export function Layout() {
             onClick={() => setDrawer(true)}
           />
           <strong className={styles.title}>{title}</strong>
-          <Link to="/search" className={styles.searchLink} aria-label="Ara">
-            <SearchIcon size={20} aria-hidden="true" />
-          </Link>
+          <IconButton label="Ara" icon={<SearchIcon size={20} />} onClick={() => setPaletteOpen(true)} />
         </header>
         <main ref={mainRef} id="main" className={styles.main} tabIndex={-1} inert={drawerOpen || overlay || undefined}>
           {/* Keyed by path: a crashed page recovers when the user navigates elsewhere. */}
@@ -145,6 +149,9 @@ export function Layout() {
           </ErrorBoundary>
         </main>
       </div>
+      <PaletteButton onClick={() => setPaletteOpen(true)} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <UpdatePrompt />
     </div>
   )

@@ -22,7 +22,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback((id: string) => setItems((list) => list.filter((t) => t.id !== id)), [])
   const push = useCallback((tone: Tone, message: string, options?: ToastOptions) => {
     const id = `toast-${++counter}`
-    setItems((list) => [...list.slice(-3), { id, tone, message, ...options }])
+    setItems((list) => [...list.slice(-2), { id, tone, message, ...options }])
     return id
   }, [])
 

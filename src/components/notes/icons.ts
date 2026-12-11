@@ -1,15 +1,15 @@
-/** Icons the shared kit does not export yet (same lucide family). */
+/** Re-exports from the central icon set (src/components/ui/icons.ts). */
 export {
-  ArrowDown as ArrowDownIcon,
-  ArrowUp as ArrowUpIcon,
-  ChevronUp as ChevronUpIcon,
-  Clock as ClockIcon,
-  FolderPlus as ShelfAddIcon,
-  ListChecks as SelectIcon,
-  PanelRight as PanelIcon,
-  Pin as PinIcon,
-  PinOff as PinOffIcon,
-  Play as PlayIcon,
-  RotateCcw as RestoreIcon,
-  SlidersHorizontal as FilterIcon,
-} from 'lucide-react'
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronUpIcon,
+  ClockIcon,
+  ShelfAddIcon,
+  SelectIcon,
+  PanelIcon,
+  PinIcon,
+  PinOffIcon,
+  PlayIcon,
+  RestoreIcon,
+  FilterIcon,
+} from '../ui/icons'

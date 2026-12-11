@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useNoteComposer } from '../components/compose'
+import { readLastOpened } from '../components/palette'
 import { greeting } from '../components/notes/dates'
 import { NoteCard } from '../components/notes/NoteCard'
 import { usePinnedNotes } from '../components/notes/noteData'
@@ -26,6 +27,9 @@ import {
 import {
   READING_STATUS_LABELS,
   useContinueReading,
+  useNote,
+  useSource,
+  useSourceByPdfFileId,
   useLibraryStats,
   useRecentNotes,
   useSources,
@@ -80,6 +84,7 @@ export function HomePage() {
 
       <div className={styles.grid}>
         <div className={styles.main}>
+          <ResumeCard />
           <ContinueReading />
           <RecentNotes sourceMap={sourceMap} />
         </div>
@@ -88,6 +93,52 @@ export function HomePage() {
         </div>
       </div>
     </Page>
+  )
+}
+
+/* ------------------------------ resume (last opened) ------------------------------ */
+
+/** "Kaldığın yerden devam": last opened pdf/book plus the most recently edited note. */
+function ResumeCard() {
+  const [last] = useState(readLastOpened)
+  const pdfSource = useSourceByPdfFileId(last.pdf?.fileId)
+  const bookSource = useSource(last.source?.id)
+  const recent = useRecentNotes(1)
+  const lastNote = useNote(recent?.[0]?.id)
+  // Whichever of the pdf / book was opened most recently (and still exists, not trashed).
+  const pdfOk = last.pdf && pdfSource && !pdfSource.deletedAt
+  const bookOk = last.source && bookSource && !bookSource.deletedAt
+  const usePdf = pdfOk && (!bookOk || last.pdf!.at >= last.source!.at)
+  const source = usePdf ? pdfSource : bookOk ? bookSource : null
+  const note = lastNote && !lastNote.deletedAt ? lastNote : null
+  if (!source && !note) return null
+  const page = usePdf ? last.pdf!.page : source?.currentPage
+  const to = source ? (usePdf ? `/pdf/${last.pdf!.fileId}?page=${page}` : `/sources/${source.id}`) : ''
+  return (
+    <Section title="Kaldığın yerden devam">
+      <Card padding="md">
+        <div className={styles.resume}>
+          {source && (
+            <div className={styles.resumeItem}>
+              <span className={styles.readTitle}>{source.title}</span>
+              <span className={styles.readPage}>{page ? `s. ${page}` : 'Son açılan kaynak'}</span>
+              <ButtonLink to={to} size="sm" variant="primary" icon={<PlayIcon size={14} />}>
+                Devam et
+              </ButtonLink>
+            </div>
+          )}
+          {note && (
+            <div className={styles.resumeItem}>
+              <span className={styles.readTitle}>{note.title || 'Başlıksız not'}</span>
+              <span className={styles.readPage}>Son düzenlenen not</span>
+              <ButtonLink to={`/notes/${note.id}`} size="sm" variant="secondary">
+                Devam et
+              </ButtonLink>
+            </div>
+          )}
+        </div>
+      </Card>
+    </Section>
   )
 }
 

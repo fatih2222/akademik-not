@@ -21,7 +21,7 @@
   --color-border-strong: #c4b9a3;
   --color-text: #26241f;
   --color-text-muted: #6a655a;
-  --color-text-subtle: #8c8678;
+  --color-text-subtle: #766f61;
 
   /* Library green + brass accent */
   --color-primary: #2f5d62;
@@ -70,14 +70,18 @@
   --radius-lg: 14px;
   --radius-xl: 20px;
   --radius-full: 999px;
+  --shadow-xs: 0 1px 1px rgb(60 45 20 / 5%);
   --shadow-sm: 0 1px 2px rgb(60 45 20 / 7%), 0 0 0 1px rgb(60 45 20 / 2%);
-  --shadow-md: 0 4px 16px rgb(60 45 20 / 11%);
-  --shadow-lg: 0 16px 48px rgb(40 30 10 / 20%);
+  --shadow-md: 0 2px 4px rgb(60 45 20 / 5%), 0 8px 20px rgb(60 45 20 / 9%);
+  --shadow-lg: 0 4px 8px rgb(40 30 10 / 8%), 0 20px 48px rgb(40 30 10 / 18%);
+  --border-subtle: color-mix(in srgb, var(--color-border) 60%, transparent);
+  --font-size-2xs: 0.6875rem;
+  --letter-spacing-caps: 0.06em;
   --focus-ring: 0 0 0 3px rgb(47 93 98 / 30%);
 
   /* Motion */
-  --duration-fast: 120ms;
-  --duration: 200ms;
+  --duration-fast: 100ms;
+  --duration: 180ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* Layout */
@@ -87,6 +91,7 @@
   --content-max-width: 920px;
   --content-wide-width: 1200px;
   --touch-target: 40px;
+  --control-height: 40px;
   --input-font-size: 0.9375rem;
   --ui-scale: 1;
 
@@ -115,7 +120,7 @@
   --color-border-strong: #bfae86;
   --color-text: #3a2f20;
   --color-text-muted: #6f6049;
-  --color-text-subtle: #8f7f64;
+  --color-text-subtle: #76674d;
   --color-primary: #35605a;
   --color-primary-hover: #284a45;
   --color-primary-soft: #dfe5d0;
@@ -142,7 +147,7 @@
   --color-border-strong: #4d5450;
   --color-text: #e9e6df;
   --color-text-muted: #a3a097;
-  --color-text-subtle: #7f7c74;
+  --color-text-subtle: #95928a;
   --color-primary: #6fb0b6;
   --color-primary-hover: #8cc3c8;
   --color-primary-soft: #233a3c;
@@ -160,6 +165,7 @@
   --color-focus: #8cc3c8;
   --color-overlay: rgb(0 0 0 / 60%);
   --color-sidebar: #1b1e1d;
+  --shadow-xs: 0 1px 1px rgb(0 0 0 / 30%);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-md: 0 4px 16px rgb(0 0 0 / 40%);
   --shadow-lg: 0 16px 48px rgb(0 0 0 / 60%);
@@ -218,9 +224,9 @@ h2,
 h3,
 h4 {
   font-family: var(--font-serif);
-  font-weight: 650;
+  font-weight: 600;
   line-height: var(--line-height-tight);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   margin: 0 0 var(--space-3);
   text-wrap: balance;
 }
@@ -447,5 +453,6 @@ hr {
 @media (pointer: coarse) {
   :root {
     --touch-target: 44px;
+    --control-height: 44px;
   }
 }

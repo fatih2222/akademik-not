@@ -39,7 +39,11 @@
   transition: transform var(--duration) var(--ease);
 }
 .coverLink:hover {
-  transform: translateY(-3px);
+  transform: translateY(-4px);
+  filter: drop-shadow(0 8px 10px rgb(30 20 5 / 22%));
+}
+.coverLink:active {
+  transform: translateY(-1px) scale(0.99);
 }
 .info {
   display: flex;
@@ -86,6 +90,7 @@
 .pageText {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- list view ---- */
@@ -110,7 +115,7 @@
   min-height: 36px;
   font-size: var(--font-size-xs);
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--letter-spacing-caps);
   text-transform: uppercase;
   color: var(--color-text-muted);
   background: var(--color-surface-alt);

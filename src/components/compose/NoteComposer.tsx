@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { NOTE_KIND_LABELS, createNote, useSource, type NoteKind } from '../../data'
 import { OcrCaptureDialog } from '../../features/ocr'
@@ -18,6 +18,34 @@ export interface ComposeOptions {
 
 interface ComposerApi {
   open: (opts?: ComposeOptions) => void
+}
+
+const LAST_KEY = 'akademik-not:composerLast'
+const LAST_TTL = 30 * 60 * 1000
+
+interface LastUsed {
+  sourceId: string | null
+  kind: NoteKind
+  page: string
+  at: number
+}
+
+/** Last used source/kind/page, kept for 30 minutes so consecutive quotes need no re-selection. */
+function readLast(): LastUsed | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null') as LastUsed | null
+    return v && Date.now() - v.at < LAST_TTL ? v : null
+  } catch {
+    return null
+  }
+}
+
+function writeLast(v: Omit<LastUsed, 'at'>) {
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify({ ...v, at: Date.now() }))
+  } catch {
+    /* ignore */
+  }
 }
 
 const ComposerContext = createContext<ComposerApi | null>(null)
@@ -51,13 +79,22 @@ export function NoteComposerProvider({ children }: { children: ReactNode }) {
 function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () => void }) {
   const navigate = useNavigate()
   const toast = useToast()
-  const [sourceId, setSourceId] = useState<string | null>(opts.sourceId ?? null)
+  // Only fall back to the remembered values when the caller did not choose a source itself.
+  const [last] = useState(() => (opts.sourceId === undefined ? readLast() : null))
+  const [sourceId, setSourceId] = useState<string | null>(opts.sourceId ?? last?.sourceId ?? null)
   const source = useSource(sourceId ?? undefined)
-  const [pageEdit, setPageEdit] = useState<string | null>(null)
-  const [kindEdit, setKindEdit] = useState<NoteKind | null>(null)
+  const [pageEdit, setPageEdit] = useState<string | null>(opts.pageStart === undefined && last?.sourceId ? last.page : null)
+  const [kindEdit, setKindEdit] = useState<NoteKind | null>(opts.kind ? null : (last?.kind ?? null))
+  const formRef = useRef<HTMLDivElement>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [ocrOpen, setOcrOpen] = useState(false)
+
+  // A remembered source may have been deleted meanwhile.
+  const gone = sourceId !== null && source !== undefined && (source === null || !!source.deletedAt)
+  useEffect(() => {
+    if (gone) setSourceId(null)
+  }, [gone])
 
   const initialPage = opts.pageStart ?? source?.currentPage
   const page = pageEdit ?? (initialPage ? String(initialPage) : '')
@@ -65,7 +102,7 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
   const pageParsed = parsePage(page)
   const body = text.trim()
 
-  async function save(openFullscreen: boolean) {
+  async function save(openFullscreen: boolean, again = false) {
     if (busy || pageParsed.error) return
     if (!openFullscreen && !body) return
     setBusy(true)
@@ -77,6 +114,14 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
         collectionIds: opts.collectionIds ?? [],
         ...(body ? { content: plainTextToDoc(body), plainText: body } : {}),
       })
+      writeLast({ sourceId, kind, page })
+      if (again) {
+        setText('')
+        setBusy(false)
+        toast.success('Not kaydedildi')
+        formRef.current?.querySelector('textarea')?.focus()
+        return
+      }
       onClose()
       if (openFullscreen) navigate(`/notes/${note.id}`)
       else toast.success('Not kaydedildi', { action: { label: 'Aç', onClick: () => navigate(`/notes/${note.id}`) } })
@@ -89,7 +134,7 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
-      void save(false)
+      void save(false, e.shiftKey)
     }
   }
 
@@ -105,6 +150,9 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
             <Button variant="ghost" onClick={onClose}>
               Vazgeç
             </Button>
+            <Button onClick={() => void save(false, true)} disabled={busy || !body || !!pageParsed.error}>
+              Kaydet ve yenisi
+            </Button>
             <Button onClick={() => void save(true)} disabled={busy || !!pageParsed.error}>
               Tam ekranda aç
             </Button>
@@ -114,7 +162,7 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
           </>
         }
       >
-        <div onKeyDown={onKeyDown} className={styles.form}>
+        <div ref={formRef} onKeyDown={onKeyDown} className={styles.form}>
           <div className={styles.row}>
             <Field label="Kaynak" className={styles.source}>
               <SourcePicker value={sourceId} onChange={setSourceId} />
