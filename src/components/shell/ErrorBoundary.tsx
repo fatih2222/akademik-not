@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { flushAllAutosaves } from '../notes/useAutosave'
 import { isChunkLoadError } from './lazyWithRetry'
 import styles from './shell.module.css'
+import { logError } from '../diagnostics/errorLog'
 
 interface Props {
   children: ReactNode
@@ -22,6 +23,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Uygulama hatası:', error, info.componentStack)
+    logError(`${error.name}: ${error.message}`)
   }
 
   private reload = async () => {

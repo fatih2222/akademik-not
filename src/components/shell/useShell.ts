@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { cleanupEmptyNotes, db, purgeOldTrash } from '../../data'
 import { useToast } from '../ui'
+import { recoverNoteDrafts } from '../notes/draftJournal'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 let startupDone = false
@@ -13,7 +14,17 @@ export function useStartupTasks() {
     if (startupDone) return
     startupDone = true
     void purgeOldTrash().catch((e) => console.warn('Çöp kutusu temizlenemedi:', e))
-    void cleanupEmptyNotes(DAY_MS).catch((e) => console.warn('Boş notlar temizlenemedi:', e))
+    // Replay edits cut off by an abrupt close first, so the cleanup never deletes a recovered note.
+    void recoverNoteDrafts()
+      .catch((e) => {
+        console.warn('Kaydedilmemiş taslaklar kurtarılamadı:', e)
+        return 0
+      })
+      .then((n) => {
+        if (n > 0) toast.info(n === 1 ? 'Kaydedilmemiş bir not kurtarıldı.' : `${n} kaydedilmemiş not kurtarıldı.`)
+        return cleanupEmptyNotes(DAY_MS)
+      })
+      .catch((e) => console.warn('Boş notlar temizlenemedi:', e))
     // Another tab/window upgraded the schema (new app version): Dexie closes this connection.
     // Tell the user instead of failing silently; the autosave keeps unsaved edits and retries.
     db.on('versionchange', () => {

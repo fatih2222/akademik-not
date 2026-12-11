@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { NoteMetaPanel } from '../components/notes/NoteMetaPanel'
 import { noteToMarkdown } from '../components/notes/content'
 import { useAutosave, type SaveStatus } from '../components/notes/useAutosave'
+import { journalEdit, settleJournal } from '../components/notes/draftJournal'
 import { validatePageRange } from '../components/notes/pageRange'
 import { PinIcon, PinOffIcon, RestoreIcon } from '../components/notes/icons'
 import {
@@ -120,8 +121,10 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
 
   const errorToast = useRef<string | null>(null)
   const write = useCallback(async (patch: Patch) => {
-    const updated = await db.notes.update(noteId, { ...patch, updatedAt: Date.now() })
+    const startedAt = Date.now()
+    const updated = await db.notes.update(noteId, { ...patch, updatedAt: startedAt })
     if (updated === 0) throw new NoteMissingError()
+    settleJournal(noteId, startedAt)
   }, [noteId])
   const autosave = useAutosave<Patch>(write, {
     isFatal: (e) => e instanceof NoteMissingError,
@@ -139,7 +142,16 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
       }
     },
   })
-  const { save, flush, status } = autosave
+  const { flush, status } = autosave
+  const autosaveSave = autosave.save
+  // Every edit also goes to a synchronous localStorage journal: survives an abrupt close/reload.
+  const save = useCallback(
+    (patch: Patch) => {
+      journalEdit(noteId, patch)
+      autosaveSave(patch)
+    },
+    [noteId, autosaveSave],
+  )
 
   // Leaving an untouched note: remove it so empty notes do not pile up. (Deferred by a microtask so
   // React StrictMode's simulated unmount/remount in development does not delete a fresh note.)

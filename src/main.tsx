@@ -6,6 +6,9 @@ import { AppProviders } from './app/AppProviders'
 import { ErrorBoundary } from './components/shell/ErrorBoundary'
 import { requestPersistentStorage } from './features/backup'
 import './styles/global.css'
+import { installErrorLogger } from './components/diagnostics/errorLog'
+
+installErrorLogger()
 
 void requestPersistentStorage()
 

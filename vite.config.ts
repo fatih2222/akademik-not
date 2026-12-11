@@ -24,6 +24,9 @@ function githubPagesPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/akademik-not/' : '/',
+  define: {
+    __APP_BUILD__: JSON.stringify(`${process.env.GITHUB_SHA?.slice(0, 7) ?? 'yerel'} · ${new Date().toISOString().slice(0, 16)}`),
+  },
   plugins: [
     react(),
     VitePWA({

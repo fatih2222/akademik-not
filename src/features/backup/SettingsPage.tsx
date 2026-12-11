@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { DiagnosticsCard } from '../../components/diagnostics/DiagnosticsCard'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Button,
@@ -562,6 +563,8 @@ export function SettingsPage() {
           </p>
           <p className={styles.help}>Notlarınız yalnızca bu cihazın tarayıcı deposunda tutulur; hesap veya sunucu yoktur.</p>
         </section>
+
+        <DiagnosticsCard />
       </div>
 
       <Dialog
