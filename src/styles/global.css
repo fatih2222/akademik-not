@@ -203,11 +203,6 @@
 }
 
 /* iOS zooms into inputs under 16px: force >= 16px on touch devices. */
-@media (pointer: coarse) {
-  :root {
-    --input-font-size: max(16px, 1rem);
-  }
-}
 
 *,
 *::before,
@@ -430,7 +425,7 @@ hr {
   background: var(--color-danger-soft);
 }
 .btn-sm {
-  min-height: var(--touch-target);
+  min-height: 32px;
   padding: var(--space-1) var(--space-3);
   font-size: var(--font-size-sm);
 }
@@ -487,11 +482,6 @@ hr {
 .chip:hover {
   background: var(--fill-hover);
 }
-@media (pointer: coarse) {
-  .chip {
-    min-height: var(--touch-target);
-  }
-}
 .chip-active {
   background: var(--color-primary);
   border-color: var(--color-primary);
@@ -510,11 +500,11 @@ hr {
   box-shadow: var(--card-shadow);
 }
 
-/* Touch devices: larger minimum hit targets everywhere the kit uses --touch-target. */
+/* Touch devices: compact but tappable minimums (12.3" tablet: 36px is about 8mm). */
 @media (pointer: coarse) {
   :root {
-    --touch-target: 44px;
-    --control-height: 44px;
+    --touch-target: 36px;
+    --control-height: 38px;
   }
 }
 @media (max-width: 600px) {

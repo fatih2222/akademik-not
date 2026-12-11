@@ -22,8 +22,8 @@ test('navigation is visible and primary items are finger-sized', async ({ page }
     const link = nav.getByRole('link', { name }).first()
     await expect(link).toBeVisible()
     const box = await link.boundingBox()
-    expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(43.5)
-    expect(box?.width ?? 0, name).toBeGreaterThanOrEqual(43.5)
+    expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(35.5)
+    expect(box?.width ?? 0, name).toBeGreaterThanOrEqual(35.5)
   }
   await nav.getByRole('link', { name: 'Kitaplık' }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Kitaplık' })).toBeVisible()

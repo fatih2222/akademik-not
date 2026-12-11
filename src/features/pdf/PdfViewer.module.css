@@ -448,19 +448,19 @@
 /* Touch targets >= 44px, no hover-only controls. */
 .toolbar button,
 .floating button {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
 }
 .pageInput,
 .zoomSelect,
 .searchInput {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 .pageInput {
   width: 3.25rem;
 }
 .selBtn {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 .floating {
   flex-wrap: wrap;
@@ -468,7 +468,7 @@
 }
 .floatBtn,
 .floatBtnAlt {
-  min-height: 44px;
+  min-height: var(--touch-target);
   padding: 0 var(--space-3);
   font: inherit;
   font-weight: 600;
@@ -556,7 +556,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 48px;
+  min-height: var(--touch-target);
   padding: 0 var(--space-3);
   font: inherit;
   color: var(--color-text);
@@ -600,7 +600,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  min-height: 44px;
+  min-height: var(--touch-target);
   padding: 0 var(--space-2);
   color: var(--color-text);
   background: none;
@@ -625,7 +625,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: var(--touch-target);
   padding: 0 var(--space-3);
   font: inherit;
   color: var(--color-text);

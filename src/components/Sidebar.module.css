@@ -44,7 +44,7 @@
 .railToggle {
   display: none;
   min-width: 44px;
-  min-height: 44px;
+  min-height: 38px;
 }
 
 .nav {
@@ -58,7 +58,7 @@
   padding: 0 var(--space-1) var(--space-3);
 }
 .quickBtn {
-  min-height: 44px;
+  min-height: 38px;
   justify-content: flex-start;
 }
 .group {
@@ -79,7 +79,7 @@
 }
 .headingBtn {
   width: 100%;
-  min-height: 44px;
+  min-height: 38px;
   font-family: inherit;
   background: none;
   border: 0;
@@ -105,7 +105,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 44px;
+  min-height: 38px;
   padding: 0 var(--space-3);
   color: var(--color-text);
   font-size: 0.9375rem;
@@ -158,7 +158,7 @@
   margin-left: auto;
 }
 .tagLink {
-  min-height: 44px;
+  min-height: 38px;
   gap: 2px;
   font-size: var(--font-size-sm);
 }
@@ -189,7 +189,7 @@
 }
 .more {
   margin: var(--space-1) 0 0;
-  min-height: 44px;
+  min-height: 38px;
   padding: var(--space-1) var(--space-3);
   font: inherit;
   font-size: var(--font-size-xs);
@@ -265,7 +265,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
+    min-height: 38px;
     color: var(--color-text-muted);
   }
   [data-collapsed='true'] .footer {

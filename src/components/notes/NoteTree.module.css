@@ -95,8 +95,8 @@ button.twist:hover,
   }
   .twist,
   .add {
-    width: 44px;
-    height: 44px;
+    width: var(--touch-target);
+    height: var(--touch-target);
   }
 }
 .body {

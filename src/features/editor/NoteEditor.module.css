@@ -532,12 +532,12 @@
 @media (pointer: coarse) {
   .toolbar button,
   .bubble button {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
   }
 
   .slashItem {
-    min-height: 48px;
+    min-height: var(--touch-target);
   }
 
   .slashMenu {

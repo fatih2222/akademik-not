@@ -15,11 +15,11 @@
 }
 /* Finger-sized targets on the tablet. */
 .btn {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
   border-radius: var(--radius-control);
 }
 .pageInput {
-  min-height: 48px;
+  min-height: var(--touch-target);
   font-size: 1.125rem;
 }

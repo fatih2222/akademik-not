@@ -139,23 +139,23 @@ button.twist:hover {
 }
 @media (pointer: coarse) {
   .root {
-    --tree-row: 44px;
+    --tree-row: 34px;
   }
   .add {
     opacity: 0.7;
   }
   .row,
   .link {
-    min-height: 44px;
+    min-height: var(--touch-target);
   }
   .headAdd,
   .add,
   .twist {
-    width: 44px;
-    height: 44px;
+    width: var(--touch-target);
+    height: var(--touch-target);
   }
   .head {
-    min-height: 44px;
+    min-height: var(--touch-target);
   }
 }
 .emptyBtn {

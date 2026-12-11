@@ -50,6 +50,6 @@
 @media (pointer: coarse) {
   .item,
   .sm .item {
-    min-height: 44px;
+    min-height: var(--touch-target);
   }
 }
