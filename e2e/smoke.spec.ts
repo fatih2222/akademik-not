@@ -28,3 +28,30 @@ test('library, search, settings and trash pages load', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible({ timeout: 15_000 })
   }
 })
+
+test.describe('shell layout', () => {
+  test('portrait tablet: drawer opens and closes', async ({ page }) => {
+    await page.setViewportSize({ width: 720, height: 1280 })
+    await page.goto('./')
+    const menu = page.getByRole('button', { name: 'Menüyü aç' })
+    await expect(menu).toBeVisible()
+    await menu.click()
+    const nav = page.getByRole('navigation', { name: 'Ana gezinti' })
+    await expect(nav).toBeVisible()
+    await page.getByRole('button', { name: 'Menüyü kapat' }).click()
+    await expect(nav).toBeHidden()
+    await menu.click()
+    await expect(nav).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(nav).toBeHidden()
+  })
+
+  test('800px wide: icon rail, no horizontal scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 1280 })
+    await page.goto('./')
+    await expect(page.getByRole('navigation', { name: 'Ana gezinti' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Menüyü aç' })).toBeHidden()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    expect(overflow).toBe(false)
+  })
+})

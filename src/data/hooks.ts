@@ -11,7 +11,9 @@ import {
 import { listTrash } from './trash'
 import {
   getCollection,
+  getConcept,
   getNote,
+  listBacklinks,
   getSource,
   getSourceByPdfFileId,
   listAllTags,
@@ -49,7 +51,14 @@ export const useCollections = () => useLiveQuery(() => listCollections(), [])
 export const useCollection = (id: string | undefined) =>
   useLiveQuery(async () => (id ? ((await getCollection(id)) ?? null) : null), [id])
 
-export const useAllTags = () => useLiveQuery(() => listAllTags(), [])
+/** Non-trashed notes linking to `noteId`. */
+export const useBacklinks = (noteId: string | undefined) =>
+  useLiveQuery(() => (noteId ? listBacklinks(noteId) : []), [noteId])
+/** Concept record of a tag; `null` when none saved yet. */
+export const useConcept = (tag: string | undefined) =>
+  useLiveQuery(async () => (tag ? ((await getConcept(tag)) ?? null) : null), [tag])
+
+export const useAllTags =() => useLiveQuery(() => listAllTags(), [])
 
 /** Notes of a PDF file that carry a pdfAnchor (highlights). */
 export const usePdfHighlights = (sourceId: string | undefined) =>

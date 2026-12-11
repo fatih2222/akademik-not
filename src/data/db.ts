@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import { coverColorForTitle } from './cover'
-import type { Collection, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source } from './types'
+import { extractLinkedNoteIds } from './noteLinks'
+import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source } from './types'
 
 export class AkademikNotDB extends Dexie {
   notes!: Table<Note, string>
@@ -10,6 +11,7 @@ export class AkademikNotDB extends Dexie {
   pdfPageTexts!: Table<PdfPageText, string>
   covers!: Table<CoverRecord, string>
   deletions!: Table<Deletion, string>
+  concepts!: Table<Concept, string>
 
   constructor(name = 'akademik-not') {
     super(name)
@@ -45,6 +47,20 @@ export class AkademikNotDB extends Dexie {
           .modify((n: Note) => {
             n.pinned ??= false
             n.deletedAt ??= null
+          })
+      })
+    // v3: note links (backlinks index) and concept pages. updatedAt is NOT bumped.
+    this.version(3)
+      .stores({
+        notes: 'id, sourceId, kind, *tags, *collectionIds, createdAt, updatedAt, deletedAt, *linkedNoteIds',
+        concepts: 'tag, updatedAt',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('notes')
+          .toCollection()
+          .modify((n: Note) => {
+            n.linkedNoteIds = extractLinkedNoteIds(n.content)
           })
       })
   }

@@ -51,6 +51,7 @@ const LABELS: Record<keyof BackupCounts, string> = {
   pdfPageTexts: 'PDF sayfa metni',
   covers: 'Kapak görseli',
   deletions: 'Silinme kaydı',
+  concepts: 'Kavram tanımı',
 }
 const KEYS = Object.keys(LABELS) as (keyof BackupCounts)[]
 

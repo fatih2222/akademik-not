@@ -26,6 +26,7 @@
   background: var(--color-sidebar);
   border-right: 1px solid var(--color-border);
   padding-left: var(--safe-left);
+  min-width: 0;
 }
 .column {
   display: flex;
@@ -47,14 +48,45 @@
   outline: none;
 }
 .backdrop {
-  display: none;
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-sidebar) - 1);
+  background: var(--color-overlay);
+  animation: fade var(--duration) var(--ease);
+}
+.column {
+  grid-column: 2;
+}
+
+/* Tablet (768-1100px): permanent icon rail; an expanded sidebar floats over the content. */
+@media (min-width: 768px) and (max-width: 1100.98px) {
+  .shell,
+  .shell[data-collapsed='true'],
+  .shell[data-overlay='true'] {
+    grid-template-columns: var(--sidebar-width-collapsed) minmax(0, 1fr);
+  }
+  .shell[data-overlay='true'] .sidebar {
+    position: relative;
+    z-index: var(--z-sidebar);
+  }
+  .shell[data-overlay='true'] .sidebar > div {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--sidebar-width);
+    background: var(--color-sidebar);
+    box-shadow: var(--shadow-lg);
+  }
 }
 
 /* Tablet portrait / mobile: drawer + top bar */
-@media (max-width: 1023.98px) {
+@media (max-width: 767.98px) {
   .shell,
   .shell[data-collapsed='true'] {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .column {
+    grid-column: 1;
   }
   .topbar {
     display: flex;
@@ -63,6 +95,7 @@
     flex-shrink: 0;
     min-height: calc(var(--topbar-height) + var(--safe-top));
     padding: var(--safe-top) max(var(--space-3), var(--safe-right)) 0 max(var(--space-3), var(--safe-left));
+    overflow: hidden;
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
   }
@@ -79,12 +112,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--touch-target);
-    height: var(--touch-target);
+    width: 44px;
+    height: 44px;
     color: var(--color-text-muted);
     border-radius: var(--radius-md);
   }
-  .searchLink:hover {
+  .searchLink:active {
     background: var(--color-surface-alt);
   }
   .sidebar {
@@ -104,14 +137,6 @@
     transform: translateX(0);
     visibility: visible;
     transition-delay: 0s;
-  }
-  .backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: calc(var(--z-sidebar) - 1);
-    background: var(--color-overlay);
-    animation: fade var(--duration) var(--ease);
   }
 }
 @keyframes fade {

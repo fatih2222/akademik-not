@@ -1,4 +1,4 @@
-import type { Collection, Deletion, DeletionTable, Note, PdfPageText, Source } from '../../data/types'
+import type { Collection, Concept, Deletion, DeletionTable, Note, PdfPageText, Source } from '../../data/types'
 import type { DecodedBackup, DecodedCover, DecodedPdfFile } from './format'
 import type { ReferenceReport } from './references'
 
@@ -13,6 +13,8 @@ export interface LocalSummary {
   covers?: { sourceId: string; updatedAt: number }[]
   /** Local tombstones. */
   deletions?: Deletion[]
+  /** Local concept pages. */
+  concepts?: { tag: string; updatedAt: number }[]
 }
 
 export interface MergeStat {
@@ -30,6 +32,7 @@ export interface MergeResult {
   pdfPageTexts: MergeStat
   covers: MergeStat
   deletions: MergeStat
+  concepts?: MergeStat
   /** Incoming notes whose sourceId was reset to null. */
   danglingFixed: number
   /** Incoming pdf records without blob that could not be imported (no local blob either). */
@@ -51,6 +54,8 @@ export interface MergePlan {
   pdfPageTextsAdd: PdfPageText[]
   coversPut: (DecodedCover & { blob: Blob })[]
   deletionsPut: Deletion[]
+  /** Incoming concepts that are new or newer than the local one. */
+  conceptsPut: Concept[]
   sourcesDelete: string[]
   notesDelete: string[]
   collectionsDelete: string[]
@@ -230,6 +235,21 @@ export function planMerge(local: LocalSummary, incoming: DecodedBackup): MergePl
   }
   const coversDelete = localCovers.map((c) => c.sourceId).filter((id) => removedSources.has(id))
 
+  /* ---- concepts: newer updatedAt wins ---- */
+  const conceptLocal = new Map((local.concepts ?? []).map((c) => [c.tag, c.updatedAt]))
+  const conceptStat = stat()
+  const conceptsPut: Concept[] = []
+  for (const c of incoming.concepts) {
+    const l = conceptLocal.get(c.tag)
+    if (l === undefined) {
+      conceptsPut.push(c)
+      conceptStat.added++
+    } else if (c.updatedAt > l) {
+      conceptsPut.push(c)
+      conceptStat.updated++
+    } else conceptStat.kept++
+  }
+
   return {
     sourcesPut: src.put,
     notesPut,
@@ -238,6 +258,7 @@ export function planMerge(local: LocalSummary, incoming: DecodedBackup): MergePl
     pdfPageTextsAdd,
     coversPut,
     deletionsPut,
+    conceptsPut,
     sourcesDelete,
     notesDelete,
     collectionsDelete,
@@ -252,6 +273,7 @@ export function planMerge(local: LocalSummary, incoming: DecodedBackup): MergePl
       pdfPageTexts: txtStat,
       covers: coverStat,
       deletions: delStat,
+      concepts: conceptStat,
       danglingFixed,
       pdfSkippedNoBlob,
       removedLocally: {

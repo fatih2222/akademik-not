@@ -1,0 +1,1 @@
+export { OcrCaptureDialog } from './OcrCaptureDialog'

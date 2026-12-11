@@ -115,6 +115,8 @@ export interface Note {
   pdfAnchor?: PdfAnchor
   createdAt: number
   updatedAt: number
+  /** v3: ids of notes this note links to (derived from `content`, multiEntry-indexed for backlinks). */
+  linkedNoteIds?: string[]
   /** v2 */
   pinned?: boolean
   /** Trash (v2): set when soft-deleted. null/undefined = alive. */
@@ -155,6 +157,13 @@ export interface PdfPageText {
 export interface CoverRecord {
   sourceId: string
   blob: Blob
+  updatedAt: number
+}
+
+/** v3: concept page of a tag (short definition). Primary key is the tag string. */
+export interface Concept {
+  tag: string
+  description: string
   updatedAt: number
 }
 

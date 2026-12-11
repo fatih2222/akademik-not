@@ -1,6 +1,7 @@
 import { db as defaultDb } from '../../data/db'
 import type { AkademikNotDB } from '../../data/db'
-import type { CoverRecord, PdfFile } from '../../data/types'
+import { extractLinkedNoteIds } from '../../data/noteLinks'
+import type { CoverRecord, Note, PdfFile } from '../../data/types'
 import {
   BACKUP_APP,
   BACKUP_JSON_FORMAT_VERSION,
@@ -42,8 +43,15 @@ const COVER_MIME = 'image/jpeg'
 const BATCH_BYTES = 48 * 1024 * 1024
 const BATCH_ROWS = 12
 
+/** Old backups carry no `linkedNoteIds`: derive them from the content. */
+function withLinks(n: Note): Note {
+  if (n.linkedNoteIds) return n
+  const ids = extractLinkedNoteIds(n.content)
+  return ids.length ? { ...n, linkedNoteIds: ids } : n
+}
+
 function allTables(db: AkademikNotDB) {
-  return [db.sources, db.notes, db.collections, db.pdfFiles, db.pdfPageTexts, db.covers, db.deletions]
+  return [db.sources, db.notes, db.collections, db.pdfFiles, db.pdfPageTexts, db.covers, db.deletions, db.concepts]
 }
 
 async function readSnapshot(db: AkademikNotDB): Promise<BackupSnapshot> {
@@ -56,6 +64,7 @@ async function readSnapshot(db: AkademikNotDB): Promise<BackupSnapshot> {
     pdfPageTexts: await db.pdfPageTexts.toArray(),
     covers: await db.covers.toArray(),
     deletions: await db.deletions.toArray(),
+    concepts: await db.concepts.toArray(),
   }))
 }
 
@@ -68,6 +77,7 @@ function countsOf(snap: BackupSnapshot): BackupCounts {
     pdfPageTexts: snap.pdfPageTexts.length,
     covers: snap.covers.length,
     deletions: snap.deletions.length,
+    concepts: snap.concepts.length,
   }
 }
 
@@ -119,7 +129,7 @@ export async function createBackup(opts: ExportOptions, db: AkademikNotDB = defa
     parts.push((i ? ',' : '') + JSON.stringify(rec))
     opts.onProgress?.(++done, total, 'cover')
   }
-  parts.push(`],"deletions":${JSON.stringify(snap.deletions)}}}`)
+  parts.push(`],"deletions":${JSON.stringify(snap.deletions)},"concepts":${JSON.stringify(snap.concepts)}}}`)
   opts.onProgress?.(total, total, 'finish')
   return { blob: new Blob(parts, { type: 'application/json' }), counts, exportedAt, format }
 }
@@ -263,7 +273,8 @@ export async function restoreBackupWithReport(
 
     await Promise.all(allTables(db).map((t) => t.clear()))
     await db.sources.bulkAdd(fixed.sources)
-    await db.notes.bulkAdd(fixed.notes)
+    await db.notes.bulkAdd(fixed.notes.map(withLinks))
+    await db.concepts.bulkAdd(data.concepts)
     await db.collections.bulkAdd(fixed.collections)
     await db.deletions.bulkAdd(data.deletions)
     for (let i = 0; i < fixed.pdfPageTexts.length; i += 2000) await db.pdfPageTexts.bulkAdd(fixed.pdfPageTexts.slice(i, i + 2000))
@@ -286,7 +297,7 @@ export async function restoreBackup(data: DecodedBackup, db: AkademikNotDB = def
  */
 export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defaultDb, opts: RestoreOptions = {}): Promise<MergeResult> {
   return db.transaction('rw', allTables(db), async () => {
-    const [sources, notes, collectionIds, pdfFileIds, pdfPageTextIds, covers, deletions] = await Promise.all([
+    const [sources, notes, collectionIds, pdfFileIds, pdfPageTextIds, covers, deletions, concepts] = await Promise.all([
       db.sources.toCollection().toArray(),
       db.notes.toCollection().toArray(),
       db.collections.toCollection().primaryKeys(),
@@ -294,6 +305,7 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
       db.pdfPageTexts.toCollection().primaryKeys(),
       db.covers.toCollection().toArray(),
       db.deletions.toCollection().toArray(),
+      db.concepts.toCollection().toArray(),
     ])
     const plan = planMerge(
       {
@@ -304,6 +316,7 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
         pdfPageTextIds,
         covers: covers.map((c) => ({ sourceId: c.sourceId, updatedAt: c.updatedAt })),
         deletions,
+        concepts: concepts.map((c) => ({ tag: c.tag, updatedAt: c.updatedAt })),
       },
       data,
     )
@@ -348,7 +361,8 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
         })
     }
     await db.sources.bulkPut(fixed.sources)
-    await db.notes.bulkPut(fixed.notes)
+    await db.notes.bulkPut(fixed.notes.map(withLinks))
+    await db.concepts.bulkPut(plan.conceptsPut)
     await db.collections.bulkAdd(fixed.collections)
     for (let i = 0; i < fixed.pdfPageTexts.length; i += 2000) await db.pdfPageTexts.bulkAdd(fixed.pdfPageTexts.slice(i, i + 2000))
     await db.deletions.bulkPut(plan.deletionsPut)

@@ -25,6 +25,7 @@ export {
   MoreHorizontal as MoreIcon,
   Minus as DividerIcon,
   Pilcrow as ParagraphIcon,
+  Plus as PlusIcon,
   Quote as QuoteIcon,
   Redo2 as RedoIcon,
   Rows2 as RowIcon,

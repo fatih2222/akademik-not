@@ -434,3 +434,25 @@
     print-color-adjust: exact;
   }
 }
+
+/* ---- Note links ([[...]]) ---- */
+.noteLink {
+  display: inline;
+  padding: 0 var(--space-1);
+  font-weight: 500;
+  color: var(--color-primary);
+  text-decoration: none;
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.noteLink:hover {
+  text-decoration: underline;
+}
+
+.noteLinkMissing {
+  color: var(--color-text-subtle);
+  text-decoration: line-through;
+  background: var(--color-surface-sunken);
+}

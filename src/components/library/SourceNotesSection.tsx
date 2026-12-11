@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { Camera } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   NOTE_KINDS,
@@ -11,6 +12,7 @@ import {
   type Source,
 } from '../../data'
 import { formatCitation } from '../../features/citation'
+import { OcrCaptureDialog } from '../../features/ocr'
 import { formatPages, snippet } from '../../lib/format'
 import {
   Badge,
@@ -51,6 +53,7 @@ function QuickAdd({ source }: { source: Source }) {
   const [text, setText] = useState('')
   const [errors, setErrors] = useState<{ page?: string; text?: string }>({})
   const [busy, setBusy] = useState(false)
+  const [ocrOpen, setOcrOpen] = useState(false)
 
   function validate(requireText: boolean) {
     const found: { page?: string; text?: string } = {}
@@ -133,6 +136,21 @@ function QuickAdd({ source }: { source: Source }) {
             }}
           />
         </Field>
+        <div>
+          <Button size="sm" icon={<Camera size={16} />} onClick={() => setOcrOpen(true)}>
+            Fotoğraftan
+          </Button>
+        </div>
+        <OcrCaptureDialog
+          open={ocrOpen}
+          onClose={() => setOcrOpen(false)}
+          onUse={(t) => {
+            setText((prev) => (prev.trim() ? prev.trimEnd() + '\n\n' + t : t))
+            setKind('quote')
+            setOcrOpen(false)
+            textRef.current?.focus()
+          }}
+        />
         <div className={styles.quickActions}>
           <Button type="submit" variant="primary" loading={busy}>
             Notu ekle

@@ -1,4 +1,4 @@
-import type { Collection, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source } from '../../data/types'
+import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source } from '../../data/types'
 import { NOTE_KINDS, READING_STATUSES, SOURCE_TYPES } from '../../data/types'
 
 export const BACKUP_APP = 'akademik-not'
@@ -40,6 +40,8 @@ export interface BackupCounts {
   pdfPageTexts: number
   covers: number
   deletions: number
+  /** v3 data model; absent in older files. */
+  concepts?: number
 }
 
 export interface BackupData {
@@ -51,6 +53,8 @@ export interface BackupData {
   /** v2; absent in v1 files. */
   covers?: BackupCover[]
   deletions?: Deletion[]
+  /** Concept pages (tag definitions); absent in older files. */
+  concepts?: Concept[]
 }
 
 export interface BackupFile {
@@ -77,6 +81,7 @@ export interface DecodedBackup {
   pdfPageTexts: PdfPageText[]
   covers: DecodedCover[]
   deletions: Deletion[]
+  concepts: Concept[]
   /** Format version of the file this was decoded from. */
   formatVersion: number
   /** Whether the source file was a ZIP (blobs are slices of the original file) or JSON. */
@@ -204,6 +209,7 @@ function checkNote(r: Rec, bad: (m: string) => void) {
   if (r.pageEnd !== undefined && !isNum(r.pageEnd)) bad('pageEnd sayı olmalı')
   if (!isStrArr(r.tags)) bad('tags metin listesi olmalı')
   if (!isStrArr(r.collectionIds)) bad('collectionIds metin listesi olmalı')
+  if (r.linkedNoteIds !== undefined && !isStrArr(r.linkedNoteIds)) bad('linkedNoteIds metin listesi olmalı')
   if (r.pdfAnchor !== undefined && !checkAnchor(r.pdfAnchor)) bad('pdfAnchor geçersiz')
   if (!isNum(r.createdAt)) bad('createdAt sayı olmalı')
   if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
@@ -256,6 +262,12 @@ function checkDeletion(r: Rec, bad: (m: string) => void) {
   if (!isNum(r.deletedAt)) bad('deletedAt sayı olmalı')
 }
 
+function checkConcept(r: Rec, bad: (m: string) => void) {
+  if (!isStr(r.tag) || !r.tag) bad('tag eksik veya geçersiz')
+  if (!isStr(r.description)) bad('description metin olmalı')
+  if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
+}
+
 const TABLES: {
   key: keyof BackupData
   label: string
@@ -271,6 +283,7 @@ const TABLES: {
   { key: 'pdfPageTexts', label: 'PDF sayfa metni', check: checkPageText },
   { key: 'covers', label: 'Kapak', check: checkCover, optional: true, idKey: 'sourceId' },
   { key: 'deletions', label: 'Silinme kaydı', check: checkDeletion, optional: true },
+  { key: 'concepts', label: 'Kavram', check: checkConcept, optional: true, idKey: 'tag' },
 ]
 
 /**
@@ -341,6 +354,7 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
   const d = file.data
   const covers = d.covers ?? []
   const deletions = d.deletions ?? []
+  const concepts = d.concepts ?? []
   return {
     container: 'json',
     formatVersion: file.formatVersion,
@@ -354,6 +368,7 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
       pdfPageTexts: d.pdfPageTexts.length,
       covers: covers.length,
       deletions: deletions.length,
+      concepts: concepts.length,
     },
     sources: d.sources,
     notes: d.notes,
@@ -368,6 +383,7 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
       return blobBase64 !== undefined ? { ...meta, blob: base64ToBlob(blobBase64, mimeType) } : { ...meta }
     }),
     deletions,
+    concepts,
   }
 }
 

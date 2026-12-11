@@ -64,7 +64,7 @@ describe('ZIP backup (format v3)', () => {
       [
         'manifest.json',
         'data/sources.json', 'data/notes.json', 'data/collections.json', 'data/pdfFiles.json',
-        'data/pdfPageTexts.json', 'data/covers.json', 'data/deletions.json',
+        'data/pdfPageTexts.json', 'data/covers.json', 'data/deletions.json', 'data/concepts.json',
         'files/pdf/f1.pdf', 'files/covers/s1.png',
       ].sort(),
     )

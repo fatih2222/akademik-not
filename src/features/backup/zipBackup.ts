@@ -9,12 +9,13 @@
  *   data/pdfPageTexts.json        PdfPageText[]
  *   data/covers.json              { sourceId, updatedAt, mimeType, path? }[]
  *   data/deletions.json           Deletion[]
+ *   data/concepts.json            Concept[]   (optional; absent in older archives)
  *   files/pdf/<id>.pdf            raw PDF bytes   (only when includesFiles)
  *   files/covers/<sourceId>.<ext> raw cover image (only when includesFiles)
  *
  * `path` in the data files points at the entry inside the archive. All text entries are UTF-8 JSON.
  */
-import type { Collection, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source } from '../../data/types'
+import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source } from '../../data/types'
 import {
   BACKUP_APP,
   BACKUP_FORMAT_VERSION,
@@ -41,11 +42,12 @@ export interface BackupSnapshot {
   pdfPageTexts: PdfPageText[]
   covers: CoverRecord[]
   deletions: Deletion[]
+  concepts: Concept[]
 }
 
 const PDF_MIME = 'application/pdf'
 const COVER_MIME = 'image/jpeg'
-const DATA_FILES = ['sources', 'notes', 'collections', 'pdfFiles', 'pdfPageTexts', 'covers', 'deletions'] as const
+const DATA_FILES = ['sources', 'notes', 'collections', 'pdfFiles', 'pdfPageTexts', 'covers', 'deletions', 'concepts'] as const
 
 const COVER_EXT: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -124,6 +126,7 @@ export async function writeZipBackup(
     pdfPageTexts: snap.pdfPageTexts,
     covers: coverMeta,
     deletions: snap.deletions,
+    concepts: snap.concepts,
   }
   for (const name of DATA_FILES) {
     await zip.addText(`data/${name}.json`, JSON.stringify(tables[name]))
@@ -192,6 +195,7 @@ export async function readZipBackup(
       pdfPageTexts: await readJson(zip, 'data/pdfPageTexts.json'),
       covers: await readJson(zip, 'data/covers.json', true),
       deletions: await readJson(zip, 'data/deletions.json', true),
+      concepts: await readJson(zip, 'data/concepts.json', true),
     }
     const validated = validateBackup({
       app: m.app,
@@ -205,6 +209,7 @@ export async function readZipBackup(
     const d = validated.data
     const covers = d.covers ?? []
     const deletions = d.deletions ?? []
+    const concepts = d.concepts ?? []
     const counts: BackupCounts = {
       sources: d.sources.length,
       notes: d.notes.length,
@@ -213,6 +218,7 @@ export async function readZipBackup(
       pdfPageTexts: d.pdfPageTexts.length,
       covers: covers.length,
       deletions: deletions.length,
+      concepts: concepts.length,
     }
     const declared = m.counts as Partial<BackupCounts> | undefined
     for (const k of Object.keys(counts) as (keyof BackupCounts)[]) {
@@ -274,6 +280,7 @@ export async function readZipBackup(
       pdfPageTexts: d.pdfPageTexts,
       covers: decodedCovers,
       deletions,
+      concepts,
     }
   } catch (e) {
     if (e instanceof ZipError) throw new BackupValidationError([e.message])

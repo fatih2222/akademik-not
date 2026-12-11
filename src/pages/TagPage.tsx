@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { NoteList } from '../components/NoteList'
 import { renameTag, useTagData } from '../components/notes/noteData'
@@ -20,7 +21,8 @@ import {
   usePrompt,
   useToast,
 } from '../components/ui'
-import { createNote } from '../data'
+import { createNote, useSources } from '../data'
+import { ConceptDescription } from '../features/editor'
 import styles from './TagPage.module.css'
 
 export function TagPage() {
@@ -34,8 +36,21 @@ export function TagPage() {
   const confirm = useConfirm()
   const prompt = usePrompt()
 
+  const allSources = useSources()
+  // Sources carrying the tag plus the sources that the tagged notes belong to.
+  const relatedSources = useMemo(() => {
+    if (!data) return []
+    const byId = new Map(data.sources.map((s) => [s.id, s]))
+    const lookup = new Map((allSources ?? []).map((s) => [s.id, s]))
+    for (const n of data.notes) {
+      const s = n.sourceId ? lookup.get(n.sourceId) : undefined
+      if (s && !byId.has(s.id)) byId.set(s.id, s)
+    }
+    return [...byId.values()]
+  }, [data, allSources])
+
   const noteCount = data?.notes.length ?? 0
-  const sourceCount = data?.sources.length ?? 0
+  const sourceCount = relatedSources.length
 
   async function rename() {
     if (!data) return
@@ -96,6 +111,8 @@ export function TagPage() {
         }
       />
 
+      <ConceptDescription key={tag} tag={tag} />
+
       {data === undefined ? (
         <Skeleton height={96} />
       ) : noteCount === 0 && sourceCount === 0 ? (
@@ -114,7 +131,7 @@ export function TagPage() {
           {sourceCount > 0 && (
             <Section title="Kaynaklar">
               <Grid minItemWidth={120} gap="md" as="ul">
-                {data.sources.map((s) => (
+                {relatedSources.map((s) => (
                   <li key={s.id}>
                     <Link to={`/sources/${s.id}`} className={styles.book}>
                       <SourceCover source={s} size="md" />

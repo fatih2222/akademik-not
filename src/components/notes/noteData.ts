@@ -136,7 +136,16 @@ export async function addTagsToNotes(ids: string[], tags: string[]): Promise<voi
 export async function renameTag(from: string[], to: string): Promise<void> {
   const now = Date.now()
   const replace = (tags: string[]) => dedupeTags(tags.map((t) => (from.some((f) => sameTag(f, t)) ? to : t)))
-  await db.transaction('rw', [db.notes, db.sources], async () => {
+  await db.transaction('rw', [db.notes, db.sources, db.concepts], async () => {
+    // Carry concept descriptions over to the new tag (keep an existing one on the target).
+    const target = await db.concepts.get(to)
+    for (const f of from) {
+      if (f === to) continue
+      const c = await db.concepts.get(f)
+      if (!c) continue
+      if (!target?.description?.trim()) await db.concepts.put({ ...c, tag: to, updatedAt: now })
+      await db.concepts.delete(f)
+    }
     await db.notes
       .where('tags')
       .anyOf(from)

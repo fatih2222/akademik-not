@@ -26,11 +26,12 @@ import {
   type BreadcrumbItem,
   type MenuItem,
 } from '../components/ui'
-import { NoteEditor } from '../features/editor'
+import { Backlinks, NoteEditor } from '../features/editor'
 import {
   createNote,
   db,
   discardNoteIfEmpty,
+  extractLinkedNoteIds,
   getNote,
   restoreNote,
   togglePinNote,
@@ -365,12 +366,15 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
           )}
           <NoteEditor
             value={initial.content}
+            noteId={noteId}
             placeholder="Notunuzu buraya yazın…"
             onChange={(content, plainText) => {
               latest.current = { ...latest.current, content, plainText }
-              save({ content, plainText })
+              save({ content, plainText, linkedNoteIds: extractLinkedNoteIds(content) })
             }}
           />
+
+          <Backlinks noteId={noteId} />
 
           {nav && (
             <nav className={styles.siblings} aria-label="Aynı kaynağın notları">

@@ -62,8 +62,9 @@ interface Source { id; type; title; authors: string[]; year?; publisher?; isbn?;
 type NoteKind = 'quote' | 'thought' | 'summary' | 'free'   // labels: Alıntı, Düşünce, Özet, Serbest
 interface PdfAnchor { page; rects: {x;y;w;h}[] /* normalized 0..1 */; selectedText; color }
 interface Note { id; sourceId: string | null; kind; title; content: unknown; plainText; pageStart?; pageEnd?; tags; collectionIds; pdfAnchor?;
-  createdAt; updatedAt; pinned?; deletedAt?: number | null; trashedWithSourceId?: string; detachedFromSourceId?: string }
+  createdAt; updatedAt; linkedNoteIds?: string[] /* v3, derived from content */; pinned?; deletedAt?: number | null; trashedWithSourceId?: string; detachedFromSourceId?: string }
 interface Collection { id; name; color; parentId: string | null; createdAt }
+interface Concept { tag /* primary key */; description; updatedAt }   // v3: concept page of a tag
 interface PdfFile { id; name; size; blob: Blob; pageCount?; createdAt }
 interface PdfPageText { id /* `${fileId}:${page}` */; fileId; page; text }
 interface CoverRecord { sourceId /* primary key */; blob: Blob; updatedAt }          // covers live outside `sources` to keep lists light
@@ -71,21 +72,30 @@ interface Deletion { id /* `${table}:${recordId}` */; table: 'notes'|'sources'|'
 ```
 Also exports `NOTE_KIND_LABELS`, `SOURCE_TYPE_LABELS`, `READING_STATUS_LABELS`, `NOTE_KINDS`, `SOURCE_TYPES`, `READING_STATUSES`.
 
-### Dexie schema (`src/data/db.ts`, DB name `akademik-not`, version 2)
+### Dexie schema (`src/data/db.ts`, DB name `akademik-not`, version 3)
 
 | table | indexes |
 | --- | --- |
-| notes | `id, sourceId, kind, *tags, *collectionIds, createdAt, updatedAt, deletedAt` |
+| notes | `id, sourceId, kind, *tags, *collectionIds, createdAt, updatedAt, deletedAt, *linkedNoteIds` |
 | sources | `id, type, title, *authors, *tags, *collectionIds, updatedAt, status, deletedAt` |
 | collections | `id, name, parentId` |
 | pdfFiles | `id, name` |
 | pdfPageTexts | `id, fileId, page` |
 | covers | `sourceId` |
 | deletions | `id, table, deletedAt` |
+| concepts | `tag, updatedAt` |
 
 Booleans (`favorite`, `pinned`) are not indexable: filter in JS. `deletedAt: null` rows are simply absent from the `deletedAt` index, so `where('deletedAt').above(0)` lists the trash.
 
-**Migration v1 -> v2** (`.upgrade()`): sources get `status:'to-read', favorite:false, hasCover:false, coverColor (from title), deletedAt:null`; notes get `pinned:false, deletedAt:null`. `updatedAt` is NOT bumped (no cross-device churn). All v1 data is kept as is. Schema changes require a new `db.version(n)` (only the data owner does that); always keep old versions declared.
+**Migration v1 -> v2** (`.upgrade()`): sources get `status:'to-read', favorite:false, hasCover:false, coverColor (from title), deletedAt:null`; notes get `pinned:false, deletedAt:null`. `updatedAt` is NOT bumped (no cross-device churn). All v1 data is kept as is. **Migration v2 -> v3**: notes get `linkedNoteIds` (from `extractLinkedNoteIds(content)`, `updatedAt` not bumped); new `concepts` table.
+
+### Note links & concepts
+
+- Editor node `noteLink` (`attrs: { noteId, label }`, plain text `[[label]]`); typed via `[[` (picker in `features/editor/NoteLinkMenu.tsx`, includes "Yeni not oluştur"). Click navigates to `/notes/:id`; trashed/missing targets render struck through.
+- `extractLinkedNoteIds(content)` (`data/noteLinks.ts`) is applied by `createNote`/`updateNote` (when `content` is patched) and by NotePage's save patch. `listBacklinks`/`useBacklinks(noteId)` = non-trashed notes whose `linkedNoteIds` contain the id. NotePage shows them via `Backlinks` (hidden when none).
+- Concept pages: `getConcept`/`useConcept(tag)`, `setConceptDescription(tag, text)`; TagPage renders `ConceptDescription` (autosaved). Backups carry `concepts` (optional; merge: newer `updatedAt` wins); `linkedNoteIds` is re-derived on import when missing.
+
+Schema changes require a new `db.version(n)` (only the data owner does that); always keep old versions declared.
 
 ### Trash, tombstones, empty notes
 

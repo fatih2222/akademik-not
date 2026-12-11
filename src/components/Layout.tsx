@@ -5,10 +5,29 @@ import { IconButton, MenuIcon, SearchIcon } from './ui'
 import { Sidebar } from './Sidebar'
 import { ErrorBoundary } from './shell/ErrorBoundary'
 import { UpdatePrompt } from './shell/UpdatePrompt'
+import { useViewportMode } from './shell/useViewportMode'
 import { useEditorShortcutShield, useMainScroll, useStartupTasks } from './shell/useShell'
 import styles from './Layout.module.css'
 
 const COLLAPSED_KEY = 'akademik-not:sidebar-collapsed'
+// Tablet range (768-1100px): the rail is the default; this remembers an explicit "expanded" choice.
+const RAIL_OPEN_KEY = 'akademik-not:sidebar-rail-open'
+
+function readFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeFlag(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? '1' : '0')
+  } catch {
+    /* ignore */
+  }
+}
 
 const TITLES: Array<[string, string]> = [
   ['/sources', 'Kitaplık'],
@@ -36,13 +55,9 @@ function pageTitle(pathname: string): string {
 
 export function Layout() {
   const [drawer, setDrawer] = useState(false)
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(COLLAPSED_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
+  const [wideCollapsed, setWideCollapsed] = useState(() => readFlag(COLLAPSED_KEY))
+  const [railOpen, setRailOpen] = useState(() => readFlag(RAIL_OPEN_KEY))
+  const mode = useViewportMode()
   const { pathname } = useLocation()
   const menuBtn = useRef<HTMLButtonElement>(null)
   const sidebarRef = useRef<HTMLElement>(null)
@@ -57,16 +72,24 @@ export function Layout() {
     document.title = title === 'Akademik Not' ? title : `${title} · Akademik Not`
   }, [title])
 
+  const collapsed = mode === 'wide' ? wideCollapsed : mode === 'mid' ? !railOpen : false
+  // Expanded sidebar floats over the content in the tablet range (no layout jump).
+  const overlay = mode === 'mid' && railOpen
+  const drawerOpen = drawer && mode === 'narrow'
+
   const toggleCollapsed = useCallback(() => {
-    setCollapsed((c) => {
-      try {
-        localStorage.setItem(COLLAPSED_KEY, c ? '0' : '1')
-      } catch {
-        /* ignore */
-      }
-      return !c
-    })
-  }, [])
+    if (mode === 'wide') {
+      setWideCollapsed((c) => {
+        writeFlag(COLLAPSED_KEY, !c)
+        return !c
+      })
+    } else {
+      setRailOpen((o) => {
+        writeFlag(RAIL_OPEN_KEY, !o)
+        return !o
+      })
+    }
+  }, [mode])
 
   const closeDrawer = useCallback(() => {
     setDrawer(false)
@@ -75,15 +98,15 @@ export function Layout() {
 
   // Esc closes the drawer; focus moves into it when it opens.
   useEffect(() => {
-    if (!drawer) return
+    if (!drawerOpen) return
     sidebarRef.current?.querySelector<HTMLElement>('a, button')?.focus()
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeDrawer()
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [drawer, closeDrawer])
+  }, [drawerOpen, closeDrawer])
 
   return (
-    <div className={styles.shell} data-collapsed={collapsed} data-drawer={drawer}>
+    <div className={styles.shell} data-collapsed={collapsed} data-drawer={drawerOpen} data-mode={mode} data-overlay={overlay}>
       <a href="#main" className={styles.skip}>
         İçeriğe geç
       </a>
@@ -92,19 +115,22 @@ export function Layout() {
         className={styles.sidebar}
         onClick={(e) => {
           // Close the mobile drawer after choosing a destination.
-          if (drawer && (e.target as HTMLElement).closest('a, [data-quick]')) setDrawer(false)
+          if (!(e.target as HTMLElement).closest('a, [data-quick]')) return
+          if (drawerOpen) setDrawer(false)
+          else if (overlay) toggleCollapsed()
         }}
       >
-        <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onCloseDrawer={drawer ? closeDrawer : undefined} />
+        <Sidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onCloseDrawer={drawerOpen ? closeDrawer : undefined} />
       </aside>
-      {drawer && <div className={styles.backdrop} onClick={closeDrawer} aria-hidden="true" />}
+      {drawerOpen && <div className={styles.backdrop} onClick={closeDrawer} aria-hidden="true" />}
+      {overlay && <div className={styles.backdrop} onClick={toggleCollapsed} aria-hidden="true" />}
       <div className={styles.column}>
         <header className={styles.topbar}>
           <IconButton
             ref={menuBtn}
             label="Menüyü aç"
             icon={<MenuIcon size={22} />}
-            aria-expanded={drawer}
+            aria-expanded={drawerOpen}
             onClick={() => setDrawer(true)}
           />
           <strong className={styles.title}>{title}</strong>
@@ -112,7 +138,7 @@ export function Layout() {
             <SearchIcon size={20} aria-hidden="true" />
           </Link>
         </header>
-        <main ref={mainRef} id="main" className={styles.main} tabIndex={-1} inert={drawer || undefined}>
+        <main ref={mainRef} id="main" className={styles.main} tabIndex={-1} inert={drawerOpen || overlay || undefined}>
           {/* Keyed by path: a crashed page recovers when the user navigates elsewhere. */}
           <ErrorBoundary key={pathname} inline>
             <Outlet />

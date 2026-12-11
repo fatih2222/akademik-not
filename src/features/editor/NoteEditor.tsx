@@ -8,11 +8,14 @@ import Highlight from '@tiptap/extension-highlight'
 import TextAlign from '@tiptap/extension-text-align'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { useNavigate } from 'react-router-dom'
 import { Icon, IconButton, usePrompt } from '../../components/ui'
 import { toEditorDoc } from './content'
 import { BoldIcon, FocusIcon, HighlightIcon, ItalicIcon, LinkIcon } from './editorIcons'
 import { EditorToolbar } from './EditorToolbar'
 import { normalizeLinkUrl } from './linkUrl'
+import { NoteLink } from './noteLink'
+import { NoteLinkMenu } from './NoteLinkMenu'
 import { PageQuote, parsePageNumber } from './pageQuote'
 import { SlashMenu } from './SlashMenu'
 import { keepSelection, MOD } from './toolbarUtils'
@@ -22,6 +25,8 @@ export interface NoteEditorProps {
   value: unknown
   onChange: (value: unknown, plainText: string) => void
   placeholder?: string
+  /** Id of the note being edited; excluded from the `[[` suggestions. */
+  noteId?: string
 }
 
 const FOCUS_KEY = 'akademik-not:editor-focus'
@@ -38,8 +43,10 @@ function readFocusMode(): boolean {
   }
 }
 
-export function NoteEditor({ value, onChange, placeholder }: NoteEditorProps) {
+export function NoteEditor({ value, onChange, placeholder, noteId }: NoteEditorProps) {
   const prompt = usePrompt()
+  const navigate = useNavigate()
+  const navigateRef = useRef(navigate)
   const onChangeRef = useRef(onChange)
   const editorRef = useRef<Editor | null>(null)
   const promptRef = useRef(prompt)
@@ -47,12 +54,14 @@ export function NoteEditor({ value, onChange, placeholder }: NoteEditorProps) {
   const timer = useRef<number | undefined>(undefined)
   const linkRef = useRef<() => void>(() => undefined)
   const slashKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false)
+  const linkKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false)
   const [focusMode, setFocusMode] = useState(readFocusMode)
 
   useEffect(() => {
     onChangeRef.current = onChange
     promptRef.current = prompt
-  }, [onChange, prompt])
+    navigateRef.current = navigate
+  }, [onChange, prompt, navigate])
 
   /** Emit the current document if there are unreported changes. */
   const flush = useCallback(() => {
@@ -139,12 +148,17 @@ export function NoteEditor({ value, onChange, placeholder }: NoteEditorProps) {
       TaskList,
       TaskItem.configure({ nested: true }),
       PageQuote,
+      NoteLink.configure({
+        onNavigate: (id) => navigateRef.current(`/notes/${id}`),
+        className: styles.noteLink,
+        missingClassName: styles.noteLinkMissing,
+      }),
     ],
     content: toEditorDoc(value),
     immediatelyRender: false,
     editorProps: {
       attributes: { lang: 'tr', spellcheck: 'true', 'aria-label': 'Not içeriği' },
-      handleKeyDown: (_view, event) => slashKeyRef.current(event),
+      handleKeyDown: (_view, event) => linkKeyRef.current(event) || slashKeyRef.current(event),
       handleDOMEvents: {
         // Ctrl/Cmd+K belongs to the editor (insert link): never let the global search shortcut see it.
         keydown: (_view, event) => {
@@ -204,6 +218,7 @@ export function NoteEditor({ value, onChange, placeholder }: NoteEditorProps) {
       <EditorToolbar editor={editor} onLink={() => void editLink()} onEditPageQuote={() => void askPageNumber()} />
       <EditorContent editor={editor} className={styles.content} />
       <BubbleBar editor={editor} onLink={() => void editLink()} />
+      <NoteLinkMenu editor={editor} noteId={noteId} keyHandlerRef={linkKeyRef} />
       <SlashMenu editor={editor} keyHandlerRef={slashKeyRef} onPageQuote={() => void askPageNumber()} />
       <EditorFooter editor={editor} focusMode={focusMode} onToggleFocus={toggleFocus} />
     </div>

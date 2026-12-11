@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ExportDialog } from '../features/export'
 import { CitationCard } from '../components/library/CitationCard'
 import { CoverDialog } from '../components/library/CoverDialog'
 import { PdfIndexNotice } from '../components/library/PdfIndexNotice'
@@ -13,6 +14,7 @@ import {
   ButtonLink,
   Button,
   Chip,
+  DownloadIcon,
   DropdownMenu,
   EditIcon,
   EmptyState,
@@ -52,6 +54,23 @@ export function SourceDetailPage() {
   const [editing, setEditing] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
   const [trashOpen, setTrashOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const bookTitle = source?.title
+
+  // Layout sets the generic title on mount/route change and runs after this effect, so the
+  // book title is applied on the next tick; the previous title is restored on unmount.
+  useEffect(() => {
+    if (!bookTitle) return
+    let previous: string | null = null
+    const timer = window.setTimeout(() => {
+      previous = document.title
+      document.title = `${bookTitle} · Akademik Not`
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      if (previous !== null) document.title = previous
+    }
+  }, [bookTitle])
 
   if (source === undefined) {
     return (
@@ -147,6 +166,9 @@ export function SourceDetailPage() {
                 <Button icon={<EditIcon size={18} />} onClick={() => setEditing(true)}>
                   Düzenle
                 </Button>
+                <Button icon={<DownloadIcon size={18} />} onClick={() => setExportOpen(true)}>
+                  Dışa aktar
+                </Button>
                 <DropdownMenu
                   label="Kaynak işlemleri"
                   items={[
@@ -192,6 +214,7 @@ export function SourceDetailPage() {
       />
 
       <SourceFormDialog key={`edit-${editing}`} open={editing} source={s} onClose={() => setEditing(false)} />
+      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} scope={{ kind: 'source', sourceId: s.id }} />
       <CoverDialog source={s} open={coverOpen} onClose={() => setCoverOpen(false)} />
       <TrashSourceDialog
         open={trashOpen}

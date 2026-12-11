@@ -1,0 +1,117 @@
+.root {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.root[data-portrait='true'] {
+  flex-direction: column;
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.handle {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  cursor: col-resize;
+  touch-action: none;
+  background: var(--color-surface-alt);
+  border-left: 1px solid var(--color-border);
+  user-select: none;
+}
+.root[data-portrait='true'] .handle {
+  width: auto;
+  height: 24px;
+  cursor: row-resize;
+  border-left: 0;
+  border-top: 1px solid var(--color-border);
+}
+.handle:focus-visible {
+  outline: none;
+  box-shadow: inset var(--focus-ring);
+}
+.grip {
+  width: 4px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+}
+.root[data-portrait='true'] .grip {
+  width: 40px;
+  height: 4px;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-surface);
+  padding-right: var(--safe-right);
+}
+.root[data-portrait='true'] .panel {
+  padding-bottom: var(--safe-bottom);
+}
+
+/* ---- side note panel ---- */
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.picker {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--input-font-size, 1rem);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3);
+  overscroll-behavior: contain;
+}
+.title {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: var(--space-2);
+  padding: 0 var(--space-2);
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.title:focus {
+  outline: none;
+  border-bottom-color: var(--color-primary);
+}
+.status {
+  min-height: 1.25em;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+.empty {
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  color: var(--color-text-muted);
+}

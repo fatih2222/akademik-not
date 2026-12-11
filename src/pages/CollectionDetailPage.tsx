@@ -3,8 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { NoteList } from '../components/NoteList'
 import { ShelfDialog } from '../components/notes/ShelfDialog'
 import { SourceCover } from '../components/notes/SourceMini'
+import { ExportDialog } from '../features/export'
 import {
   Button,
+  DownloadIcon,
   EditIcon,
   EmptyState,
   Grid,
@@ -40,6 +42,7 @@ export function CollectionDetailPage() {
   const toast = useToast()
   const confirm = useConfirm()
   const [editing, setEditing] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
 
   if (collection === undefined) {
     return (
@@ -96,6 +99,9 @@ export function CollectionDetailPage() {
             <Button icon={<EditIcon size={18} />} onClick={() => setEditing(true)}>
               Düzenle
             </Button>
+            <Button icon={<DownloadIcon size={18} />} onClick={() => setExportOpen(true)}>
+              Dışa aktar
+            </Button>
             <Button variant="danger" icon={<TrashIcon size={18} />} onClick={() => void remove()}>
               Rafı sil
             </Button>
@@ -138,6 +144,8 @@ export function CollectionDetailPage() {
       <Section title="Notlar">
         <NoteList notes={notes} emptyText="Bu rafta henüz not yok." />
       </Section>
+
+      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} scope={{ kind: 'collection', collectionId: col.id }} />
 
       <ShelfDialog
         open={editing}

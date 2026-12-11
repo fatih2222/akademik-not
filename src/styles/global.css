@@ -442,3 +442,10 @@ hr {
   padding: var(--space-4);
   box-shadow: var(--shadow-sm);
 }
+
+/* Touch devices: larger minimum hit targets everywhere the kit uses --touch-target. */
+@media (pointer: coarse) {
+  :root {
+    --touch-target: 44px;
+  }
+}

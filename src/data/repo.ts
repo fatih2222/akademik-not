@@ -1,7 +1,8 @@
 import { coverColorForTitle } from './cover'
 import { db } from './db'
+import { extractLinkedNoteIds } from './noteLinks'
 import { purgeNote, purgeSource, writeTombstone } from './trash'
-import type { Collection, Note, PdfFile, Source } from './types'
+import type { Collection, Concept, Note, PdfFile, Source } from './types'
 
 const newId = () => crypto.randomUUID()
 
@@ -26,6 +27,7 @@ export async function createNote(input: NoteInput = {}): Promise<Note> {
     createdAt: now,
     updatedAt: now,
   }
+  note.linkedNoteIds = input.linkedNoteIds ?? extractLinkedNoteIds(note.content)
   await db.notes.add(note)
   return note
 }
@@ -34,7 +36,26 @@ export async function updateNote(
   id: string,
   patch: Partial<Omit<Note, 'id' | 'createdAt'>>,
 ): Promise<void> {
-  await db.notes.update(id, { ...patch, updatedAt: Date.now() })
+  const linked =
+    patch.linkedNoteIds === undefined && 'content' in patch ? { linkedNoteIds: extractLinkedNoteIds(patch.content) } : {}
+  await db.notes.update(id, { ...patch, ...linked, updatedAt: Date.now() })
+}
+
+/* ---------------------------- Links & concepts ---------------------------- */
+
+/** Non-trashed notes that link to `noteId` (newest edit first). */
+export async function listBacklinks(noteId: string): Promise<Note[]> {
+  const notes = await db.notes.where('linkedNoteIds').equals(noteId).toArray()
+  return notes.filter((n) => alive(n) && n.id !== noteId).sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+export function getConcept(tag: string): Promise<Concept | undefined> {
+  return db.concepts.get(tag)
+}
+
+/** Saves the concept definition of a tag (empty text keeps an empty record so the state merges across devices). */
+export async function setConceptDescription(tag: string, text: string): Promise<void> {
+  await db.concepts.put({ tag, description: text, updatedAt: Date.now() })
 }
 
 /** PERMANENT delete (+ tombstone). Prefer trashNote() for user-facing deletes. */
