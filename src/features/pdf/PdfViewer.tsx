@@ -35,7 +35,7 @@ import { PdfPageView } from './PdfPageView'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
 import { ChevronUpIcon, CommentHighlightIcon, FocusIcon, HighlightModeIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
 import { loadSavedView, saveView } from './savedView'
-import { markSelectingLayers, readSelection, type ReadSelection } from './selection'
+import { markSelectingLayers, placeEndOfContent, readSelection, type ReadSelection } from './selection'
 import { usePdfSearch } from './usePdfSearch'
 import styles from './PdfViewer.module.css'
 
@@ -189,6 +189,7 @@ function PdfViewerInner({
   const skipAnchorRestore = useRef(false)
   const pointerDown = useRef(false)
   const selecting = useRef<Set<Element>>(new Set())
+  const selRange = useRef<Range | null>(null)
   const numPages = doc?.numPages ?? 0
   const lastTop = useRef(0)
   const programmaticUntil = useRef(0)
@@ -386,7 +387,10 @@ function PdfViewerInner({
     let timer: number | undefined
     const onChange = () => {
       const root = rootRef.current
-      if (root) selecting.current = markSelectingLayers(root, styles.selecting, selecting.current)
+      if (root) {
+        selecting.current = markSelectingLayers(root, styles.selecting, selecting.current)
+        selRange.current = placeEndOfContent(root, styles.endOfContent, selRange.current)
+      }
       window.clearTimeout(timer)
       timer = window.setTimeout(updateSelection, 250)
     }
@@ -424,7 +428,11 @@ function PdfViewerInner({
         if (Date.now() < programmaticUntil.current) lastTop.current = top
         else if (Math.abs(d) > 14) {
           lastTop.current = top
-          if (d < 0 || top < 80) setChromeHidden(false)
+          // Never toggle the toolbar mid-selection: the layout shift moves text under the handle.
+          const selActive = window.getSelection()?.isCollapsed === false
+          if (selActive) {
+            /* keep as is */
+          } else if (d < 0 || top < 80) setChromeHidden(false)
           else if (!keepChrome.current) setChromeHidden(true)
         }
         if (window.getSelection()?.isCollapsed === false) updateSelection()

@@ -91,3 +91,38 @@ export function markSelectingLayers(root: HTMLElement, className: string, previo
   for (const el of next) el.classList.add(className)
   return next
 }
+
+/**
+ * pdf.js' selection fix: while a selection is active the "endOfContent" sentinel covers the text
+ * layer, so it must sit right after the node the user is extending (spans later in the DOM stay on
+ * top of it and remain reachable). Without this the sentinel covers all text and the selection
+ * handle gets stuck or jumps to the end of the page, especially on touch screens.
+ * Returns the range to pass back on the next call.
+ */
+export function placeEndOfContent(root: HTMLElement, endClass: string, prev: Range | null): Range | null {
+  const sel = window.getSelection()
+  const layers = root.querySelectorAll('[data-text-layer] > *')
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+    // Put every sentinel back at the end of its layer.
+    for (const layer of layers) {
+      const end = layer.querySelector(`.${CSS.escape(endClass)}`)
+      if (end && end !== layer.lastElementChild) layer.append(end)
+    }
+    return null
+  }
+  const range = sel.getRangeAt(0)
+  const modifyStart =
+    !!prev &&
+    (range.compareBoundaryPoints(Range.END_TO_END, prev) === 0 ||
+      range.compareBoundaryPoints(Range.START_TO_END, prev) === 0)
+  let anchor: Node | null = modifyStart ? range.startContainer : range.endContainer
+  if (anchor && anchor.nodeType === Node.TEXT_NODE) anchor = anchor.parentNode
+  const anchorEl = anchor instanceof Element ? anchor : null
+  const layer = anchorEl?.closest('[data-text-layer] > *')
+  if (!anchorEl || !layer || !root.contains(layer) || anchorEl === layer) return range.cloneRange()
+  const end = layer.querySelector(`.${CSS.escape(endClass)}`)
+  if (end && anchorEl !== end && anchorEl.parentElement) {
+    anchorEl.parentElement.insertBefore(end, modifyStart ? anchorEl : anchorEl.nextSibling)
+  }
+  return range.cloneRange()
+}
