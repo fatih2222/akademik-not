@@ -7,6 +7,9 @@ import { ErrorBoundary } from './components/shell/ErrorBoundary'
 import { requestPersistentStorage } from './features/backup'
 import './styles/global.css'
 import { installErrorLogger } from './components/diagnostics/errorLog'
+import { watchHardwareKeyboard } from './lib/hardwareKeyboard'
+
+watchHardwareKeyboard()
 
 installErrorLogger()
 

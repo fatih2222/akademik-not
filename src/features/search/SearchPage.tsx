@@ -29,6 +29,7 @@ import type { HitType, SearchHit, SearchResponse, SortMode } from './searchIndex
 import { SyntaxHelp } from './SyntaxHelp'
 import { buildSnippet, highlight } from './text'
 import type { Segment } from './text'
+import { hasHardwareKeyboard } from '../../lib/hardwareKeyboard'
 import styles from './SearchPage.module.css'
 
 type Tab = 'all' | HitType
@@ -236,9 +237,11 @@ export function SearchPage() {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const inputRef = useRef<HTMLInputElement>(null)
   const location = useLocation()
-  // Focus (and so raise the on-screen keyboard) only for mouse/keyboard users or when opened by the shortcut.
+  // Focus (and so raise the on-screen keyboard) only for mouse or physical-keyboard users, or when opened by the shortcut.
   const wantsFocus = useRef(
-    (location.state as { focus?: boolean } | null)?.focus === true || window.matchMedia('(pointer: fine)').matches,
+    (location.state as { focus?: boolean } | null)?.focus === true ||
+      window.matchMedia('(pointer: fine)').matches ||
+      hasHardwareKeyboard(),
   )
 
   const sources = useSources()
