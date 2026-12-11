@@ -1,13 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
-import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { EditorContent, Extension, useEditor, useEditorState } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
+import { BubbleMenu } from '@tiptap/react/menus'
 import StarterKit from '@tiptap/starter-kit'
-import { Placeholder } from '@tiptap/extensions'
+import { CharacterCount, Placeholder } from '@tiptap/extensions'
 import Highlight from '@tiptap/extension-highlight'
 import TextAlign from '@tiptap/extension-text-align'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { Icon, IconButton, usePrompt } from '../../components/ui'
 import { toEditorDoc } from './content'
+import { BoldIcon, FocusIcon, HighlightIcon, ItalicIcon, LinkIcon } from './editorIcons'
+import { EditorToolbar } from './EditorToolbar'
+import { normalizeLinkUrl } from './linkUrl'
+import { PageQuote, parsePageNumber } from './pageQuote'
+import { SlashMenu } from './SlashMenu'
+import { keepSelection, MOD } from './toolbarUtils'
 import styles from './NoteEditor.module.css'
 
 export interface NoteEditorProps {
@@ -16,178 +24,112 @@ export interface NoteEditorProps {
   placeholder?: string
 }
 
-const HIGHLIGHT_COLORS = [
-  { label: 'Sarı', color: '#fff3b0' },
-  { label: 'Yeşil', color: '#c9ecc4' },
-  { label: 'Mavi', color: '#c6e2f7' },
-  { label: 'Pembe', color: '#f7cfe0' },
-]
+const FOCUS_KEY = 'akademik-not:editor-focus'
+/** Documents larger than this (ProseMirror size) coalesce onChange so typing stays cheap. */
+const LARGE_DOC_SIZE = 20_000
+const LARGE_DOC_DELAY = 200
+const BUBBLE_HIGHLIGHT = '#fff3b0'
 
-interface BtnProps {
-  label: string
-  onClick: () => void
-  active?: boolean
-  disabled?: boolean
-  children: React.ReactNode
-}
-
-function Btn({ label, onClick, active, disabled, children }: BtnProps) {
-  return (
-    <button
-      type="button"
-      className={`${styles.btn} ${active ? styles.active : ''}`}
-      title={label}
-      aria-label={label}
-      aria-pressed={active}
-      disabled={disabled}
-      // keep editor selection when clicking toolbar
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  )
-}
-
-const Sep = () => <span className={styles.sep} role="separator" />
-
-function Toolbar({ editor }: { editor: Editor }) {
-  const s = useEditorState({
-    editor,
-    selector: ({ editor: e }) => ({
-      canUndo: e.can().undo(),
-      canRedo: e.can().redo(),
-      p: e.isActive('paragraph'),
-      h1: e.isActive('heading', { level: 1 }),
-      h2: e.isActive('heading', { level: 2 }),
-      h3: e.isActive('heading', { level: 3 }),
-      bold: e.isActive('bold'),
-      italic: e.isActive('italic'),
-      underline: e.isActive('underline'),
-      strike: e.isActive('strike'),
-      highlight: e.isActive('highlight'),
-      bullet: e.isActive('bulletList'),
-      ordered: e.isActive('orderedList'),
-      task: e.isActive('taskList'),
-      quote: e.isActive('blockquote'),
-      code: e.isActive('codeBlock'),
-      link: e.isActive('link'),
-      left: e.isActive({ textAlign: 'left' }),
-      center: e.isActive({ textAlign: 'center' }),
-      right: e.isActive({ textAlign: 'right' }),
-      justify: e.isActive({ textAlign: 'justify' }),
-      inTable: e.isActive('table'),
-    }),
-  })
-  const [hlOpen, setHlOpen] = useState(false)
-  const chain = () => editor.chain().focus()
-
-  const setLink = () => {
-    const prev = (editor.getAttributes('link').href as string | undefined) ?? ''
-    const url = window.prompt('Bağlantı adresi (boş bırakırsanız kaldırılır):', prev)
-    if (url === null) return
-    if (url.trim() === '') chain().extendMarkRange('link').unsetLink().run()
-    else chain().extendMarkRange('link').setLink({ href: url.trim() }).run()
+function readFocusMode(): boolean {
+  try {
+    return localStorage.getItem(FOCUS_KEY) === '1'
+  } catch {
+    return false
   }
-
-  return (
-    <div className={styles.toolbar} role="toolbar" aria-label="Biçimlendirme araç çubuğu">
-      <Btn label="Geri al" disabled={!s.canUndo} onClick={() => chain().undo().run()}>↶</Btn>
-      <Btn label="Yinele" disabled={!s.canRedo} onClick={() => chain().redo().run()}>↷</Btn>
-      <Sep />
-      <Btn label="Paragraf" active={s.p} onClick={() => chain().setParagraph().run()}>¶</Btn>
-      <Btn label="Başlık 1" active={s.h1} onClick={() => chain().toggleHeading({ level: 1 }).run()}>H1</Btn>
-      <Btn label="Başlık 2" active={s.h2} onClick={() => chain().toggleHeading({ level: 2 }).run()}>H2</Btn>
-      <Btn label="Başlık 3" active={s.h3} onClick={() => chain().toggleHeading({ level: 3 }).run()}>H3</Btn>
-      <Sep />
-      <Btn label="Kalın" active={s.bold} onClick={() => chain().toggleBold().run()}><b>B</b></Btn>
-      <Btn label="İtalik" active={s.italic} onClick={() => chain().toggleItalic().run()}><i>I</i></Btn>
-      <Btn label="Altı çizili" active={s.underline} onClick={() => chain().toggleUnderline().run()}><u>U</u></Btn>
-      <Btn label="Üstü çizili" active={s.strike} onClick={() => chain().toggleStrike().run()}><s>S</s></Btn>
-      <span className={styles.hlWrap}>
-        <Btn label="Vurgula" active={s.highlight} onClick={() => setHlOpen((o) => !o)}>
-          <span className={styles.hlGlyph}>A</span>
-        </Btn>
-        {hlOpen && (
-          <span className={styles.hlMenu} role="menu">
-            {HIGHLIGHT_COLORS.map((c) => (
-              <button
-                key={c.color}
-                type="button"
-                role="menuitem"
-                className={styles.swatch}
-                style={{ background: c.color }}
-                title={`Vurgu: ${c.label}`}
-                aria-label={`Vurgu: ${c.label}`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  chain().setHighlight({ color: c.color }).run()
-                  setHlOpen(false)
-                }}
-              />
-            ))}
-            <button
-              type="button"
-              role="menuitem"
-              className={styles.swatchClear}
-              title="Vurguyu kaldır"
-              aria-label="Vurguyu kaldır"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                chain().unsetHighlight().run()
-                setHlOpen(false)
-              }}
-            >
-              ✕
-            </button>
-          </span>
-        )}
-      </span>
-      <Sep />
-      <Btn label="Madde işaretli liste" active={s.bullet} onClick={() => chain().toggleBulletList().run()}>•≡</Btn>
-      <Btn label="Numaralı liste" active={s.ordered} onClick={() => chain().toggleOrderedList().run()}>1.</Btn>
-      <Btn label="Görev listesi" active={s.task} onClick={() => chain().toggleTaskList().run()}>☑</Btn>
-      <Btn label="Alıntı" active={s.quote} onClick={() => chain().toggleBlockquote().run()}>❝</Btn>
-      <Btn label="Kod bloğu" active={s.code} onClick={() => chain().toggleCodeBlock().run()}>{'</>'}</Btn>
-      <Btn label="Yatay çizgi" onClick={() => chain().setHorizontalRule().run()}>―</Btn>
-      <Btn label="Bağlantı" active={s.link} onClick={setLink}>🔗</Btn>
-      <Sep />
-      <Btn label="Sola hizala" active={s.left} onClick={() => chain().setTextAlign('left').run()}>⇤</Btn>
-      <Btn label="Ortala" active={s.center} onClick={() => chain().setTextAlign('center').run()}>≡</Btn>
-      <Btn label="Sağa hizala" active={s.right} onClick={() => chain().setTextAlign('right').run()}>⇥</Btn>
-      <Btn label="İki yana yasla" active={s.justify} onClick={() => chain().setTextAlign('justify').run()}>☰</Btn>
-      <Sep />
-      <Btn
-        label="Tablo ekle (3x3)"
-        onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
-      >
-        ▦
-      </Btn>
-      {s.inTable && (
-        <>
-          <Btn label="Üstüne satır ekle" onClick={() => chain().addRowBefore().run()}>↑▭</Btn>
-          <Btn label="Altına satır ekle" onClick={() => chain().addRowAfter().run()}>↓▭</Btn>
-          <Btn label="Satırı sil" onClick={() => chain().deleteRow().run()}>−▭</Btn>
-          <Btn label="Soluna sütun ekle" onClick={() => chain().addColumnBefore().run()}>←▯</Btn>
-          <Btn label="Sağına sütun ekle" onClick={() => chain().addColumnAfter().run()}>→▯</Btn>
-          <Btn label="Sütunu sil" onClick={() => chain().deleteColumn().run()}>−▯</Btn>
-          <Btn label="Tabloyu sil" onClick={() => chain().deleteTable().run()}>🗑</Btn>
-        </>
-      )}
-    </div>
-  )
 }
 
 export function NoteEditor({ value, onChange, placeholder }: NoteEditorProps) {
+  const prompt = usePrompt()
   const onChangeRef = useRef(onChange)
+  const editorRef = useRef<Editor | null>(null)
+  const promptRef = useRef(prompt)
+  const dirty = useRef(false)
+  const timer = useRef<number | undefined>(undefined)
+  const linkRef = useRef<() => void>(() => undefined)
+  const slashKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false)
+  const [focusMode, setFocusMode] = useState(readFocusMode)
+
   useEffect(() => {
     onChangeRef.current = onChange
-  }, [onChange])
+    promptRef.current = prompt
+  }, [onChange, prompt])
+
+  /** Emit the current document if there are unreported changes. */
+  const flush = useCallback(() => {
+    window.clearTimeout(timer.current)
+    const e = editorRef.current
+    if (!dirty.current || !e || e.isDestroyed) return
+    dirty.current = false
+    onChangeRef.current(e.getJSON(), e.getText({ blockSeparator: '\n' }))
+  }, [])
+
+  const editLink = useCallback(async () => {
+    const e = editorRef.current
+    if (!e) return
+    const prev = (e.getAttributes('link').href as string | undefined) ?? ''
+    const input = await promptRef.current({
+      title: prev ? 'Bağlantıyı düzenle' : 'Bağlantı ekle',
+      message: prev ? 'Adresi boş bırakırsanız bağlantı kaldırılır.' : undefined,
+      label: 'Adres (URL)',
+      placeholder: 'https://',
+      defaultValue: prev,
+      allowEmpty: true,
+      confirmLabel: 'Tamam',
+      validate: (v) =>
+        v.trim() === '' || normalizeLinkUrl(v).ok
+          ? null
+          : 'Geçerli bir web adresi girin (javascript: gibi adresler desteklenmez).',
+    })
+    if (input === null || e.isDestroyed) return
+    if (input.trim() === '') {
+      e.chain().focus().extendMarkRange('link').unsetLink().run()
+      return
+    }
+    const result = normalizeLinkUrl(input)
+    if (!result.ok) return
+    if (e.state.selection.empty && !e.isActive('link')) {
+      e.chain()
+        .focus()
+        .insertContent({ type: 'text', text: result.url, marks: [{ type: 'link', attrs: { href: result.url } }] })
+        .run()
+    } else {
+      e.chain().focus().extendMarkRange('link').setLink({ href: result.url }).run()
+    }
+  }, [])
+
+  const askPageNumber = useCallback(async () => {
+    const e = editorRef.current
+    if (!e) return
+    const current = e.getAttributes('pageQuote').page as number | null | undefined
+    const input = await promptRef.current({
+      title: 'Sayfa numarası',
+      message: 'Alıntının alındığı sayfa. Boş bırakırsanız sayfa numarası gösterilmez.',
+      label: 'Sayfa',
+      defaultValue: current ? String(current) : '',
+      allowEmpty: true,
+      confirmLabel: 'Tamam',
+      validate: (v) => (v.trim() === '' || parsePageNumber(v) !== null ? null : 'Geçerli bir sayfa numarası girin.'),
+    })
+    if (input === null || e.isDestroyed) return
+    e.chain().focus().setPageQuotePage(parsePageNumber(input)).run()
+  }, [])
 
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ link: { openOnClick: false, autolink: true } }),
-      Placeholder.configure({ placeholder: placeholder ?? 'Notunuzu yazın…' }),
+      Extension.create({
+        name: 'linkShortcut',
+        addKeyboardShortcuts() {
+          return {
+            'Mod-k': () => {
+              linkRef.current()
+              return true
+            },
+          }
+        },
+      }),
+      Placeholder.configure({ placeholder: placeholder ?? 'Notunuzu yazın… ( / ile komutlar)' }),
+      CharacterCount,
       Highlight.configure({ multicolor: true }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Table.configure({ resizable: false }),
@@ -196,20 +138,163 @@ export function NoteEditor({ value, onChange, placeholder }: NoteEditorProps) {
       TableCell,
       TaskList,
       TaskItem.configure({ nested: true }),
+      PageQuote,
     ],
     content: toEditorDoc(value),
     immediatelyRender: false,
+    editorProps: {
+      attributes: { lang: 'tr', spellcheck: 'true', 'aria-label': 'Not içeriği' },
+      handleKeyDown: (_view, event) => slashKeyRef.current(event),
+      handleDOMEvents: {
+        // Ctrl/Cmd+K belongs to the editor (insert link): never let the global search shortcut see it.
+        keydown: (_view, event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') event.stopPropagation()
+          return false
+        },
+        blur: () => {
+          flush()
+          return false
+        },
+      },
+    },
     onUpdate: ({ editor: e }) => {
-      onChangeRef.current(e.getJSON(), e.getText({ blockSeparator: '\n' }))
+      dirty.current = true
+      if (e.state.doc.content.size < LARGE_DOC_SIZE) {
+        flush()
+      } else {
+        window.clearTimeout(timer.current)
+        timer.current = window.setTimeout(flush, LARGE_DOC_DELAY)
+      }
     },
   })
+
+  useEffect(() => {
+    editorRef.current = editor
+    linkRef.current = () => void editLink()
+  }, [editor, editLink])
+
+  // Never leave unreported edits behind (tab hidden, app switched, page closed, unmount).
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [flush])
+
+  const toggleFocus = () => {
+    const next = !focusMode
+    setFocusMode(next)
+    try {
+      localStorage.setItem(FOCUS_KEY, next ? '1' : '0')
+    } catch {
+      /* ignore */
+    }
+  }
 
   if (!editor) return <div className={styles.root} />
 
   return (
-    <div className={styles.root}>
-      <Toolbar editor={editor} />
+    <div className={`${styles.root} ${focusMode ? styles.focusMode : ''}`}>
+      <EditorToolbar editor={editor} onLink={() => void editLink()} onEditPageQuote={() => void askPageNumber()} />
       <EditorContent editor={editor} className={styles.content} />
+      <BubbleBar editor={editor} onLink={() => void editLink()} />
+      <SlashMenu editor={editor} keyHandlerRef={slashKeyRef} onPageQuote={() => void askPageNumber()} />
+      <EditorFooter editor={editor} focusMode={focusMode} onToggleFocus={toggleFocus} />
+    </div>
+  )
+}
+
+function BubbleBar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e.isActive('bold'),
+      italic: e.isActive('italic'),
+      highlight: e.isActive('highlight'),
+      link: e.isActive('link'),
+    }),
+  })
+  const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+  return (
+    <BubbleMenu
+      editor={editor}
+      className={styles.bubble}
+      // On touch screens the native callout sits above the selection, so open below it.
+      options={{ placement: coarse ? 'bottom' : 'top', offset: 10 }}
+      shouldShow={({ editor: e, from, to }) =>
+        from !== to && e.isEditable && e.isFocused && !e.isActive('codeBlock') && !e.isActive('image')
+      }
+    >
+      <IconButton
+        label={`Kalın (${MOD}+B)`}
+        icon={<Icon icon={BoldIcon} size={18} />}
+        pressed={s.bold}
+        {...keepSelection}
+        onClick={() => editor.chain().focus().toggleBold().run()}
+      />
+      <IconButton
+        label={`İtalik (${MOD}+I)`}
+        icon={<Icon icon={ItalicIcon} size={18} />}
+        pressed={s.italic}
+        {...keepSelection}
+        onClick={() => editor.chain().focus().toggleItalic().run()}
+      />
+      <IconButton
+        label="Vurgula"
+        icon={<Icon icon={HighlightIcon} size={18} />}
+        pressed={s.highlight}
+        {...keepSelection}
+        onClick={() =>
+          s.highlight
+            ? editor.chain().focus().unsetHighlight().run()
+            : editor.chain().focus().setHighlight({ color: BUBBLE_HIGHLIGHT }).run()
+        }
+      />
+      <IconButton
+        label={`Bağlantı (${MOD}+K)`}
+        icon={<Icon icon={LinkIcon} size={18} />}
+        pressed={s.link}
+        {...keepSelection}
+        onClick={onLink}
+      />
+    </BubbleMenu>
+  )
+}
+
+function EditorFooter({
+  editor,
+  focusMode,
+  onToggleFocus,
+}: {
+  editor: Editor
+  focusMode: boolean
+  onToggleFocus: () => void
+}) {
+  const counts = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      words: e.storage.characterCount.words() as number,
+      chars: e.storage.characterCount.characters() as number,
+    }),
+  })
+  return (
+    <div className={styles.footer}>
+      <span className={styles.count} aria-live="off">
+        {counts.words.toLocaleString('tr-TR')} kelime · {counts.chars.toLocaleString('tr-TR')} karakter
+      </span>
+      <IconButton
+        label={focusMode ? 'Odak modundan çık' : 'Odak modu: araç çubuğunu gizle'}
+        icon={<Icon icon={FocusIcon} size={18} />}
+        size="sm"
+        pressed={focusMode}
+        onClick={onToggleFocus}
+      />
     </div>
   )
 }

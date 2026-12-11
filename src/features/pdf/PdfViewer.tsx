@@ -1,28 +1,65 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { getPdfFile } from '../../data'
-import type { Note, PdfAnchor, PdfRect } from '../../data'
-import { clientRectsToPageRects } from './geometry'
+import type { Note, PdfAnchor } from '../../data'
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  Icon,
+  IconButton,
+  PlusIcon,
+  SearchIcon,
+  usePrompt,
+  useToast,
+} from '../../components/ui'
+import { HIGHLIGHT_COLORS } from './colors'
+import {
+  clampRatio,
+  distance,
+  doubleTapTarget,
+  isDoubleTap,
+  midpoint,
+  pinchRatio,
+  placeFloatingBar,
+  wheelZoomRatio,
+  type Point,
+  type Tap,
+} from './gesture'
+import { getPdfIndexStatus, indexPdfText, subscribePdfIndexProgress } from './indexPdfText'
+import type { PdfIndexStatus } from './indexStatus'
 import { PdfPageView } from './PdfPageView'
+import { PdfSidebar, type SidebarTab } from './PdfSidebar'
+import { ChevronUpIcon, CommentHighlightIcon, HighlightModeIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
+import { loadSavedView, saveView } from './savedView'
+import { markSelectingLayers, readSelection, type ReadSelection } from './selection'
+import { usePdfSearch } from './usePdfSearch'
 import styles from './PdfViewer.module.css'
 
 export interface PdfViewerProps {
   fileId: string
   initialPage?: number
   highlights: Note[]
-  onCreateHighlight: (anchor: PdfAnchor) => void
+  /** `comment` is the optional text typed with the "yorumlu vurgu" action (ignored by older callers). */
+  onCreateHighlight: (anchor: PdfAnchor, comment?: string) => void
   onHighlightClick?: (noteId: string) => void
+  /** Called (debounced) when the visible page changes; use it to update reading progress. */
+  onPageChange?: (page: number, pageCount: number) => void
 }
 
-const COLORS = ['#ffe066', '#8ce99a', '#74c0fc', '#faa2c1', '#ffa94d']
-const COLOR_NAMES = ['Sarı', 'Yeşil', 'Mavi', 'Pembe', 'Turuncu']
 const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
 const MIN_SCALE = 0.25
 const MAX_SCALE = 4
 const PAGE_PADDING = 24
 const COLOR_KEY = 'pdf-highlight-color'
+const NIGHT_KEY = 'akademik-not:pdf-night'
+const HLMODE_KEY = 'akademik-not:pdf-highlight-mode'
+const SIDEBAR_KEY = 'akademik-not:pdf-sidebar'
 const EMPTY_NOTES: Note[] = []
+const COLORS = HIGHLIGHT_COLORS.map((c) => c.color)
 
 type ZoomMode = 'fit' | number
 
@@ -31,10 +68,7 @@ interface PageSize {
   h: number
 }
 
-interface PendingSelection {
-  page: number
-  rects: PdfRect[]
-  text: string
+interface PendingSelection extends ReadSelection {
   x: number
   y: number
 }
@@ -49,6 +83,22 @@ function getScrollParent(el: HTMLElement | null): HTMLElement | null {
   return null
 }
 
+function readFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1'
+  } catch {
+    return false
+  }
+}
+
+function writeFlag(key: string, value: boolean) {
+  try {
+    localStorage.setItem(key, value ? '1' : '0')
+  } catch {
+    /* ignore */
+  }
+}
+
 function loadColor(): string {
   try {
     const c = localStorage.getItem(COLOR_KEY)
@@ -59,29 +109,71 @@ function loadColor(): string {
   return COLORS[0]
 }
 
+function loadSidebar(): { open: boolean; tab: SidebarTab } {
+  try {
+    const raw = localStorage.getItem(SIDEBAR_KEY)
+    if (raw) {
+      const v = JSON.parse(raw) as { open?: boolean; tab?: SidebarTab }
+      const tab = v.tab === 'outline' || v.tab === 'highlights' ? v.tab : 'thumbs'
+      return { open: Boolean(v.open) && window.matchMedia('(min-width: 721px)').matches, tab }
+    }
+  } catch {
+    /* ignore */
+  }
+  return { open: false, tab: 'thumbs' }
+}
+
 /** Remounts the inner viewer per file so all state resets cleanly. */
 export function PdfViewer(props: PdfViewerProps) {
   return <PdfViewerInner key={props.fileId} {...props} />
 }
 
-function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, onHighlightClick }: PdfViewerProps) {
+function PdfViewerInner({
+  fileId,
+  initialPage,
+  highlights,
+  onCreateHighlight,
+  onHighlightClick,
+  onPageChange,
+}: PdfViewerProps) {
+  const toast = useToast()
+  const prompt = usePrompt()
   const rootRef = useRef<HTMLDivElement>(null)
+  const chromeRef = useRef<HTMLDivElement>(null)
+  const viewRef = useRef<HTMLDivElement>(null)
+  const pagesRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sizes, setSizes] = useState<PageSize[]>([])
   const [sizesDone, setSizesDone] = useState(false)
   const [containerWidth, setContainerWidth] = useState(0)
-  const [zoom, setZoom] = useState<ZoomMode>('fit')
+  const [saved] = useState(() => loadSavedView(fileId))
+  const [zoom, setZoom] = useState<ZoomMode>(saved?.zoom ?? 'fit')
   const [currentPage, setCurrentPage] = useState(1)
   const [pageDraft, setPageDraft] = useState<string | null>(null)
   const [color, setColor] = useState(loadColor)
   const [pending, setPending] = useState<PendingSelection | null>(null)
+  const [highlightMode, setHighlightMode] = useState(() => readFlag(HLMODE_KEY))
+  const [night, setNight] = useState(() => readFlag(NIGHT_KEY))
+  const [sidebar, setSidebar] = useState(loadSidebar)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [indexInfo, setIndexInfo] = useState<{ progress: [number, number] | null; status: PdfIndexStatus | null }>({
+    progress: null,
+    status: null,
+  })
 
+  const startPage = initialPage ?? saved?.page
   const lastAnchor = useRef({ page: 1, frac: 0 })
   const prevScale = useRef<number | null>(null)
   const userMoved = useRef(false)
+  const skipAnchorRestore = useRef(false)
+  const pointerDown = useRef(false)
+  const selecting = useRef<Set<Element>>(new Set())
   const numPages = doc?.numPages ?? 0
+
+  const search = usePdfSearch(doc, fileId, currentPage)
 
   // ---- Load the document ----
   useEffect(() => {
@@ -91,9 +183,8 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
       try {
         const file = await getPdfFile(fileId)
         if (!file) throw Object.assign(new Error('missing'), { code: 'missing' })
-        const { pdfjs } = await import('./pdfjs')
-        const data = new Uint8Array(await file.blob.arrayBuffer())
-        const t = pdfjs.getDocument({ data })
+        const { openPdfBlob } = await import('./pdfjs')
+        const t = await openPdfBlob(file.blob)
         task = t
         const loaded = await t.promise
         if (cancelled) return
@@ -141,30 +232,76 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
     }
   }, [doc])
 
-  // ---- Scroll parent + container width ----
+  // ---- Resumable text indexing (only missing pages), reported as progress ----
+  useEffect(() => {
+    if (!doc || !sizesDone) return
+    const ctrl = new AbortController()
+    let alive = true
+    const refreshStatus = () => {
+      void getPdfIndexStatus(fileId)
+        .then((status) => {
+          if (alive) setIndexInfo((s) => ({ ...s, status }))
+        })
+        .catch(() => undefined)
+    }
+    const unsub = subscribePdfIndexProgress((p) => {
+      if (p.fileId !== fileId || !alive) return
+      setIndexInfo((s) => ({ ...s, progress: p.done ? null : [p.indexedPages, p.pageCount] }))
+      if (p.done) refreshStatus()
+    })
+    refreshStatus()
+    void indexPdfText(fileId, { doc, signal: ctrl.signal }).then(refreshStatus)
+    return () => {
+      alive = false
+      ctrl.abort()
+      unsub()
+    }
+  }, [doc, sizesDone, fileId])
+
+  // ---- Scroll parent, container width, chrome height ----
   useLayoutEffect(() => {
-    const el = rootRef.current
-    if (!el) return
-    setScrollRoot(getScrollParent(el))
+    const root = rootRef.current
+    const view = viewRef.current
+    if (!root || !view) return
+    const sr = getScrollParent(root)
+    setScrollRoot(sr)
     let timer: number | undefined
     const ro = new ResizeObserver(() => {
       window.clearTimeout(timer)
-      timer = window.setTimeout(() => setContainerWidth(el.clientWidth), 120)
+      timer = window.setTimeout(() => setContainerWidth(view.clientWidth), 120)
     })
-    setContainerWidth(el.clientWidth)
-    ro.observe(el)
+    setContainerWidth(view.clientWidth)
+    ro.observe(view)
+
+    const syncVars = () => {
+      root.style.setProperty('--pdf-chrome-h', `${chromeRef.current?.offsetHeight ?? 56}px`)
+      root.style.setProperty('--pdf-viewport-h', `${sr?.clientHeight ?? window.innerHeight}px`)
+    }
+    syncVars()
+    const ro2 = new ResizeObserver(syncVars)
+    if (chromeRef.current) ro2.observe(chromeRef.current)
+    ro2.observe(sr ?? document.documentElement)
     return () => {
       window.clearTimeout(timer)
       ro.disconnect()
+      ro2.disconnect()
     }
   }, [])
 
   const firstWidth = sizes[0]?.w ?? 595
   const fitScale = containerWidth > 0 ? Math.max(MIN_SCALE, (containerWidth - PAGE_PADDING * 2) / firstWidth) : 1
   const scale = Math.min(MAX_SCALE, zoom === 'fit' ? Math.min(fitScale, MAX_SCALE) : zoom)
+  const scaleRef = useRef(scale)
+  const fitScaleRef = useRef(fitScale)
+  useEffect(() => {
+    scaleRef.current = scale
+    fitScaleRef.current = fitScale
+  }, [scale, fitScale])
+
+  const chromeHeight = () => chromeRef.current?.offsetHeight ?? 56
 
   const pageEl = useCallback(
-    (n: number) => rootRef.current?.querySelector<HTMLElement>(`[data-page-number="${n}"]`) ?? null,
+    (n: number) => pagesRef.current?.querySelector<HTMLElement>(`[data-page-number="${n}"]`) ?? null,
     [],
   )
 
@@ -176,83 +313,76 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
     [numPages, pageEl],
   )
 
-  // Current page + anchor (page and fraction) from the scroll position.
+  // Current page + anchor (page and fraction) from the scroll position: binary search over the
+  // page boxes (O(log n) layout reads, fine for 300+ pages).
   const updateCurrent = useCallback(() => {
-    const root = rootRef.current
-    if (!root) return
+    const pages = pagesRef.current
+    if (!pages || pages.children.length === 0) return
     const top = scrollRoot ? scrollRoot.getBoundingClientRect().top : 0
-    const line = top + 48 + 40 // below the sticky toolbar
-    const els = root.querySelectorAll<HTMLElement>('[data-page-number]')
-    let found = 1
-    let frac = 0
-    for (const el of els) {
-      const r = el.getBoundingClientRect()
-      if (r.top <= line) {
-        found = Number(el.dataset.pageNumber)
-        frac = r.height > 0 ? (line - r.top) / r.height : 0
-      } else break
+    const line = top + chromeHeight() + 24
+    const kids = pages.children
+    let lo = 0
+    let hi = kids.length - 1
+    let found = 0
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1
+      if (kids[mid].getBoundingClientRect().top <= line) {
+        found = mid
+        lo = mid + 1
+      } else hi = mid - 1
     }
-    lastAnchor.current = { page: found, frac: Math.min(1, Math.max(0, frac)) }
-    setCurrentPage(found)
+    const r = kids[found].getBoundingClientRect()
+    const frac = r.height > 0 ? (line - r.top) / r.height : 0
+    const page = found + 1
+    lastAnchor.current = { page, frac: Math.min(1, Math.max(0, frac)) }
+    setCurrentPage(page)
   }, [scrollRoot])
 
-  // ---- Selection -> floating highlight button ----
+  // ---- Selection -> floating highlight bar / highlight mode ----
   const updateSelection = useCallback(() => {
     const root = rootRef.current
-    const sel = window.getSelection()
-    if (!root || !sel || sel.rangeCount === 0 || sel.isCollapsed) {
+    if (!root) return
+    const read = readSelection(root)
+    if (!read) {
       setPending(null)
       return
     }
-    const range = sel.getRangeAt(0)
-    const startEl = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
-    const textHost = startEl?.closest<HTMLElement>('[data-text-layer]')
-    const pageDiv = textHost?.closest<HTMLElement>('[data-page-number]')
-    if (!textHost || !pageDiv || !root.contains(pageDiv)) {
-      setPending(null)
-      return
-    }
-    // Multi-page selections: only the page where the selection starts is used.
-    let r = range
-    if (!textHost.contains(range.endContainer) && textHost.lastChild) {
-      r = range.cloneRange()
-      r.setEndAfter(textHost.lastChild)
-    }
-    const text = r.toString().replace(/\s+/g, ' ').trim()
-    if (!text) {
-      setPending(null)
-      return
-    }
-    const pageBox = pageDiv.getBoundingClientRect()
-    const clientRects = Array.from(r.getClientRects()).map((c) => ({
-      left: c.left,
-      top: c.top,
-      width: c.width,
-      height: c.height,
-    }))
-    const rects = clientRectsToPageRects(clientRects, pageBox)
-    if (rects.length === 0) {
-      setPending(null)
-      return
-    }
-    const last = clientRects[clientRects.length - 1]
-    const bar = 52
-    const below = last.top + last.height + 10
-    const y = below + bar > window.innerHeight ? Math.max(8, Math.min(...clientRects.map((c) => c.top)) - bar - 4) : below
-    const x = Math.min(window.innerWidth - 120, Math.max(120, last.left + last.width / 2))
-    setPending({ page: Number(pageDiv.dataset.pageNumber), rects, text, x, y })
+    const coarse = window.matchMedia('(pointer: coarse)').matches
+    const { x, y } = placeFloatingBar({
+      selTop: read.top,
+      selBottom: read.bottom,
+      selCenterX: read.centerX,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      coarse,
+    })
+    setPending({ ...read, x, y })
   }, [])
 
   useEffect(() => {
     let timer: number | undefined
     const onChange = () => {
+      const root = rootRef.current
+      if (root) selecting.current = markSelectingLayers(root, styles.selecting, selecting.current)
       window.clearTimeout(timer)
       timer = window.setTimeout(updateSelection, 250)
     }
+    const onPointer = (down: boolean) => () => {
+      pointerDown.current = down
+      if (!down) window.setTimeout(updateSelection, 80)
+    }
+    const onDown = onPointer(true)
+    const onUp = onPointer(false)
     document.addEventListener('selectionchange', onChange)
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('pointerup', onUp, true)
+    document.addEventListener('pointercancel', onUp, true)
     return () => {
       window.clearTimeout(timer)
       document.removeEventListener('selectionchange', onChange)
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('pointerup', onUp, true)
+      document.removeEventListener('pointercancel', onUp, true)
     }
   }, [updateSelection])
 
@@ -279,21 +409,25 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
   useLayoutEffect(() => {
     if (!doc) return
     if (prevScale.current !== null && prevScale.current !== scale) {
-      const { page, frac } = lastAnchor.current
-      const el = pageEl(page)
-      if (el && scrollRoot) {
-        const line = scrollRoot.getBoundingClientRect().top + 48 + 40
-        scrollRoot.scrollBy(0, el.getBoundingClientRect().top + frac * el.getBoundingClientRect().height - line)
+      if (skipAnchorRestore.current) {
+        skipAnchorRestore.current = false
+      } else {
+        const { page, frac } = lastAnchor.current
+        const el = pageEl(page)
+        if (el && scrollRoot) {
+          const line = scrollRoot.getBoundingClientRect().top + chromeHeight() + 24
+          scrollRoot.scrollBy(0, el.getBoundingClientRect().top + frac * el.getBoundingClientRect().height - line)
+        }
       }
     }
     prevScale.current = scale
   }, [scale, doc, pageEl, scrollRoot])
 
-  // ---- initialPage ----
+  // ---- initialPage / remembered page ----
   const handledInitial = useRef<number | undefined>(undefined)
   useEffect(() => {
-    if (!doc || sizes.length === 0 || !initialPage) return
-    const key = initialPage + (sizesDone ? 0.5 : 0)
+    if (!doc || sizes.length === 0 || !startPage) return
+    const key = startPage + (sizesDone ? 0.5 : 0)
     if (handledInitial.current === key) return
     // First jump as soon as page 1's size is known, re-align once all sizes are known.
     if (sizesDone && userMoved.current) {
@@ -301,15 +435,28 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
       return
     }
     handledInitial.current = key
-    requestAnimationFrame(() => scrollToPage(initialPage))
-  }, [doc, sizes.length, sizesDone, initialPage, scrollToPage])
+    requestAnimationFrame(() => scrollToPage(startPage))
+  }, [doc, sizes.length, sizesDone, startPage, scrollToPage])
 
   useEffect(() => {
     handledInitial.current = undefined
     userMoved.current = false
-  }, [initialPage])
+  }, [startPage])
 
-  // ---- Zoom ----
+  // ---- Remember page + zoom, report progress ----
+  useEffect(() => {
+    if (!doc) return
+    const t = window.setTimeout(() => saveView(fileId, { page: currentPage, zoom }), 400)
+    return () => window.clearTimeout(t)
+  }, [doc, fileId, currentPage, zoom])
+
+  useEffect(() => {
+    if (!doc || !onPageChange) return
+    const t = window.setTimeout(() => onPageChange(currentPage, doc.numPages), 300)
+    return () => window.clearTimeout(t)
+  }, [doc, currentPage, onPageChange])
+
+  // ---- Zoom (buttons, pinch, double tap, ctrl+wheel) ----
   const setZoomMode = (next: ZoomMode) => {
     setZoom(typeof next === 'number' ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, next)) : next)
   }
@@ -317,11 +464,172 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
     const cur = scale
     const next =
       dir > 0
-        ? ZOOM_STEPS.find((s) => s > cur + 0.01) ?? MAX_SCALE
-        : [...ZOOM_STEPS].reverse().find((s) => s < cur - 0.01) ?? MIN_SCALE
+        ? (ZOOM_STEPS.find((s) => s > cur + 0.01) ?? MAX_SCALE)
+        : ([...ZOOM_STEPS].reverse().find((s) => s < cur - 0.01) ?? MIN_SCALE)
     setZoomMode(next)
   }
 
+  const gestureRef = useRef<{ startScale: number; raw: number; ratio: number; ox: number; oy: number } | null>(null)
+
+  useEffect(() => {
+    const pages = pagesRef.current
+    if (!pages || !doc) return
+
+    const begin = (clientX: number, clientY: number) => {
+      const r = pages.getBoundingClientRect()
+      gestureRef.current = { startScale: scaleRef.current, raw: 1, ratio: 1, ox: clientX - r.left, oy: clientY - r.top }
+    }
+    const update = (raw: number) => {
+      const g = gestureRef.current
+      if (!g) return
+      g.raw = raw
+      g.ratio = clampRatio(g.startScale, raw, MIN_SCALE, MAX_SCALE)
+      pages.style.transformOrigin = `${g.ox}px ${g.oy}px`
+      pages.style.transform = `scale(${g.ratio})`
+      pages.style.willChange = 'transform'
+    }
+    const end = () => {
+      const g = gestureRef.current
+      gestureRef.current = null
+      pages.style.transform = ''
+      pages.style.transformOrigin = ''
+      pages.style.willChange = ''
+      if (!g || Math.abs(g.ratio - 1) < 0.01) return
+      skipAnchorRestore.current = true
+      flushSync(() => setZoom(g.startScale * g.ratio))
+      if (scrollRoot) {
+        scrollRoot.scrollTop += g.oy * (g.ratio - 1)
+        scrollRoot.scrollLeft += g.ox * (g.ratio - 1)
+      } else {
+        window.scrollBy(g.ox * (g.ratio - 1), g.oy * (g.ratio - 1))
+      }
+      userMoved.current = true
+    }
+
+    // Safari (iPad/iPhone/macOS trackpad): gesture events carry the pinch scale.
+    const hasGestureEvents = 'ongesturestart' in window
+    const onGestureStart = (e: Event) => {
+      e.preventDefault()
+      const g = e as unknown as { clientX?: number; clientY?: number }
+      const r = pages.getBoundingClientRect()
+      begin(g.clientX ?? r.left + r.width / 2, g.clientY ?? r.top + window.innerHeight / 2)
+    }
+    const onGestureChange = (e: Event) => {
+      e.preventDefault()
+      update((e as unknown as { scale: number }).scale)
+    }
+    const onGestureEnd = (e: Event) => {
+      e.preventDefault()
+      end()
+    }
+
+    // Everyone else: two touch pointers.
+    const pointers = new Map<number, Point>()
+    const downAt = new Map<number, Tap>()
+    let startDist = 0
+    let pinching = false
+    let lastTap: Tap | null = null
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      downAt.set(e.pointerId, { t: performance.now(), x: e.clientX, y: e.clientY })
+      if (!hasGestureEvents && pointers.size === 2 && !pinching) {
+        const [a, b] = Array.from(pointers.values())
+        startDist = distance(a, b)
+        const m = midpoint(a, b)
+        begin(m.x, m.y)
+        pinching = true
+      }
+    }
+    const onPointerMove = (e: PointerEvent) => {
+      if (!pointers.has(e.pointerId)) return
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pinching && pointers.size >= 2) {
+        const [a, b] = Array.from(pointers.values())
+        update(pinchRatio(startDist, distance(a, b)))
+      }
+    }
+    const onPointerUp = (e: PointerEvent) => {
+      if (!pointers.has(e.pointerId)) return
+      pointers.delete(e.pointerId)
+      const down = downAt.get(e.pointerId)
+      downAt.delete(e.pointerId)
+      if (pinching) {
+        if (pointers.size < 2) {
+          pinching = false
+          end()
+        }
+        lastTap = null
+        return
+      }
+      // Double tap on blank page area toggles fit-width / 150%.
+      if (e.type !== 'pointerup' || !down || pointers.size > 0) return
+      const tap: Tap = { t: performance.now(), x: e.clientX, y: e.clientY }
+      const moved = Math.hypot(tap.x - down.x, tap.y - down.y)
+      if (moved > 10 || tap.t - down.t > 300) {
+        lastTap = null
+        return
+      }
+      if ((e.target as Element | null)?.closest('[data-text-layer] span')) {
+        lastTap = null
+        return
+      }
+      if (isDoubleTap(lastTap, tap)) {
+        lastTap = null
+        const target = doubleTapTarget(scaleRef.current, fitScaleRef.current)
+        if (target === 'fit') {
+          setZoom('fit')
+        } else {
+          begin(tap.x, tap.y)
+          const g = gestureRef.current
+          if (g) {
+            g.ratio = clampRatio(g.startScale, target / g.startScale, MIN_SCALE, MAX_SCALE)
+            end()
+          }
+        }
+      } else {
+        lastTap = tap
+      }
+    }
+
+    // Trackpad pinch on desktop arrives as ctrl+wheel.
+    let wheelTimer: number | undefined
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      if (!gestureRef.current) begin(e.clientX, e.clientY)
+      update((gestureRef.current?.raw ?? 1) * wheelZoomRatio(e.deltaY, e.deltaMode))
+      window.clearTimeout(wheelTimer)
+      wheelTimer = window.setTimeout(end, 160)
+    }
+
+    pages.addEventListener('wheel', onWheel, { passive: false })
+    pages.addEventListener('pointerdown', onPointerDown)
+    pages.addEventListener('pointermove', onPointerMove)
+    pages.addEventListener('pointerup', onPointerUp)
+    pages.addEventListener('pointercancel', onPointerUp)
+    if (hasGestureEvents) {
+      pages.addEventListener('gesturestart', onGestureStart)
+      pages.addEventListener('gesturechange', onGestureChange)
+      pages.addEventListener('gestureend', onGestureEnd)
+    }
+    return () => {
+      window.clearTimeout(wheelTimer)
+      pages.removeEventListener('wheel', onWheel)
+      pages.removeEventListener('pointerdown', onPointerDown)
+      pages.removeEventListener('pointermove', onPointerMove)
+      pages.removeEventListener('pointerup', onPointerUp)
+      pages.removeEventListener('pointercancel', onPointerUp)
+      if (hasGestureEvents) {
+        pages.removeEventListener('gesturestart', onGestureStart)
+        pages.removeEventListener('gesturechange', onGestureChange)
+        pages.removeEventListener('gestureend', onGestureEnd)
+      }
+      gestureRef.current = null
+    }
+  }, [doc, scrollRoot])
+
+  // ---- Highlights ----
   const pickColor = (c: string) => {
     setColor(c)
     try {
@@ -331,17 +639,110 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
     }
   }
 
+  const createFrom = useCallback(
+    (sel: PendingSelection, c: string, comment?: string) => {
+      for (const part of sel.parts) {
+        onCreateHighlight({ page: part.page, rects: part.rects, selectedText: part.text, color: c }, comment)
+      }
+      window.getSelection()?.removeAllRanges()
+      setPending(null)
+      if (sel.parts.length > 1) {
+        toast.info(`Seçim ${sel.parts.length} sayfaya yayıldı; her sayfa için ayrı vurgu oluşturuldu.`)
+      } else {
+        toast.success('Vurgu eklendi')
+      }
+    },
+    [onCreateHighlight, toast],
+  )
+
   const createHighlight = (c: string) => {
     if (!pending) return
     pickColor(c)
-    onCreateHighlight({ page: pending.page, rects: pending.rects, selectedText: pending.text, color: c })
-    window.getSelection()?.removeAllRanges()
-    setPending(null)
+    createFrom(pending, c)
   }
 
+  const createCommented = async () => {
+    const sel = pending
+    if (!sel) return
+    const text = await prompt({
+      title: 'Yorumlu vurgu',
+      message: sel.parts.map((p) => p.text).join(' … ').slice(0, 200),
+      label: 'Yorum (isteğe bağlı)',
+      multiline: true,
+      allowEmpty: true,
+      confirmLabel: 'Vurgula',
+    })
+    if (text === null) return
+    createFrom(sel, color, text.trim() || undefined)
+  }
+
+  // "Vurgulama modu": a stable selection becomes a highlight right away (no bar to fight iOS callout).
+  useEffect(() => {
+    if (!highlightMode || !pending) return
+    const t = window.setTimeout(() => {
+      if (pointerDown.current) return
+      createFrom(pending, color)
+    }, 450)
+    return () => window.clearTimeout(t)
+  }, [highlightMode, pending, color, createFrom])
+
+  const toggleHighlightMode = () => {
+    const next = !highlightMode
+    setHighlightMode(next)
+    writeFlag(HLMODE_KEY, next)
+    if (next) toast.info('Vurgulama modu açık: seçtiğiniz metin otomatik vurgulanır.')
+  }
+
+  const toggleNight = () => {
+    const next = !night
+    setNight(next)
+    writeFlag(NIGHT_KEY, next)
+  }
+
+  // ---- Sidebar ----
+  const updateSidebar = (patch: Partial<{ open: boolean; tab: SidebarTab }>) => {
+    setSidebar((s) => {
+      const next = { ...s, ...patch }
+      try {
+        localStorage.setItem(SIDEBAR_KEY, JSON.stringify(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
+
+  const jumpTo = (page: number) => {
+    scrollToPage(page)
+    if (window.matchMedia('(max-width: 720px)').matches) updateSidebar({ open: false })
+  }
+
+  // ---- Search ----
+  const openSearch = () => {
+    setSearchOpen(true)
+    window.setTimeout(() => {
+      searchInputRef.current?.focus()
+      searchInputRef.current?.select()
+    }, 0)
+  }
+  const closeSearch = () => {
+    setSearchOpen(false)
+    rootRef.current?.focus()
+  }
+
+  const activePage = search.active?.page
+  useEffect(() => {
+    if (searchOpen && activePage) scrollToPage(activePage)
+  }, [searchOpen, activePage, search.serial, scrollToPage])
+
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault()
+      openSearch()
+      return
+    }
     const t = e.target as HTMLElement
-    if (t.tagName === 'INPUT' || t.tagName === 'SELECT') return
+    if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA') return
     if (e.key === 'PageDown') {
       e.preventDefault()
       scrollToPage(currentPage + 1)
@@ -354,6 +755,8 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
     } else if ((e.ctrlKey || e.metaKey) && (e.key === '-' || e.key === '_')) {
       e.preventDefault()
       zoomBy(-1)
+    } else if (e.key === 'Escape' && searchOpen) {
+      closeSearch()
     }
   }
 
@@ -379,6 +782,8 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
 
   const zoomValue = zoom === 'fit' ? 'fit' : ZOOM_STEPS.includes(zoom) ? String(zoom) : 'custom'
   const defaultSize = sizes[0] ?? { w: 595, h: 842 }
+  const searchQuery = searchOpen ? search.query : ''
+  const scanned = indexInfo.status?.scannedLikely === true
 
   return (
     <div
@@ -396,107 +801,245 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
         userMoved.current = true
       }}
     >
-      <div className={styles.toolbar} role="toolbar" aria-label="PDF araç çubuğu">
-        <div className={styles.group}>
-          <button type="button" className={styles.tbtn} aria-label="Önceki sayfa" disabled={!doc || currentPage <= 1} onClick={() => scrollToPage(currentPage - 1)}>
-            ‹
-          </button>
-          <span className={styles.muted}>Sayfa</span>
-          <input
-            className={styles.pageInput}
-            type="text"
-            inputMode="numeric"
-            aria-label="Sayfa numarası"
-            disabled={!doc}
-            value={pageDraft ?? String(currentPage)}
-            onChange={(e) => setPageDraft(e.target.value.replace(/\D/g, ''))}
-            onFocus={(e) => e.target.select()}
-            onBlur={commitPageDraft}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                commitPageDraft()
-                e.currentTarget.blur()
-              } else if (e.key === 'Escape') {
-                setPageDraft(null)
-                e.currentTarget.blur()
-              }
-            }}
-          />
-          <span className={styles.muted}>/ {numPages || '–'}</span>
-          <button type="button" className={styles.tbtn} aria-label="Sonraki sayfa" disabled={!doc || currentPage >= numPages} onClick={() => scrollToPage(currentPage + 1)}>
-            ›
-          </button>
-        </div>
-        <div className={styles.group}>
-          <button type="button" className={styles.tbtn} aria-label="Uzaklaştır" disabled={!doc || scale <= MIN_SCALE + 0.01} onClick={() => zoomBy(-1)}>
-            −
-          </button>
-          <select
-            className={styles.zoomSelect}
-            aria-label="Yakınlaştırma"
-            disabled={!doc}
-            value={zoomValue}
-            onChange={(e) => setZoomMode(e.target.value === 'fit' ? 'fit' : Number(e.target.value))}
-          >
-            <option value="fit">Sayfaya sığdır ({Math.round(fitScale * 100)}%)</option>
-            {ZOOM_STEPS.map((s) => (
-              <option key={s} value={s}>
-                {Math.round(s * 100)}%
-              </option>
-            ))}
-            {zoomValue === 'custom' && <option value="custom">{Math.round(scale * 100)}%</option>}
-          </select>
-          <button type="button" className={styles.tbtn} aria-label="Yakınlaştır" disabled={!doc || scale >= MAX_SCALE - 0.01} onClick={() => zoomBy(1)}>
-            +
-          </button>
-        </div>
-        <div className={styles.spacer} />
-        <div className={styles.group} role="radiogroup" aria-label="Vurgu rengi">
-          {COLORS.map((c, i) => (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={c === color}
-              aria-label={COLOR_NAMES[i]}
-              title={COLOR_NAMES[i]}
-              className={styles.swatchWrap}
-              onClick={() => pickColor(c)}
+      <div ref={chromeRef} className={styles.chrome}>
+        <div className={styles.toolbar} role="toolbar" aria-label="PDF araç çubuğu">
+          <div className={styles.group}>
+            <IconButton
+              label={sidebar.open ? 'Kenar çubuğunu gizle' : 'Sayfalar, içindekiler ve vurgular'}
+              icon={<Icon icon={SidebarIcon} />}
+              pressed={sidebar.open}
+              disabled={!doc}
+              onClick={() => updateSidebar({ open: !sidebar.open })}
+            />
+          </div>
+          <div className={styles.group}>
+            <IconButton
+              label="Önceki sayfa"
+              icon={<Icon icon={ChevronLeftIcon} />}
+              disabled={!doc || currentPage <= 1}
+              onClick={() => scrollToPage(currentPage - 1)}
+            />
+            <input
+              className={styles.pageInput}
+              type="text"
+              inputMode="numeric"
+              aria-label="Sayfa numarası"
+              disabled={!doc}
+              value={pageDraft ?? String(currentPage)}
+              onChange={(e) => setPageDraft(e.target.value.replace(/\D/g, ''))}
+              onFocus={(e) => e.target.select()}
+              onBlur={commitPageDraft}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  commitPageDraft()
+                  e.currentTarget.blur()
+                } else if (e.key === 'Escape') {
+                  setPageDraft(null)
+                  e.currentTarget.blur()
+                }
+              }}
+            />
+            <span className={styles.muted}>/ {numPages || '–'}</span>
+            <IconButton
+              label="Sonraki sayfa"
+              icon={<Icon icon={ChevronRightIcon} />}
+              disabled={!doc || currentPage >= numPages}
+              onClick={() => scrollToPage(currentPage + 1)}
+            />
+          </div>
+          <div className={styles.group}>
+            <IconButton
+              label="Uzaklaştır (Ctrl −)"
+              icon={<Icon icon={MinusIcon} />}
+              disabled={!doc || scale <= MIN_SCALE + 0.01}
+              onClick={() => zoomBy(-1)}
+            />
+            <select
+              className={styles.zoomSelect}
+              aria-label="Yakınlaştırma"
+              disabled={!doc}
+              value={zoomValue}
+              onChange={(e) => setZoomMode(e.target.value === 'fit' ? 'fit' : Number(e.target.value))}
             >
-              <span className={`${styles.swatch} ${c === color ? styles.swatchActive : ''}`} style={{ background: c, display: 'block' }} />
-            </button>
-          ))}
+              <option value="fit">Sayfaya sığdır ({Math.round(fitScale * 100)}%)</option>
+              {ZOOM_STEPS.map((s) => (
+                <option key={s} value={s}>
+                  {Math.round(s * 100)}%
+                </option>
+              ))}
+              {zoomValue === 'custom' && <option value="custom">{Math.round(scale * 100)}%</option>}
+            </select>
+            <IconButton
+              label="Yakınlaştır (Ctrl +)"
+              icon={<Icon icon={PlusIcon} />}
+              disabled={!doc || scale >= MAX_SCALE - 0.01}
+              onClick={() => zoomBy(1)}
+            />
+          </div>
+          <div className={styles.spacer} />
+          <div className={styles.group}>
+            <IconButton
+              label="PDF içinde ara (Ctrl F)"
+              icon={<Icon icon={SearchIcon} />}
+              pressed={searchOpen}
+              disabled={!doc}
+              onClick={() => (searchOpen ? closeSearch() : openSearch())}
+            />
+            <IconButton
+              label="Gece okuma"
+              icon={<Icon icon={NightIcon} />}
+              pressed={night}
+              onClick={toggleNight}
+            />
+            <IconButton
+              label="Vurgulama modu: seçilen metin otomatik vurgulanır"
+              icon={<Icon icon={HighlightModeIcon} />}
+              pressed={highlightMode}
+              onClick={toggleHighlightMode}
+            />
+          </div>
+          <div className={styles.group} role="radiogroup" aria-label="Vurgu rengi">
+            {HIGHLIGHT_COLORS.map((c) => (
+              <button
+                key={c.color}
+                type="button"
+                role="radio"
+                aria-checked={c.color === color}
+                aria-label={c.label}
+                title={c.label}
+                className={styles.swatchWrap}
+                onClick={() => pickColor(c.color)}
+              >
+                <span
+                  className={`${styles.swatch} ${c.color === color ? styles.swatchActive : ''}`}
+                  style={{ background: c.color }}
+                />
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className={styles.selBtn}
+            disabled={!pending}
+            onMouseDown={(e) => e.preventDefault()}
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => createHighlight(color)}
+          >
+            Seçiliyi vurgula
+          </button>
+        </div>
+        {searchOpen && (
+          <div className={styles.searchBar} role="search">
+            <input
+              ref={searchInputRef}
+              className={styles.searchInput}
+              type="search"
+              aria-label="PDF içinde ara"
+              placeholder="PDF içinde ara…"
+              value={search.query}
+              onChange={(e) => search.setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  if (e.shiftKey) search.prev()
+                  else search.next()
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  closeSearch()
+                }
+              }}
+            />
+            <span className={styles.searchCount} aria-live="polite">
+              {search.query.trim()
+                ? search.searching && search.total === 0
+                  ? 'Aranıyor…'
+                  : search.total > 0
+                    ? `${search.index + 1} / ${search.total}`
+                    : 'Sonuç yok'
+                : ''}
+            </span>
+            <IconButton
+              label="Önceki sonuç (Shift Enter)"
+              icon={<Icon icon={ChevronUpIcon} />}
+              disabled={search.total === 0}
+              onClick={search.prev}
+            />
+            <IconButton
+              label="Sonraki sonuç (Enter)"
+              icon={<Icon icon={ChevronDownIcon} />}
+              disabled={search.total === 0}
+              onClick={search.next}
+            />
+            <IconButton label="Aramayı kapat (Esc)" icon={<Icon icon={CloseIcon} />} onClick={closeSearch} />
+            {(scanned || indexInfo.progress) && (
+              <p className={styles.searchNote} role="status">
+                {scanned
+                  ? 'Bu PDF taranmış görünüyor; içinde arama yapılamaz.'
+                  : `Metin dizinleniyor: ${indexInfo.progress?.[0]} / ${indexInfo.progress?.[1]}`}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className={styles.body}>
+        {sidebar.open && doc && (
+          <>
+            <button
+              type="button"
+              className={styles.backdrop}
+              aria-label="Kenar çubuğunu kapat"
+              onClick={() => updateSidebar({ open: false })}
+            />
+            <aside className={styles.sidebarWrap} aria-label="PDF kenar çubuğu">
+              <PdfSidebar
+                doc={doc}
+                numPages={numPages}
+                sizes={sizes}
+                currentPage={currentPage}
+                highlights={highlights}
+                tab={sidebar.tab}
+                onTabChange={(tab) => updateSidebar({ tab })}
+                onJump={jumpTo}
+                onOpenNote={onHighlightClick}
+              />
+            </aside>
+          </>
+        )}
+        <div ref={viewRef} className={styles.view}>
+          {error ? (
+            <div className={`${styles.status} ${styles.statusError}`} role="alert">
+              {error}
+            </div>
+          ) : !doc ? (
+            <div className={styles.status}>PDF yükleniyor…</div>
+          ) : (
+            <div ref={pagesRef} className={`${styles.pages} ${night ? styles.night : ''}`}>
+              {Array.from({ length: numPages }, (_, i) => {
+                const size = sizes[i] ?? defaultSize
+                return (
+                  <PdfPageView
+                    key={i}
+                    doc={doc}
+                    pageNumber={i + 1}
+                    baseWidth={size.w}
+                    baseHeight={size.h}
+                    scale={scale}
+                    scrollRoot={scrollRoot}
+                    highlights={byPage.get(i + 1) ?? EMPTY_NOTES}
+                    onHighlightClick={onHighlightClick}
+                    searchQuery={searchQuery}
+                    activeMatch={search.active?.page === i + 1 ? search.active.index : -1}
+                    activeSerial={search.serial}
+                  />
+                )
+              })}
+            </div>
+          )}
         </div>
       </div>
 
-      {error ? (
-        <div className={`${styles.status} ${styles.statusError}`} role="alert">
-          {error}
-        </div>
-      ) : !doc ? (
-        <div className={styles.status}>PDF yükleniyor…</div>
-      ) : (
-        <div className={styles.pages}>
-          {Array.from({ length: numPages }, (_, i) => {
-            const size = sizes[i] ?? defaultSize
-            return (
-              <PdfPageView
-                key={i}
-                doc={doc}
-                pageNumber={i + 1}
-                baseWidth={size.w}
-                baseHeight={size.h}
-                scale={scale}
-                scrollRoot={scrollRoot}
-                highlights={byPage.get(i + 1) ?? EMPTY_NOTES}
-                onHighlightClick={onHighlightClick}
-              />
-            )
-          })}
-        </div>
-      )}
-
-      {pending && (
+      {pending && !highlightMode && (
         <div
           className={styles.floating}
           style={{ left: pending.x, top: pending.y }}
@@ -506,18 +1049,30 @@ function PdfViewerInner({ fileId, initialPage, highlights, onCreateHighlight, on
           <button type="button" className={styles.floatBtn} onClick={() => createHighlight(color)}>
             Vurgula
           </button>
-          {COLORS.map((c, i) => (
+          {HIGHLIGHT_COLORS.map((c) => (
             <button
-              key={c}
+              key={c.color}
               type="button"
               className={styles.swatchWrap}
-              aria-label={`${COLOR_NAMES[i]} ile vurgula`}
-              title={COLOR_NAMES[i]}
-              onClick={() => createHighlight(c)}
+              aria-label={`${c.label} ile vurgula`}
+              title={c.label}
+              onClick={() => createHighlight(c.color)}
             >
-              <span className={`${styles.swatch} ${c === color ? styles.swatchActive : ''}`} style={{ background: c, display: 'block' }} />
+              <span
+                className={`${styles.swatch} ${c.color === color ? styles.swatchActive : ''}`}
+                style={{ background: c.color }}
+              />
             </button>
           ))}
+          <button
+            type="button"
+            className={styles.floatIcon}
+            aria-label="Yorumlu vurgu"
+            title="Yorumlu vurgu"
+            onClick={() => void createCommented()}
+          >
+            <Icon icon={CommentHighlightIcon} size={18} />
+          </button>
         </div>
       )}
     </div>

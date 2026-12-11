@@ -1,2 +1,5 @@
 export { PdfViewer } from './PdfViewer'
-export { indexPdfText } from './indexPdfText'
+export type { PdfViewerProps } from './PdfViewer'
+export { indexPdfText, getPdfIndexStatus, subscribePdfIndexProgress, isPdfIndexing } from './indexPdfText'
+export type { IndexPdfTextOptions, PdfIndexProgress } from './indexPdfText'
+export type { PdfIndexStatus } from './indexStatus'

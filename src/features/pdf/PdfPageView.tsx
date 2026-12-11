@@ -1,11 +1,16 @@
-import { memo, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
-import type { Note } from '../../data'
-import { clientPointToPage, hitTestRects, type HitTarget } from './geometry'
+import type { Note, PdfRect } from '../../data'
+import { clientPointToPage, clientRectsToPageRects, hitTestRects, type HitTarget } from './geometry'
+import { foldTurkish } from './fold'
+import { findMatches, matchLength } from './pdfSearch'
+import { locateOffset, type TextSegment } from './searchDom'
+import { renderLimiter } from './renderLimiter'
+import { observeVisibility } from './visibility'
 import styles from './PdfViewer.module.css'
 
-/** Max canvas pixels (iOS Safari limit is ~16.7M). */
-const MAX_CANVAS_PIXELS = 16_000_000
+/** Max canvas pixels per page (iOS Safari allows ~16.7M per canvas and far less in total). */
+const MAX_CANVAS_PIXELS = 12_000_000
 
 export interface PdfPageViewProps {
   doc: PDFDocumentProxy
@@ -17,6 +22,71 @@ export interface PdfPageViewProps {
   scrollRoot: HTMLElement | null
   highlights: Note[]
   onHighlightClick?: (noteId: string) => void
+  /** In-document search: the (raw) query to mark on the text layer, '' for none. */
+  searchQuery: string
+  /** Index of the active match within this page, or -1. */
+  activeMatch: number
+  /** Bumped every time the user navigates to a match (re-centers even for the same match). */
+  activeSerial: number
+}
+
+/** Keep fewer pages alive when zoomed in (pixel budget instead of a fixed distance). */
+function marginFor(scale: number): string {
+  if (scale <= 1) return '120% 0px'
+  if (scale <= 2) return '80% 0px'
+  return '40% 0px'
+}
+
+function distanceToViewportCenter(el: HTMLElement | null, root: HTMLElement | null): number {
+  if (!el) return Number.MAX_SAFE_INTEGER
+  const r = el.getBoundingClientRect()
+  const vr = root ? root.getBoundingClientRect() : { top: 0, height: window.innerHeight }
+  return Math.abs(r.top + r.height / 2 - (vr.top + vr.height / 2))
+}
+
+function zeroCanvas(c: HTMLCanvasElement) {
+  c.width = 0
+  c.height = 0
+}
+
+/** Rects (normalized to the page) of every match of `query` in the rendered text layer. */
+function computeHitRects(textHost: HTMLElement, pageEl: HTMLElement, query: string): PdfRect[][] {
+  const layer = textHost.firstElementChild
+  if (!layer) return []
+  const segments: TextSegment[] = []
+  let text = ''
+  const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.nodeType === Node.TEXT_NODE) {
+      const t = n as Text
+      segments.push({ node: t, start: text.length, end: text.length + t.data.length })
+      text += t.data
+    } else if ((n as Element).tagName === 'BR') {
+      text += ' '
+    }
+  }
+  const starts = findMatches(text, query, foldTurkish(text))
+  const len = matchLength(query)
+  const pageBox = pageEl.getBoundingClientRect()
+  const out: PdfRect[][] = []
+  for (const start of starts) {
+    const a = locateOffset(segments, start)
+    const b = locateOffset(segments, start + len, true)
+    if (!a || !b) continue
+    const range = document.createRange()
+    try {
+      range.setStart(a.node as Text, a.offset)
+      range.setEnd(b.node as Text, b.offset)
+    } catch {
+      continue
+    }
+    const rects = clientRectsToPageRects(
+      Array.from(range.getClientRects()).map((c) => ({ left: c.left, top: c.top, width: c.width, height: c.height })),
+      pageBox,
+    )
+    if (rects.length) out.push(rects)
+  }
+  return out
 }
 
 function PdfPageViewImpl({
@@ -28,18 +98,25 @@ function PdfPageViewImpl({
   scrollRoot,
   highlights,
   onHighlightClick,
+  searchQuery,
+  activeMatch,
+  activeSerial,
 }: PdfPageViewProps) {
   const pageRef = useRef<HTMLDivElement>(null)
   const canvasHostRef = useRef<HTMLDivElement>(null)
   const textHostRef = useRef<HTMLDivElement>(null)
+  const renderedScale = useRef<number | null>(null)
   const [near, setNear] = useState(false)
-  const hoveredId = useRef<string | null>(null)
+  const [hoverId, setHoverId] = useState<string | null>(null)
+  const [textVersion, setTextVersion] = useState(0)
+  const [hits, setHits] = useState<PdfRect[][]>([])
+  const servedSerial = useRef(-1)
 
   // Highlight rects are pointer-events: none so the text layer underneath stays
-  // selectable; clicks are hit-tested here instead. Only used when no selection exists.
+  // selectable; hover and clicks are hit-tested here instead.
   const hitHighlight = (e: MouseEvent<HTMLDivElement>): string | null => {
     const el = pageRef.current
-    if (!el) return null
+    if (!el || highlights.length === 0) return null
     const point = clientPointToPage(e.clientX, e.clientY, el.getBoundingClientRect())
     if (!point) return null
     const targets: HitTarget[] = highlights.flatMap((n) =>
@@ -55,11 +132,10 @@ function PdfPageViewImpl({
     if (id) onHighlightClick?.(id)
   }
 
-  // Native title tooltip only while hovering a highlight (set on the page container).
   const onPageMouseMove = (e: MouseEvent<HTMLDivElement>) => {
-    const id = hitHighlight(e)
-    if (id === hoveredId.current) return
-    hoveredId.current = id
+    const sel = window.getSelection()
+    const id = sel && !sel.isCollapsed ? null : hitHighlight(e)
+    setHoverId((prev) => (prev === id ? prev : id))
     const el = pageRef.current
     if (!el) return
     const note = id ? highlights.find((n) => n.id === id) : undefined
@@ -72,19 +148,28 @@ function PdfPageViewImpl({
     }
   }
 
-  // Track whether the page is within ~1.5 viewports of the scroll area.
+  const onPageMouseLeave = () => {
+    setHoverId(null)
+    pageRef.current?.removeAttribute('title')
+  }
+
+  // Track whether the page is within the render neighbourhood of the scroll area.
+  const margin = marginFor(scale)
   useEffect(() => {
     const el = pageRef.current
     if (!el) return
-    const io = new IntersectionObserver((entries) => setNear(entries[entries.length - 1].isIntersecting), {
-      root: scrollRoot,
-      rootMargin: '150% 0px',
-    })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [scrollRoot])
+    return observeVisibility(el, scrollRoot, margin, setNear)
+  }, [scrollRoot, margin])
 
-  // Render canvas + text layer while near; release them when far away.
+  // While a newer render is pending, show the old raster CSS-scaled (like pdf.js does).
+  useLayoutEffect(() => {
+    const rs = renderedScale.current
+    const t = rs && rs !== scale ? `scale(${scale / rs})` : ''
+    if (canvasHostRef.current) canvasHostRef.current.style.transform = t
+    if (textHostRef.current) textHostRef.current.style.transform = t
+  }, [scale])
+
+  // Render canvas + text layer while near; cancel in-flight work whenever inputs change.
   useEffect(() => {
     const canvasHost = canvasHostRef.current
     const textHost = textHostRef.current
@@ -92,17 +177,25 @@ function PdfPageViewImpl({
     let cancelled = false
     let renderTask: RenderTask | null = null
     let textLayer: { cancel: () => void } | null = null
+    let pending: HTMLCanvasElement | null = null
+    let release: (() => void) | null = null
 
     void (async () => {
       try {
+        release = await renderLimiter.acquire({
+          priority: () => distanceToViewportCenter(pageRef.current, scrollRoot),
+          isCancelled: () => cancelled,
+        })
+        if (!release || cancelled) return
         const [{ pdfjs }, page] = await Promise.all([import('./pdfjs'), doc.getPage(pageNumber)])
         if (cancelled) return
         const viewport = page.getViewport({ scale })
         const dpr = window.devicePixelRatio || 1
         const pixelScale = Math.min(dpr, Math.sqrt(MAX_CANVAS_PIXELS / (viewport.width * viewport.height)))
         const canvas = document.createElement('canvas')
-        canvas.width = Math.floor(viewport.width * pixelScale)
-        canvas.height = Math.floor(viewport.height * pixelScale)
+        pending = canvas
+        canvas.width = Math.max(1, Math.floor(viewport.width * pixelScale))
+        canvas.height = Math.max(1, Math.floor(viewport.height * pixelScale))
         canvas.style.width = `${Math.floor(viewport.width)}px`
         canvas.style.height = `${Math.floor(viewport.height)}px`
         const ctx = canvas.getContext('2d')
@@ -115,7 +208,16 @@ function PdfPageViewImpl({
         })
         await renderTask.promise
         if (cancelled) return
+
+        // Swap: free the previous backing store first (iOS keeps canvas memory until GC).
+        canvasHost.querySelectorAll('canvas').forEach(zeroCanvas)
         canvasHost.replaceChildren(canvas)
+        pending = null
+        renderedScale.current = scale
+        canvasHost.style.transform = ''
+        // Free the render slot before the (cheap, but streaming) text layer.
+        release()
+        release = null
 
         const container = document.createElement('div')
         container.className = styles.textLayer
@@ -128,10 +230,21 @@ function PdfPageViewImpl({
         textLayer = layer
         await layer.render()
         if (cancelled) return
+        // pdf.js "endOfContent": a sentinel the selection can end in, so dragging through empty
+        // areas does not make the selection jump to the end of the page.
+        const end = document.createElement('div')
+        end.className = styles.endOfContent
+        container.append(end)
         textHost.replaceChildren(container)
+        textHost.style.transform = ''
+        page.cleanup()
+        setTextVersion((v) => v + 1)
       } catch (err) {
         const name = (err as { name?: string } | null)?.name
         if (name !== 'RenderingCancelledException' && !cancelled) console.error('PDF page render failed', err)
+      } finally {
+        release?.()
+        if (pending) zeroCanvas(pending)
       }
     })()
 
@@ -140,20 +253,45 @@ function PdfPageViewImpl({
       renderTask?.cancel()
       textLayer?.cancel()
     }
-  }, [near, doc, pageNumber, scale])
+  }, [near, doc, pageNumber, scale, scrollRoot])
 
   // Free canvas memory when the page leaves the neighbourhood.
   useEffect(() => {
     if (near) return
     const canvasHost = canvasHostRef.current
     const textHost = textHostRef.current
-    canvasHost?.querySelectorAll('canvas').forEach((c) => {
-      c.width = 0
-      c.height = 0
-    })
+    canvasHost?.querySelectorAll('canvas').forEach(zeroCanvas)
     canvasHost?.replaceChildren()
     textHost?.replaceChildren()
+    renderedScale.current = null
+    if (canvasHost) canvasHost.style.transform = ''
+    if (textHost) textHost.style.transform = ''
   }, [near])
+
+  // Search hits on the text layer (recomputed after every text layer render).
+  useEffect(() => {
+    const textHost = textHostRef.current
+    const pageEl = pageRef.current
+    if (!searchQuery.trim() || !textHost || !pageEl || textVersion === 0) {
+      setHits((prev) => (prev.length ? [] : prev))
+      return
+    }
+    setHits(computeHitRects(textHost, pageEl, searchQuery))
+  }, [searchQuery, textVersion])
+
+  const activeIndex = activeMatch >= 0 && hits.length > 0 ? Math.min(activeMatch, hits.length - 1) : -1
+
+  // Center the active hit once (after the parent has scrolled to the page).
+  useEffect(() => {
+    if (activeIndex < 0 || servedSerial.current === activeSerial) return
+    const raf = requestAnimationFrame(() => {
+      const el = pageRef.current?.querySelector<HTMLElement>('[data-hit-active]')
+      if (!el) return
+      servedSerial.current = activeSerial
+      el.scrollIntoView({ block: 'center', inline: 'nearest' })
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [activeIndex, activeSerial, hits])
 
   return (
     <div
@@ -163,23 +301,37 @@ function PdfPageViewImpl({
       style={{ width: baseWidth * scale, height: baseHeight * scale }}
       onClick={onPageClick}
       onMouseMove={onPageMouseMove}
+      onMouseLeave={onPageMouseLeave}
     >
       <div ref={canvasHostRef} className={styles.canvasHost} />
       <div ref={textHostRef} className={styles.canvasHost} data-text-layer="" />
-      <div className={styles.highlights}>
+      <div className={styles.highlights} aria-hidden="true">
         {highlights.flatMap((note) =>
           (note.pdfAnchor?.rects ?? []).map((r, i) => (
             <div
               key={`${note.id}:${i}`}
-              className={styles.hl}
-              role="button"
-              aria-label={note.title || 'Vurgu'}
+              className={`${styles.hl} ${hoverId === note.id ? styles.hlHover : ''}`}
               style={{
                 left: `${r.x * 100}%`,
                 top: `${r.y * 100}%`,
                 width: `${r.w * 100}%`,
                 height: `${r.h * 100}%`,
                 background: note.pdfAnchor?.color,
+              }}
+            />
+          )),
+        )}
+        {hits.flatMap((rects, m) =>
+          rects.map((r, i) => (
+            <div
+              key={`s${m}:${i}`}
+              className={`${styles.searchHit} ${m === activeIndex ? styles.searchHitActive : ''}`}
+              data-hit-active={m === activeIndex ? '' : undefined}
+              style={{
+                left: `${r.x * 100}%`,
+                top: `${r.y * 100}%`,
+                width: `${r.w * 100}%`,
+                height: `${r.h * 100}%`,
               }}
             />
           )),

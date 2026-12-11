@@ -1,23 +1,29 @@
 .root {
   position: relative;
   min-height: 100%;
-  background: var(--color-surface-alt);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
   outline: none;
 }
 
-.toolbar {
+/* Sticky chrome: toolbar + optional search bar. Height is exposed as --pdf-chrome-h. */
+.chrome {
   position: sticky;
   top: 0;
   z-index: 20;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 48px;
-  padding: var(--space-1) var(--space-3);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
   box-shadow: var(--shadow-sm);
+  padding-top: var(--safe-top, 0px);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 48px;
+  padding: var(--space-1) var(--space-3);
 }
 
 .group {
@@ -26,55 +32,32 @@
   gap: var(--space-1);
 }
 
-.tbtn {
-  min-width: 36px;
+.pageInput,
+.zoomSelect,
+.searchInput {
   min-height: 36px;
-  padding: 0 var(--space-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   font: inherit;
+  font-size: var(--input-font-size, 1rem);
   color: var(--color-text);
-  background: var(--color-surface);
+  background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  cursor: pointer;
 }
 
-.tbtn:hover:not(:disabled) {
-  background: var(--color-primary-soft);
-}
-
-.tbtn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.tbtn:focus-visible,
 .pageInput:focus-visible,
-.zoomSelect:focus-visible {
+.zoomSelect:focus-visible,
+.searchInput:focus-visible,
+.selBtn:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
 .pageInput {
   width: 3.5rem;
-  min-height: 36px;
   text-align: center;
-  font: inherit;
-  color: var(--color-text);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
 }
 
 .zoomSelect {
-  min-height: 36px;
-  font: inherit;
-  color: var(--color-text);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
   padding: 0 var(--space-2);
 }
 
@@ -89,8 +72,9 @@
 }
 
 .swatch {
-  width: 28px;
-  height: 28px;
+  display: block;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: 2px solid var(--color-border);
   cursor: pointer;
@@ -101,17 +85,126 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: var(--touch-target, 40px);
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.swatchWrap:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .swatchActive {
   border-color: var(--color-text);
   box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.selBtn {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.selBtn:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.selBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.searchBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.searchInput {
+  flex: 1 1 12rem;
+  min-width: 8rem;
+  max-width: 24rem;
+  padding: 0 var(--space-3);
+}
+
+.searchCount {
+  min-width: 4.5rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.searchNote {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.body {
+  display: flex;
+  align-items: flex-start;
+}
+
+.view {
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebarWrap {
+  position: sticky;
+  left: 0;
+  top: var(--pdf-chrome-h, 56px);
+  flex: 0 0 min(300px, 36vw);
+  height: calc(var(--pdf-viewport-h, 100dvh) - var(--pdf-chrome-h, 56px));
+  z-index: 15;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.backdrop {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .sidebarWrap {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    height: auto;
+    width: min(86vw, 320px);
+    flex: none;
+    z-index: 26;
+    padding-top: var(--safe-top, 0px);
+    padding-bottom: var(--safe-bottom, 0px);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    border: none;
+    padding: 0;
+    background: var(--color-overlay);
+  }
 }
 
 .status {
@@ -131,24 +224,32 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-3) var(--space-6);
   min-width: min-content;
+  /* One finger scrolls, long-press selects text; pinch is handled in JS (not the browser). */
+  touch-action: pan-x pan-y;
 }
 
 .page {
   position: relative;
   flex: none;
-  background: #fff;
+  background: #fff; /* the PDF page itself stays white */
   box-shadow: var(--shadow-md);
-  scroll-margin-top: 60px;
+  scroll-margin-top: calc(var(--pdf-chrome-h, 56px) + var(--space-2));
   overflow: hidden;
 }
 
 .canvasHost {
   position: absolute;
   inset: 0;
+  transform-origin: 0 0;
 }
 
 .canvasHost canvas {
   display: block;
+}
+
+/* Night reading: invert the raster only (the text layer is transparent). */
+.night .canvasHost canvas {
+  filter: invert(1) hue-rotate(180deg);
 }
 
 /* pdf.js text layer: transparent, selectable text positioned over the canvas */
@@ -161,6 +262,7 @@
   transform-origin: 0 0;
   forced-color-adjust: none;
   text-size-adjust: none;
+  -webkit-touch-callout: default;
   --min-font-size: 1;
   --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
   --min-font-size-inv: calc(1 / var(--min-font-size));
@@ -189,7 +291,22 @@
 }
 
 .textLayer ::selection {
-  background: rgb(47 93 98 / 0.3);
+  background: color-mix(in srgb, var(--color-focus) 35%, transparent);
+}
+
+/* pdf.js "endOfContent": sentinel below the text; while selecting it covers the whole layer so the
+   selection cannot jump to the end of the page when dragging through empty areas. */
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+
+.textLayer.selecting .endOfContent {
+  top: 0;
 }
 
 .highlights {
@@ -206,17 +323,36 @@
   opacity: 0.4;
   mix-blend-mode: multiply;
   border-radius: 2px;
+  transition: opacity var(--duration-fast) var(--ease);
 }
 
-.placeholderLabel {
+.hlHover {
+  opacity: 0.7;
+  outline: 1px solid var(--color-text-muted);
+}
+
+.night .hl {
+  mix-blend-mode: screen;
+  opacity: 0.35;
+}
+
+.night .hlHover {
+  opacity: 0.6;
+}
+
+.searchHit {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
   pointer-events: none;
+  background: var(--color-accent);
+  opacity: 0.35;
+  mix-blend-mode: multiply;
+  border-radius: 2px;
+}
+
+.searchHitActive {
+  background: var(--color-primary);
+  opacity: 0.45;
+  outline: 2px solid var(--color-primary);
 }
 
 .floating {
@@ -231,6 +367,7 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
   transform: translateX(-50%);
+  max-width: calc(100vw - var(--space-4));
 }
 
 .floatBtn {
@@ -247,4 +384,21 @@
 
 .floatBtn:hover {
   background: var(--color-primary-hover);
+}
+
+.floatIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target, 40px);
+  height: var(--touch-target, 40px);
+  color: var(--color-text);
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.floatIcon:hover {
+  background: var(--color-primary-soft);
 }
