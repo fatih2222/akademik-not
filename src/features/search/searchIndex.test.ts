@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { afterAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createNote, createSource, db, deleteNote, updateNote, updateSource } from '../../data'
 import { SearchIndex } from './searchIndex'
 
@@ -181,5 +181,67 @@ describe('SearchIndex trash', () => {
     expect(idx2.search({ query: 'zebra' }).hits).toHaveLength(0)
     expect(idx2.search({ query: 'kuantum' }).hits.map((h) => h.type)).toEqual(['note'])
     idx2.destroy()
+  })
+})
+
+describe('SearchIndex operators, staleness and page text', () => {
+  beforeEach(fresh)
+
+  it('applies operators and exclusions', async () => {
+    const kant = await createSource({ title: 'Saf Aklın Eleştirisi', authors: ['Immanuel Kant'], tags: ['felsefe'] })
+    await createNote({ title: 'A', plainText: 'zaman uzay kuram', kind: 'quote', sourceId: kant.id, pageStart: 50, tags: ['ahlak'] })
+    await createNote({ title: 'B', plainText: 'zaman bilgi', kind: 'thought', sourceId: kant.id, pageStart: 5 })
+    await createNote({ title: 'C', plainText: 'zaman serbest' })
+    await idx.start()
+    expect(titles('zaman tür:alıntı')).toEqual(['note:A'])
+    expect(titles('zaman sayfa:40-60')).toEqual(['note:A'])
+    expect(titles('zaman yazar:kant').sort()).toEqual(['note:A', 'note:B'])
+    expect(titles('zaman kaynak:"saf aklın" etiket:ahlak')).toEqual(['note:A'])
+    expect(titles('zaman -kuram').sort()).toEqual(['note:B', 'note:C'])
+    expect(titles('zaman -"zaman bilgi"').sort()).toEqual(['note:A', 'note:C'])
+    // operator-only queries browse
+    const r = idx.search({ query: 'etiket:felsefe' })
+    expect(r.isBrowse).toBe(true)
+    expect(r.hits.map((h) => h.type)).toEqual(['source'])
+    expect(titles('tür:kitap').sort()).toEqual(['source:Saf Aklın Eleştirisi'])
+  })
+
+  it('keeps PDF page text out of memory and verifies phrases/exclusions on demand', async () => {
+    await createSource({ type: 'pdf', title: 'Makale', pdfFileId: 'f9' })
+    await db.pdfPageTexts.bulkPut([
+      { id: 'f9:1', fileId: 'f9', page: 1, text: 'saf akıl nedir' },
+      { id: 'f9:2', fileId: 'f9', page: 2, text: 'saf bir akıl kuram' },
+    ])
+    await idx.start()
+    const sync = idx.search({ query: '"saf akıl"' })
+    expect(sync.needsText).toBe(true)
+    expect(sync.hits.every((h) => h.text === '')).toBe(true)
+    const full = await idx.searchFull({ query: '"saf akıl"' })
+    expect(full.hits.map((h) => h.page)).toEqual([1])
+    expect((await idx.searchFull({ query: 'saf -kuram' })).hits.map((h) => h.page)).toEqual([1])
+    expect(await idx.getPageText('f9:2')).toBe('saf bir akıl kuram')
+    expect((await idx.searchFull({ query: 'saf sayfa:2' })).hits.map((h) => h.page)).toEqual([2])
+  })
+
+  it('catches edits made through another connection (other tab) and restores', async () => {
+    await createNote({ title: 'Eski', plainText: 'ilk metin' })
+    await idx.start()
+    expect(titles('ilk')).toHaveLength(1)
+    const { AkademikNotDB } = await import('../../data/db')
+    const other = new AkademikNotDB(db.name) // hooks of `idx` do not see this connection
+    const [n] = await other.notes.toArray()
+    await other.notes.put({ ...n, plainText: 'degisti', updatedAt: n.updatedAt + 5 })
+    await other.notes.put({ ...n, id: 'yeni', title: 'Yeni', plainText: 'eklendi', updatedAt: 99 })
+    await vi.waitFor(() => expect(titles('degisti').length + titles('eklendi').length).toBe(2), { timeout: 3000 })
+    expect(titles('ilk')).toEqual([])
+    // clear + bulkAdd with the same count (restore of another backup)
+    const all = await other.notes.toArray()
+    await other.transaction('rw', other.notes, async () => {
+      await other.notes.clear()
+      await other.notes.bulkAdd(all.map((x) => ({ ...x, plainText: 'restored', updatedAt: x.updatedAt + 1 })))
+    })
+    await vi.waitFor(() => expect(titles('restored')).toHaveLength(2), { timeout: 3000 })
+    expect(titles('degisti')).toEqual([])
+    other.close()
   })
 })

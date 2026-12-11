@@ -1,14 +1,33 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { createBackup, mergeBackup, restoreBackup } from './backup'
+import { useLiveQuery } from 'dexie-react-hooks'
 import {
-  BackupValidationError,
-  backupFileName,
-  decodeBackup,
-  parseBackupText,
-  type BackupCounts,
-  type DecodedBackup,
-} from './format'
+  Button,
+  Checkbox,
+  Dialog,
+  DownloadIcon,
+  Field,
+  Page,
+  PageHeader,
+  ProgressBar,
+  Select,
+  Switch,
+  UploadIcon,
+  useToast,
+} from '../../components/ui'
+import { ScaleSwitcher, ThemeSwitcher } from '../../components/preferences'
+import { createSnapshot, createBackup, mergeBackup, readBackupFile, restoreBackupWithReport } from './backup'
+import { BackupValidationError, backupFileName, type BackupCounts, type DecodedBackup } from './format'
 import type { MergeResult, MergeStat } from './mergePlan'
+import { describeReport, type ReferenceReport } from './references'
+import {
+  DEFAULT_REMINDER_DAYS,
+  REMINDER_OPTIONS,
+  getReminderDays,
+  setReminderDays,
+  useBackupReminder,
+  type ReminderDays,
+} from './reminder'
+import { dbFingerprint, readDataStats, type DataStats } from './stats'
 import {
   formatBytes,
   getLastExportAt,
@@ -17,12 +36,11 @@ import {
   setLastExportAt,
   type StorageStatus,
 } from './storage'
+import type { BackupPhase } from './zipBackup'
 import styles from './SettingsPage.module.css'
 
 const APP_NAME = 'Akademik Not'
 const APP_VERSION = '1.0.0'
-const REMINDER_DAYS = 7
-const DAY_MS = 24 * 60 * 60 * 1000
 
 const LABELS: Record<keyof BackupCounts, string> = {
   sources: 'Kaynak',
@@ -35,10 +53,21 @@ const LABELS: Record<keyof BackupCounts, string> = {
 }
 const KEYS = Object.keys(LABELS) as (keyof BackupCounts)[]
 
-const fmtDate = (ts: number) => new Date(ts).toLocaleString('tr-TR')
+const REMINDER_LABELS: Record<ReminderDays, string> = {
+  0: 'Kapalı',
+  3: '3 günde bir',
+  7: '7 günde bir',
+  14: '14 günde bir',
+}
 
+const fmtDate = (ts: number) => new Date(ts).toLocaleString('tr-TR')
+const fmtTime = (ts: number) => new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
+type Mode = 'export' | 'share' | 'read' | 'restore' | 'merge'
 type Pending = { kind: 'restore' | 'merge'; fileName: string; data: DecodedBackup }
 type Notice = { type: 'ok' | 'error'; text: string } | null
+type Progress = { done: number; total: number; phase: BackupPhase | undefined }
+type Ready = { file: File; builtAt: number; token: string }
 
 function triggerDownload(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
@@ -48,13 +77,33 @@ function triggerDownload(blob: Blob, name: string) {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  setTimeout(() => URL.revokeObjectURL(url), 120_000)
 }
 
 function describeError(e: unknown): string {
   if (e instanceof BackupValidationError) return e.message
+  if (e instanceof DOMException && e.name === 'QuotaExceededError') return 'Depolama alanı yetersiz.'
   if (e instanceof Error) return `Beklenmeyen hata: ${e.message}`
   return 'Beklenmeyen bir hata oluştu.'
+}
+
+function phaseText(p: Progress, mode: Mode | null): string {
+  const writing = mode === 'restore' || mode === 'merge' ? 'kaydediliyor' : 'yazılıyor'
+  const n = p.total > 0 ? ` ${p.done}/${p.total}` : ''
+  switch (p.phase) {
+    case 'prepare':
+      return 'Veriler okunuyor…'
+    case 'pdf':
+      return `PDF'ler ${writing}${n}`
+    case 'cover':
+      return `Kapaklar ${writing}${n}`
+    case 'verify':
+      return `Dosyalar doğrulanıyor${n}`
+    case 'finish':
+      return 'Tamamlanıyor…'
+    default:
+      return mode === 'read' ? 'Yedek okunuyor…' : `Veriler hazırlanıyor${n}`
+  }
 }
 
 function statLine(label: string, s: MergeStat) {
@@ -76,92 +125,149 @@ function mergeSummary(r: MergeResult): string {
   if (r.danglingFixed) lines.push(`${r.danglingFixed} notun kaynağı bulunamadığı için kaynaksız bırakıldı.`)
   if (r.pdfSkippedNoBlob)
     lines.push(`${r.pdfSkippedNoBlob} PDF dosyası yedekte yoktu (PDF'siz yedek); bu cihazda da olmadığı için içe aktarılamadı.`)
+  if (r.repairs) lines.push(...describeReport(r.repairs))
   return lines.join('\n')
 }
 
+function repairText(r: ReferenceReport): string {
+  const lines = describeReport(r)
+  return lines.length ? `\nOnarılan bağlantılar:\n${lines.join('\n')}` : ''
+}
+
 export function SettingsPage() {
-  const [includePdfs, setIncludePdfs] = useState(true)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const toast = useToast()
+  const [includeFiles, setIncludeFiles] = useState(true)
+  const [mode, setMode] = useState<Mode | null>(null)
+  const [progress, setProgress] = useState<Progress | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
   const [pending, setPending] = useState<Pending | null>(null)
+  const [snapshotFirst, setSnapshotFirst] = useState(true)
+  const [ready, setReady] = useState<Ready | null>(null)
   const [lastExport, setLastExport] = useState<number | null>(() => getLastExportAt())
+  const [reminderDays, setReminderDaysState] = useState<ReminderDays>(() => getReminderDays())
   const [storage, setStorage] = useState<StorageStatus | null>(null)
+  const [stats, setStats] = useState<DataStats | null>(null)
   const restoreInput = useRef<HTMLInputElement>(null)
   const mergeInput = useRef<HTMLInputElement>(null)
-  const cache = useRef<{ file: File; includePdfs: boolean; at: number } | null>(null)
+  const reminder = useBackupReminder()
+  const fingerprint = useLiveQuery(() => dbFingerprint(), [])
 
-  const refreshStorage = useCallback(async () => setStorage(await readStorageStatus()), [])
+  const refreshInfo = useCallback(async () => {
+    setStorage(await readStorageStatus())
+    setStats(await readDataStats())
+  }, [])
   useEffect(() => {
     let cancelled = false
-    void readStorageStatus().then((st) => {
-      if (!cancelled) setStorage(st)
+    void Promise.all([readStorageStatus(), readDataStats()]).then(([st, ds]) => {
+      if (cancelled) return
+      setStorage(st)
+      setStats(ds)
     })
     return () => {
       cancelled = true
     }
   }, [])
 
-  const [nowTs] = useState(() => Date.now())
-  const stale = lastExport === null || nowTs - lastExport > REMINDER_DAYS * DAY_MS
+  const onProgress = useCallback((done: number, total: number, phase?: BackupPhase) => setProgress({ done, total, phase }), [])
 
-  async function build(): Promise<File> {
-    const c = cache.current
-    if (c && c.includePdfs === includePdfs && Date.now() - c.at < 2 * 60_000) return c.file
-    setProgress({ done: 0, total: 1 })
-    const res = await createBackup({
-      includePdfs,
-      onProgress: (done, total) => setProgress({ done, total }),
-    })
-    const file = new File([res.blob], backupFileName(new Date(res.exportedAt)), { type: 'application/json' })
-    cache.current = { file, includePdfs, at: Date.now() }
-    return file
+  /** Always builds a fresh file from the current data (no cache). */
+  async function build(): Promise<Ready> {
+    const token = await dbFingerprint()
+    setProgress({ done: 0, total: 1, phase: 'prepare' })
+    const res = await createBackup({ includePdfs: includeFiles, format: 'zip', onProgress })
+    const file = new File([res.blob], backupFileName(new Date(res.exportedAt), 'zip'), { type: 'application/zip' })
+    return { file, builtAt: Date.now(), token }
   }
 
+  /** The "last backup" time is recorded only once the download/share has actually started. */
   function markExported() {
     const now = Date.now()
     setLastExportAt(now)
     setLastExport(now)
   }
 
+  function startDownload(file: File) {
+    triggerDownload(file, file.name)
+    markExported()
+    toast.success(`Yedek indirildi: ${file.name} (${formatBytes(file.size)})`)
+  }
+
   async function onExport() {
-    setBusy('export')
+    setMode('export')
     setNotice(null)
+    setReady(null)
     try {
-      const file = await build()
-      triggerDownload(file, file.name)
-      markExported()
-      setNotice({ type: 'ok', text: `Yedek hazır: ${file.name} (${formatBytes(file.size)}). İndirilenler klasörünüzü kontrol edin.` })
+      const r = await build()
+      startDownload(r.file)
+      setNotice({ type: 'ok', text: `Yedek hazır: ${r.file.name} (${formatBytes(r.file.size)}). İndirilenler klasörünüzü kontrol edin.` })
     } catch (e) {
       setNotice({ type: 'error', text: describeError(e) })
+      toast.error('Yedek oluşturulamadı.')
     } finally {
-      setBusy(null)
+      setMode(null)
       setProgress(null)
     }
   }
 
-  async function onShare() {
-    setBusy('share')
-    setNotice(null)
+  async function shareFile(file: File): Promise<'shared' | 'cancelled' | 'blocked' | 'unsupported'> {
+    if (!navigator.share || !navigator.canShare?.({ files: [file] })) return 'unsupported'
     try {
-      const file = await build()
-      if (!navigator.canShare?.({ files: [file] }) || !navigator.share) {
-        setNotice({ type: 'error', text: 'Bu cihaz/tarayıcı dosya paylaşımını desteklemiyor. "Yedekle" ile indirin.' })
-        return
-      }
       await navigator.share({ files: [file], title: file.name })
       markExported()
-      setNotice({ type: 'ok', text: `Paylaşıldı: ${file.name} (${formatBytes(file.size)}).` })
+      return 'shared'
     } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') {
-        setNotice({ type: 'ok', text: 'Paylaşım iptal edildi.' })
-      } else if (e instanceof DOMException && e.name === 'NotAllowedError') {
-        setNotice({ type: 'error', text: 'Paylaşım izni alınamadı. Dosya hazır, "Paylaş" düğmesine tekrar basın.' })
-      } else setNotice({ type: 'error', text: describeError(e) })
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled'
+      if (e instanceof DOMException && e.name === 'NotAllowedError') return 'blocked'
+      throw e
+    }
+  }
+
+  async function onShare() {
+    setMode('share')
+    setNotice(null)
+    setReady(null)
+    let built: Ready | null = null
+    try {
+      built = await build()
+      const res = await shareFile(built.file)
+      if (res === 'shared') toast.success(`Paylaşıldı: ${built.file.name} (${formatBytes(built.file.size)})`)
+      else if (res === 'cancelled') toast.info('Paylaşım iptal edildi.')
+      else {
+        // Safari drops the user gesture after a long build; keep the file and let the user tap again.
+        setReady(built)
+        toast.info(
+          res === 'blocked'
+            ? 'Dosya hazır. Paylaşmak için "Paylaş" düğmesine yeniden dokunun.'
+            : 'Bu cihaz dosya paylaşımını desteklemiyor; dosyayı indirebilirsiniz.',
+        )
+      }
+    } catch (e) {
+      setNotice({ type: 'error', text: describeError(e) })
+      toast.error('Paylaşım başarısız oldu.')
+      if (built) setReady(built)
     } finally {
-      setBusy(null)
+      setMode(null)
       setProgress(null)
     }
+  }
+
+  async function onShareReady() {
+    if (!ready) return
+    try {
+      const res = await shareFile(ready.file)
+      if (res === 'shared') {
+        toast.success(`Paylaşıldı: ${ready.file.name}`)
+        setReady(null)
+      } else if (res === 'unsupported') toast.error('Bu cihaz dosya paylaşımını desteklemiyor. "İndir" düğmesini kullanın.')
+      else if (res === 'blocked') toast.error('Paylaşım izni alınamadı. Lütfen "İndir" düğmesini deneyin.')
+    } catch (e) {
+      toast.error(describeError(e))
+    }
+  }
+
+  async function onRebuildReady() {
+    setReady(null)
+    await onShare()
   }
 
   async function onPick(e: ChangeEvent<HTMLInputElement>, kind: 'restore' | 'merge') {
@@ -169,15 +275,19 @@ export function SettingsPage() {
     const file = input.files?.[0]
     input.value = ''
     if (!file) return
-    setBusy('read')
+    setMode('read')
     setNotice(null)
+    setProgress({ done: 0, total: 0, phase: undefined })
     try {
-      const data = decodeBackup(parseBackupText(await file.text()))
+      const data = await readBackupFile(file, { onProgress })
+      setSnapshotFirst(true)
       setPending({ kind, fileName: file.name, data })
     } catch (err) {
       setNotice({ type: 'error', text: describeError(err) })
+      toast.error('Yedek dosyası okunamadı.')
     } finally {
-      setBusy(null)
+      setMode(null)
+      setProgress(null)
     }
   }
 
@@ -185,187 +295,297 @@ export function SettingsPage() {
     if (!pending) return
     const p = pending
     setPending(null)
-    setBusy(p.kind)
+    setMode(p.kind)
+    setNotice(null)
+    setProgress({ done: 0, total: 0, phase: 'prepare' })
     try {
       if (p.kind === 'restore') {
-        const c = await restoreBackup(p.data)
+        if (snapshotFirst) {
+          const snap = await createSnapshot()
+          triggerDownload(snap.blob, backupFileName(new Date(snap.exportedAt), 'json', 'akademik-not-geri-yukleme-oncesi'))
+        }
+        const r = await restoreBackupWithReport(p.data, undefined, { onProgress })
         setNotice({
           type: 'ok',
-          text: `Geri yüklendi: ${KEYS.map((k) => `${c[k]} ${LABELS[k].toLowerCase()}`).join(', ')}.`,
+          text:
+            `Geri yüklendi: ${KEYS.map((k) => `${r.counts[k]} ${LABELS[k].toLowerCase()}`).join(', ')}.` +
+            repairText(r.repairs) +
+            (snapshotFirst ? '\nÖnceki verilerinizin PDF içermeyen kopyası indirildi.' : ''),
         })
+        toast.success('Yedek geri yüklendi.')
       } else {
-        const r = await mergeBackup(p.data)
+        const r = await mergeBackup(p.data, undefined, { onProgress })
         setNotice({ type: 'ok', text: `Birleştirildi.\n${mergeSummary(r)}` })
+        toast.success('Yedek birleştirildi.')
       }
-      cache.current = null
-      void refreshStorage()
+      setReady(null)
+      void refreshInfo()
     } catch (err) {
       setNotice({
         type: 'error',
         text: `İşlem başarısız oldu; mevcut verileriniz değiştirilmedi.\n${describeError(err)}`,
       })
+      toast.error('İşlem başarısız oldu; verileriniz değişmedi.')
     } finally {
-      setBusy(null)
+      setMode(null)
+      setProgress(null)
     }
   }
 
   async function onPersist() {
     await requestPersistentStorage()
-    await refreshStorage()
+    await refreshInfo()
   }
 
-  const disabled = busy !== null
+  function onReminderChange(value: string) {
+    const days = Number(value) as ReminderDays
+    setReminderDays(days)
+    setReminderDaysState(days)
+  }
+
+  const busy = mode !== null
   const noBlobs = pending ? pending.data.pdfFiles.some((f) => !f.blob) : false
+  const outdated = ready !== null && fingerprint !== undefined && fingerprint !== ready.token
+  const usage = storage?.usage ?? null
+  const restBytes = stats && usage !== null ? Math.max(0, usage - stats.pdfBytes - stats.coverBytes) : null
+  const meterTotal = stats ? stats.pdfBytes + stats.coverBytes + (restBytes ?? 0) : 0
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <h1>Ayarlar</h1>
+    <Page width="narrow">
+      <PageHeader title="Ayarlar" />
+      <div className={styles.stack}>
+        <section className={`card ${styles.card}`}>
+          <h2>Yedekleme</h2>
+          {reminder.due && (
+            <div className={styles.banner} role="status">
+              {reminder.daysSince === null
+                ? 'Henüz hiç yedek almadınız. Verileriniz yalnızca bu cihazdaki tarayıcıda duruyor; düzenli yedek almanız önerilir.'
+                : `Son yedeğinizin üzerinden ${reminder.daysSince} gün geçti. Yeni bir yedek almak ister misiniz?`}
+            </div>
+          )}
+          <p className={styles.help}>Son yedek: {lastExport ? fmtDate(lastExport) : 'yok'}</p>
+
+          <div className={styles.group}>
+            <h3>Yedekle</h3>
+            <Switch
+              label="PDF ve kapak dosyalarını dahil et"
+              checked={includeFiles}
+              onChange={setIncludeFiles}
+              disabled={busy}
+              description="Kapalıysa yedek çok daha küçük olur; notlar, kaynaklar ve PDF sayfa metinleri yine dahildir ancak PDF dosyalarının kendisi olmaz. Böyle bir yedeği PDF'lerin bulunmadığı bir cihaza yüklerseniz ilgili kaynakların PDF bağlantısı kaldırılır."
+            />
+            <p className={styles.help}>Yedek, tek bir .zip dosyasıdır; büyük kitaplıklarda da bellek şişirmeden okunur ve yazılır.</p>
+            <div className={styles.actions}>
+              <Button variant="primary" icon={<DownloadIcon size={18} />} onClick={() => void onExport()} loading={mode === 'export'} disabled={busy}>
+                Yedekle
+              </Button>
+              <Button onClick={() => void onShare()} loading={mode === 'share'} disabled={busy}>
+                Paylaş
+              </Button>
+            </div>
+            {ready && (
+              <div className={styles.ready} role="status">
+                <span className={styles.readyName}>{ready.file.name}</span>
+                <span className={styles.help}>
+                  {formatBytes(ready.file.size)} · {fmtTime(ready.builtAt)} saatinde hazırlandı
+                </span>
+                {outdated && (
+                  <span className={styles.warnText}>Bu dosya hazırlandıktan sonra verileriniz değişti. Güncel yedek için "Yeniden hazırla" düğmesini kullanın.</span>
+                )}
+                <div className={styles.actions}>
+                  <Button variant="primary" onClick={() => void onShareReady()} disabled={busy}>
+                    Paylaş
+                  </Button>
+                  <Button onClick={() => startDownload(ready.file)} disabled={busy}>
+                    İndir
+                  </Button>
+                  <Button variant="ghost" onClick={() => void onRebuildReady()} disabled={busy}>
+                    Yeniden hazırla
+                  </Button>
+                </div>
+              </div>
+            )}
+            {progress && (
+              <div className={styles.progress}>
+                <ProgressBar value={progress.done} max={Math.max(progress.total, 1)} label="İşlem ilerlemesi" />
+                <span className={styles.progressText} aria-live="polite">
+                  {phaseText(progress, mode)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className={styles.group}>
+            <h3>Geri yükle</h3>
+            <p className={styles.help}>
+              Bir yedek dosyası (.zip veya eski .json) seçin. Bu cihazdaki <strong>tüm veriler yedekteki verilerle değiştirilir</strong>. Hata olursa hiçbir şey
+              değişmez.
+            </p>
+            <div className={styles.actions}>
+              <Button variant="danger" icon={<UploadIcon size={18} />} onClick={() => restoreInput.current?.click()} disabled={busy}>
+                Geri yükle…
+              </Button>
+            </div>
+            <input
+              ref={restoreInput}
+              className={styles.hidden}
+              type="file"
+              accept=".zip,.json,application/zip,application/json"
+              aria-label="Geri yüklenecek yedek dosyası"
+              onChange={(e) => void onPick(e, 'restore')}
+            />
+          </div>
+
+          <div className={styles.group}>
+            <h3>Başka cihazdan birleştir</h3>
+            <p className={styles.help}>
+              Diğer cihazdan aldığınız yedeği bu cihazdakilerle birleştirir. Her iki tarafta da olan kayıtlarda en son düzenlenen sürüm
+              korunur. Çöp kutusundan kalıcı olarak silinen kayıtlar diğer cihazdan da silinir.
+            </p>
+            <div className={styles.actions}>
+              <Button onClick={() => mergeInput.current?.click()} disabled={busy}>
+                Birleştir…
+              </Button>
+            </div>
+            <input
+              ref={mergeInput}
+              className={styles.hidden}
+              type="file"
+              accept=".zip,.json,application/zip,application/json"
+              aria-label="Birleştirilecek yedek dosyası"
+              onChange={(e) => void onPick(e, 'merge')}
+            />
+          </div>
+
+          {notice && (
+            <div className={`${styles.notice} ${notice.type === 'error' ? styles.noticeError : styles.noticeOk}`} role={notice.type === 'error' ? 'alert' : 'status'}>
+              {notice.text}
+            </div>
+          )}
+
+          <div className={styles.group}>
+            <h3>Otomatik yedek hatırlatıcısı</h3>
+            <Field label="Hatırlatma sıklığı" hint="Son yedekten bu kadar gün geçince uygulama sizi uyarır. Yedek kendiliğinden alınmaz.">
+              <Select value={String(reminderDays)} onChange={(e) => onReminderChange(e.target.value)}>
+                {REMINDER_OPTIONS.map((d) => (
+                  <option key={d} value={d}>
+                    {REMINDER_LABELS[d]}
+                    {d === DEFAULT_REMINDER_DAYS ? ' (önerilen)' : ''}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+
+          <div className={styles.help}>
+            <strong>Tablet ile bilgisayar arasında not taşıma</strong>
+            <ul>
+              <li>Kaynak cihazda "Yedekle" (tablette "Paylaş" ile doğrudan Drive'a da gönderebilirsiniz) ve dosyayı Google Drive'a koyun.</li>
+              <li>Diğer cihazda dosyayı Drive'dan indirin ve "Başka cihazdan birleştir" ile seçin.</li>
+              <li>Bir cihazı tamamen diğerinin kopyası yapmak istiyorsanız "Geri yükle" kullanın.</li>
+            </ul>
+            <strong>Silinen kayıtlar:</strong> Kalıcı olarak silinen not/kaynak/koleksiyonların izi tutulur; birleştirirken geri gelmez,
+            diğer cihazda da silinir. Bu sürümden önce sildiğiniz kayıtların izi yoktur; bunlar eski bir yedekte varsa birleştirmede
+            geri gelebilir. Çöp kutusundaki kayıtlar silinmiş sayılmaz, çöp durumu da cihazlar arasında taşınır.
+          </div>
+        </section>
+
+        <section className={`card ${styles.card}`}>
+          <h2>Görünüm</h2>
+          <ThemeSwitcher icons />
+          <ScaleSwitcher />
+        </section>
+
+        <section className={`card ${styles.card}`}>
+          <h2>Depolama</h2>
+          {storage === null ? (
+            <p className={styles.help}>Yükleniyor…</p>
+          ) : !storage.supported ? (
+            <p className={styles.help}>Bu tarayıcı depolama durumunu bildirmiyor.</p>
+          ) : (
+            <>
+              <p style={{ margin: 0 }}>
+                Kalıcı depolama: <strong>{storage.persisted === null ? 'bilinmiyor' : storage.persisted ? 'Evet' : 'Hayır'}</strong>
+              </p>
+              <p style={{ margin: 0 }}>
+                Kullanım:{' '}
+                {storage.usage !== null && storage.quota !== null ? `${formatBytes(storage.usage)} / ${formatBytes(storage.quota)}` : 'bilinmiyor'}
+              </p>
+              {stats && meterTotal > 0 && (
+                <>
+                  <div className={styles.meter} role="img" aria-label="Depolama dağılımı">
+                    <span className={styles.meterPdf} style={{ width: `${(stats.pdfBytes / meterTotal) * 100}%` }} />
+                    <span className={styles.meterCover} style={{ width: `${(stats.coverBytes / meterTotal) * 100}%` }} />
+                    <span className={styles.meterRest} style={{ width: `${((restBytes ?? 0) / meterTotal) * 100}%` }} />
+                  </div>
+                  <div className={styles.legend}>
+                    <span>
+                      <span className={styles.dot} style={{ background: 'var(--color-primary)' }} />
+                      PDF'ler: {formatBytes(stats.pdfBytes)}
+                    </span>
+                    <span>
+                      <span className={styles.dot} style={{ background: 'var(--color-accent)' }} />
+                      Kapaklar: {formatBytes(stats.coverBytes)}
+                    </span>
+                    {restBytes !== null && (
+                      <span>
+                        <span className={styles.dot} style={{ background: 'var(--color-text-subtle)' }} />
+                        Diğer (notlar, metinler, önbellek): {formatBytes(restBytes)}
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
+              <p className={styles.help}>
+                Kalıcı depolama verilirse tarayıcı, yer azaldığında verilerinizi kendiliğinden silmez. Yine de düzenli yedek alın.
+              </p>
+              <div className={styles.actions}>
+                <Button onClick={() => void onPersist()} disabled={storage.persisted === true}>
+                  Kalıcı depolama iste
+                </Button>
+              </div>
+            </>
+          )}
+        </section>
+
+        <section className={`card ${styles.card}`}>
+          <h2>Hakkında</h2>
+          <p style={{ margin: 0 }}>
+            {APP_NAME} · sürüm {APP_VERSION}
+          </p>
+          <p className={styles.help} data-testid="data-status">
+            Veri durumu:{' '}
+            {stats
+              ? `${stats.notes} not · ${stats.sources} kaynak · ${stats.collections} koleksiyon · ${stats.pdfFiles} PDF` +
+                (stats.trashed ? ` · çöp kutusunda ${stats.trashed} kayıt` : '')
+              : 'yükleniyor…'}
+          </p>
+          <p className={styles.help}>Notlarınız yalnızca bu cihazın tarayıcı deposunda tutulur; hesap veya sunucu yoktur.</p>
+        </section>
       </div>
 
-      <section className={`card ${styles.section}`}>
-        <h2>Yedekleme</h2>
-        {stale && (
-          <div className={styles.reminder} role="status">
-            {lastExport === null
-              ? 'Henüz hiç yedek almadınız. Verileriniz yalnızca bu cihazdaki tarayıcıda duruyor; düzenli yedek almanız önerilir.'
-              : `Son yedeğinizin üzerinden ${Math.floor((nowTs - lastExport) / DAY_MS)} gün geçti. Yeni bir yedek almak ister misiniz?`}
-          </div>
-        )}
-        <p className="muted" style={{ marginTop: 0 }}>
-          Son yedek: {lastExport ? fmtDate(lastExport) : 'yok'}
-        </p>
-
-        <div className={styles.group}>
-          <h3 style={{ margin: '0 0 var(--space-2)' }}>Yedekle</h3>
-          <label className={styles.check}>
-            <input type="checkbox" checked={includePdfs} onChange={(e) => setIncludePdfs(e.target.checked)} disabled={disabled} />
-            PDF ve kapak dosyalarını dahil et
-          </label>
-          <p className={styles.help}>
-            "PDF'ler hariç" yedek çok daha küçüktür; notlar, kaynaklar ve PDF sayfa metinleri yine dahildir ancak PDF dosyalarının kendisi
-            yoktur. Böyle bir yedeği başka cihaza yüklerseniz, o cihazda PDF zaten yoksa ilgili kaynaklar görünür ama PDF açılırken
-            "PDF bulunamadı" hatası alırsınız.
-          </p>
-          <div className={styles.actions}>
-            <button type="button" className="btn btn-primary" onClick={onExport} disabled={disabled}>
-              {busy === 'export' ? 'Hazırlanıyor…' : 'Yedekle'}
-            </button>
-            <button type="button" className="btn" onClick={onShare} disabled={disabled}>
-              {busy === 'share' ? 'Hazırlanıyor…' : 'Paylaş'}
-            </button>
-          </div>
-          {progress && (
-            <progress className={styles.progress} value={progress.done} max={progress.total} aria-label="Yedekleme ilerlemesi" />
-          )}
-        </div>
-
-        <div className={styles.group}>
-          <h3 style={{ margin: '0 0 var(--space-2)' }}>Geri yükle</h3>
-          <p className={styles.help}>
-            Bir yedek dosyasını seçin. Bu cihazdaki <strong>tüm veriler yedekteki verilerle değiştirilir</strong>. Hata olursa hiçbir şey
-            değişmez.
-          </p>
-          <div className={styles.actions}>
-            <button type="button" className="btn btn-danger" onClick={() => restoreInput.current?.click()} disabled={disabled}>
-              Geri yükle…
-            </button>
-          </div>
-          <input
-            ref={restoreInput}
-            className={styles.hidden}
-            type="file"
-            accept=".json,application/json"
-            aria-label="Geri yüklenecek yedek dosyası"
-            onChange={(e) => void onPick(e, 'restore')}
-          />
-        </div>
-
-        <div className={styles.group}>
-          <h3 style={{ margin: '0 0 var(--space-2)' }}>Başka cihazdan birleştir</h3>
-          <p className={styles.help}>
-            Diğer cihazdan aldığınız yedeği bu cihazdakilerle birleştirir. Her iki tarafta da olan kayıtlarda en son düzenlenen sürüm
-            korunur. Çöp kutusundan kalıcı olarak silinen kayıtlar diğer cihazdan da silinir.
-          </p>
-          <div className={styles.actions}>
-            <button type="button" className="btn" onClick={() => mergeInput.current?.click()} disabled={disabled}>
-              Birleştir…
-            </button>
-          </div>
-          <input
-            ref={mergeInput}
-            className={styles.hidden}
-            type="file"
-            accept=".json,application/json"
-            aria-label="Birleştirilecek yedek dosyası"
-            onChange={(e) => void onPick(e, 'merge')}
-          />
-        </div>
-
-        {busy && busy !== 'export' && busy !== 'share' && <p className="muted">İşleniyor…</p>}
-        {notice && (
-          <div className={notice.type === 'error' ? styles.error : styles.ok} role={notice.type === 'error' ? 'alert' : 'status'}>
-            {notice.text}
-          </div>
-        )}
-
-        <div className={styles.help}>
-          <strong>Tablet ile bilgisayar arasında not taşıma</strong>
-          <ul>
-            <li>Kaynak cihazda "Yedekle" (tablette "Paylaş" ile doğrudan Drive'a da gönderebilirsiniz) ve dosyayı Google Drive'a koyun.</li>
-            <li>Diğer cihazda dosyayı Drive'dan indirin ve "Başka cihazdan birleştir" ile seçin.</li>
-            <li>Bir cihazı tamamen diğerinin kopyası yapmak istiyorsanız "Geri yükle" kullanın.</li>
-          </ul>
-          <strong>Silinen kayıtlar:</strong> Kalıcı olarak silinen not/kaynak/koleksiyonların izi tutulur; birleştirirken geri gelmez,
-          diğer cihazda da silinir. Not: Bu sürümden önce sildiğiniz kayıtların izi yoktur; bunlar eski bir yedekte varsa birleştirmede
-          geri gelebilir. Çöp kutusundaki kayıtlar silinmiş sayılmaz, çöp durumu da cihazlar arasında taşınır.
-        </div>
-      </section>
-
-      <section className={`card ${styles.section}`}>
-        <h2>Depolama</h2>
-        {storage === null ? (
-          <p className="muted">Yükleniyor…</p>
-        ) : !storage.supported ? (
-          <p className="muted">Bu tarayıcı depolama durumunu bildirmiyor.</p>
-        ) : (
+      <Dialog
+        open={pending !== null}
+        onClose={() => setPending(null)}
+        alert
+        title={pending?.kind === 'restore' ? 'Geri yüklensin mi?' : 'Birleştirilsin mi?'}
+        footer={
           <>
-            <p style={{ marginTop: 0 }}>
-              Kalıcı depolama:{' '}
-              <strong>{storage.persisted === null ? 'bilinmiyor' : storage.persisted ? 'Evet' : 'Hayır'}</strong>
-            </p>
-            <p>
-              Kullanım:{' '}
-              {storage.usage !== null && storage.quota !== null
-                ? `${(storage.usage / (1024 * 1024)).toFixed(1)} MB / ${(storage.quota / (1024 * 1024)).toFixed(0)} MB`
-                : 'bilinmiyor'}
-            </p>
-            <p className={styles.help}>
-              Kalıcı depolama verilirse tarayıcı, yer azaldığında verilerinizi kendiliğinden silmez. Yine de düzenli yedek alın.
-            </p>
-            <button type="button" className="btn" onClick={() => void onPersist()} disabled={storage.persisted === true}>
-              Kalıcı depolama iste
-            </button>
+            <Button onClick={() => setPending(null)} data-autofocus>
+              Vazgeç
+            </Button>
+            <Button variant={pending?.kind === 'restore' ? 'danger' : 'primary'} onClick={() => void onConfirm()}>
+              {pending?.kind === 'restore' ? 'Verileri değiştir' : 'Birleştir'}
+            </Button>
           </>
-        )}
-      </section>
-
-      <section className={`card ${styles.section}`}>
-        <h2>Hakkında</h2>
-        <p style={{ margin: 0 }}>
-          {APP_NAME} · sürüm {APP_VERSION}
-        </p>
-        <p className={styles.help}>Notlarınız yalnızca bu cihazın tarayıcı deposunda tutulur; hesap veya sunucu yoktur.</p>
-      </section>
-
-      {pending && (
-        <div className={styles.overlay} role="presentation">
-          <div className={styles.dialog} role="alertdialog" aria-modal="true" aria-labelledby="backup-dialog-title">
-            <h3 id="backup-dialog-title">{pending.kind === 'restore' ? 'Geri yüklensin mi?' : 'Birleştirilsin mi?'}</h3>
+        }
+      >
+        {pending && (
+          <div className={styles.dialogBody}>
             <p style={{ margin: 0 }}>
               <strong>{pending.fileName}</strong>
               <br />
-              <span className="muted">Yedek tarihi: {fmtDate(pending.data.exportedAt)}</span>
+              <span className={styles.help}>Yedek tarihi: {fmtDate(pending.data.exportedAt)}</span>
             </p>
             <table className={styles.table}>
               <tbody>
@@ -378,29 +598,27 @@ export function SettingsPage() {
               </tbody>
             </table>
             {noBlobs && (
-              <p className={styles.help}>
-                Bu yedek PDF dosyalarının bir kısmını içermiyor. Bu cihazda olmayan PDF'ler açılamaz ("PDF bulunamadı").
-              </p>
+              <p className={styles.help}>Bu yedek PDF dosyalarının bir kısmını içermiyor. Bu cihazda olmayan PDF'lerin bağlantısı kaldırılır.</p>
             )}
             {pending.kind === 'restore' ? (
-              <p className={styles.warn}>
-                Dikkat: Bu cihazdaki mevcut TÜM veriler (notlar, kaynaklar, koleksiyonlar, PDF'ler) silinip yedektekilerle DEĞİŞTİRİLECEK.
-                Bu işlem geri alınamaz.
-              </p>
+              <>
+                <p className={styles.warn}>
+                  Dikkat: Bu cihazdaki mevcut TÜM veriler (notlar, kaynaklar, koleksiyonlar, PDF'ler) silinip yedektekilerle DEĞİŞTİRİLECEK.
+                  Bu işlem geri alınamaz.
+                </p>
+                <Checkbox
+                  label="Önce mevcut verilerin yedeğini indir"
+                  description="Notlar ve kaynaklar hızlı bir JSON dosyası olarak indirilir (PDF'ler dahil değildir)."
+                  checked={snapshotFirst}
+                  onChange={(e) => setSnapshotFirst(e.target.checked)}
+                />
+              </>
             ) : (
               <p className={styles.help}>Mevcut verileriniz silinmez; yalnızca eksik olanlar eklenir, daha yeni sürümler güncellenir.</p>
             )}
-            <div className={styles.dialogActions}>
-              <button type="button" className="btn" onClick={() => setPending(null)} autoFocus>
-                Vazgeç
-              </button>
-              <button type="button" className={pending.kind === 'restore' ? 'btn btn-danger' : 'btn btn-primary'} onClick={() => void onConfirm()}>
-                {pending.kind === 'restore' ? 'Verileri değiştir' : 'Birleştir'}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </Dialog>
+    </Page>
   )
 }

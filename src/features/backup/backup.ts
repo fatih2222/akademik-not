@@ -3,21 +3,29 @@ import type { AkademikNotDB } from '../../data/db'
 import type { CoverRecord, PdfFile } from '../../data/types'
 import {
   BACKUP_APP,
-  BACKUP_FORMAT_VERSION,
+  BACKUP_JSON_FORMAT_VERSION,
+  BackupValidationError,
   blobToBase64,
+  decodeBackup,
+  parseBackupText,
   type BackupCounts,
   type BackupCover,
   type BackupPdfFile,
   type DecodedBackup,
 } from './format'
 import { planMerge, type MergeResult } from './mergePlan'
+import { emptyReport, mergeReports, repairReferences, type ReferenceReport } from './references'
+import { readZipBackup, writeZipBackup, type BackupSnapshot, type ProgressFn } from './zipBackup'
 
 export const DB_VERSION = 2
 
 export interface ExportOptions {
   /** Include the binary files (PDFs and cover images). Name kept for compatibility. */
   includePdfs: boolean
-  onProgress?: (done: number, total: number) => void
+  /** 'zip' (default, format v3, scales to large libraries) or 'json' (format v2: one JSON file, base64 blobs). */
+  format?: 'zip' | 'json'
+  /** `done`/`total` are per phase; `phase` is new and optional (older callers can ignore it). */
+  onProgress?: ProgressFn
   now?: number
 }
 
@@ -25,23 +33,22 @@ export interface ExportResult {
   blob: Blob
   counts: BackupCounts
   exportedAt: number
+  format: 'zip' | 'json'
 }
 
 const PDF_MIME = 'application/pdf'
 const COVER_MIME = 'image/jpeg'
+/** Blob bytes / rows per database write batch (restore & merge). */
+const BATCH_BYTES = 48 * 1024 * 1024
+const BATCH_ROWS = 12
 
 function allTables(db: AkademikNotDB) {
   return [db.sources, db.notes, db.collections, db.pdfFiles, db.pdfPageTexts, db.covers, db.deletions]
 }
 
-/**
- * Builds the backup file as a Blob. JSON is assembled from per-record string parts so a
- * single giant string (all PDFs concatenated) is never required.
- */
-export async function createBackup(opts: ExportOptions, db: AkademikNotDB = defaultDb): Promise<ExportResult> {
-  const exportedAt = opts.now ?? Date.now()
-  // Snapshot all tables in one read transaction for consistency.
-  const snap = await db.transaction('r', allTables(db), async () => ({
+async function readSnapshot(db: AkademikNotDB): Promise<BackupSnapshot> {
+  // One read transaction for a consistent view. Blobs are handles here, not byte copies.
+  return db.transaction('r', allTables(db), async () => ({
     sources: await db.sources.toArray(),
     notes: await db.notes.toArray(),
     collections: await db.collections.toArray(),
@@ -50,7 +57,10 @@ export async function createBackup(opts: ExportOptions, db: AkademikNotDB = defa
     covers: await db.covers.toArray(),
     deletions: await db.deletions.toArray(),
   }))
-  const counts: BackupCounts = {
+}
+
+function countsOf(snap: BackupSnapshot): BackupCounts {
+  return {
     sources: snap.sources.length,
     notes: snap.notes.length,
     collections: snap.collections.length,
@@ -59,13 +69,36 @@ export async function createBackup(opts: ExportOptions, db: AkademikNotDB = defa
     covers: snap.covers.length,
     deletions: snap.deletions.length,
   }
+}
+
+/**
+ * Builds a fresh backup file (never cached). Default is the ZIP format (see zipBackup.ts); the JSON
+ * variant is a single string-assembled file and is used for lightweight safety snapshots.
+ */
+export async function createBackup(opts: ExportOptions, db: AkademikNotDB = defaultDb): Promise<ExportResult> {
+  const exportedAt = opts.now ?? Date.now()
+  const format = opts.format ?? 'zip'
+  opts.onProgress?.(0, 1, 'prepare')
+  const snap = await readSnapshot(db)
+  const counts = countsOf(snap)
+
+  if (format === 'zip') {
+    const blob = await writeZipBackup(snap, {
+      includeFiles: opts.includePdfs,
+      exportedAt,
+      dbVersion: DB_VERSION,
+      counts,
+      onProgress: opts.onProgress,
+    })
+    return { blob, counts, exportedAt, format }
+  }
+
   const total = snap.pdfFiles.length + snap.covers.length + 1
   let done = 0
-  opts.onProgress?.(0, total)
-
+  opts.onProgress?.(0, total, 'data')
   const parts: string[] = []
   parts.push(
-    `{"app":${JSON.stringify(BACKUP_APP)},"formatVersion":${BACKUP_FORMAT_VERSION},"exportedAt":${exportedAt},"dbVersion":${DB_VERSION},"includesPdfs":${opts.includePdfs},"counts":${JSON.stringify(counts)},"data":{`,
+    `{"app":${JSON.stringify(BACKUP_APP)},"formatVersion":${BACKUP_JSON_FORMAT_VERSION},"exportedAt":${exportedAt},"dbVersion":${DB_VERSION},"includesPdfs":${opts.includePdfs},"counts":${JSON.stringify(counts)},"data":{`,
   )
   parts.push(`"sources":${JSON.stringify(snap.sources)},"notes":${JSON.stringify(snap.notes)},"collections":${JSON.stringify(snap.collections)},"pdfFiles":[`)
   for (let i = 0; i < snap.pdfFiles.length; i++) {
@@ -74,8 +107,7 @@ export async function createBackup(opts: ExportOptions, db: AkademikNotDB = defa
     const rec: BackupPdfFile = { ...meta, mimeType: blob?.type || PDF_MIME }
     if (opts.includePdfs && blob) rec.blobBase64 = await blobToBase64(blob)
     parts.push((i ? ',' : '') + JSON.stringify(rec))
-    done++
-    opts.onProgress?.(done, total)
+    opts.onProgress?.(++done, total, 'pdf')
     // Let the UI breathe between large files.
     await new Promise((r) => setTimeout(r, 0))
   }
@@ -85,22 +117,111 @@ export async function createBackup(opts: ExportOptions, db: AkademikNotDB = defa
     const rec: BackupCover = { sourceId: c.sourceId, updatedAt: c.updatedAt, mimeType: c.blob?.type || COVER_MIME }
     if (opts.includePdfs && c.blob) rec.blobBase64 = await blobToBase64(c.blob)
     parts.push((i ? ',' : '') + JSON.stringify(rec))
-    done++
-    opts.onProgress?.(done, total)
+    opts.onProgress?.(++done, total, 'cover')
   }
   parts.push(`],"deletions":${JSON.stringify(snap.deletions)}}}`)
-  opts.onProgress?.(total, total)
-  return { blob: new Blob(parts, { type: 'application/json' }), counts, exportedAt }
+  opts.onProgress?.(total, total, 'finish')
+  return { blob: new Blob(parts, { type: 'application/json' }), counts, exportedAt, format }
+}
+
+/** Lightweight safety copy (JSON, no PDFs/covers) of the current data, e.g. before a restore. */
+export function createSnapshot(db: AkademikNotDB = defaultDb): Promise<ExportResult> {
+  return createBackup({ includePdfs: false, format: 'json' }, db)
+}
+
+/* --------------------------------- reading -------------------------------- */
+
+export type BackupContainer = 'zip' | 'json' | 'unknown'
+
+/** Detects the container from magic bytes: `PK\x03\x04` = ZIP, `{` (after optional BOM/whitespace) = JSON. */
+export async function detectBackupContainer(file: Blob): Promise<BackupContainer> {
+  const head = new Uint8Array(await file.slice(0, 64).arrayBuffer())
+  if (head.length >= 4 && head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04) return 'zip'
+  let i = 0
+  if (head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) i = 3
+  while (i < head.length && (head[i] === 0x20 || head[i] === 0x0a || head[i] === 0x0d || head[i] === 0x09)) i++
+  return head[i] === 0x7b ? 'json' : 'unknown'
 }
 
 /**
- * Replace ALL data in a single rw transaction (clear + bulkAdd). Any failure aborts and
- * rolls everything back. PDFs/covers in the file without a blob keep the local blob when the same
- * id exists locally; otherwise the record is not imported (viewer shows "not found").
- * Tombstones are replaced too (a v1 file has none).
+ * Reads any supported backup (ZIP v3, JSON v1/v2) into a DecodedBackup ready for restore/merge.
+ * ZIP: blobs are slices of `file` (no memory copy) and are CRC-verified. JSON: whole file is parsed in
+ * memory (fine for PDF-less files; huge old JSON backups with PDFs can still exhaust memory).
  */
-export async function restoreBackup(data: DecodedBackup, db: AkademikNotDB = defaultDb): Promise<BackupCounts> {
+export async function readBackupFile(
+  file: Blob,
+  opts: { verifyFiles?: boolean; onProgress?: ProgressFn } = {},
+): Promise<DecodedBackup> {
+  const kind = await detectBackupContainer(file)
+  if (kind === 'zip') return readZipBackup(file, opts)
+  if (kind === 'json') return decodeBackup(parseBackupText(await file.text()))
+  throw new BackupValidationError(['Bu dosya bir Akademik Not yedeği değil (.zip veya .json bekleniyordu).'])
+}
+
+/* ---------------------------------- writing ------------------------------- */
+
+/** Splits rows with blobs into write batches bounded by bytes and row count. */
+function batches<T extends { blob: Blob }>(rows: T[]): T[][] {
+  const out: T[][] = []
+  let cur: T[] = []
+  let bytes = 0
+  for (const r of rows) {
+    if (cur.length && (cur.length >= BATCH_ROWS || bytes + r.blob.size > BATCH_BYTES)) {
+      out.push(cur)
+      cur = []
+      bytes = 0
+    }
+    cur.push(r)
+    bytes += r.blob.size
+  }
+  if (cur.length) out.push(cur)
+  return out
+}
+
+type BlobTable<T extends { blob: Blob }> = { bulkAdd(rows: T[]): Promise<unknown>; bulkPut(rows: T[]): Promise<unknown> }
+
+async function writeBlobRows<T extends { blob: Blob }>(
+  table: BlobTable<T>,
+  rows: T[],
+  mode: 'add' | 'put',
+  progress: { done: number; total: number },
+  onProgress: ProgressFn | undefined,
+  phase: 'pdf' | 'cover',
+) {
+  for (const b of batches(rows)) {
+    if (mode === 'add') await table.bulkAdd(b)
+    else await table.bulkPut(b)
+    progress.done += b.length
+    onProgress?.(progress.done, progress.total, phase)
+  }
+}
+
+export interface RestoreOptions {
+  onProgress?: ProgressFn
+}
+
+export interface RestoreReport {
+  counts: BackupCounts
+  repairs: ReferenceReport
+}
+
+/**
+ * Replace ALL data. Everything happens in ONE rw transaction (clear, then add): any failure
+ * (quota, unreadable file slice, bad record) aborts and rolls back, so the old data stays intact.
+ * Large blobs are written in bounded batches (<= 48 MB / 12 files) inside that same transaction, so
+ * the all-or-nothing guarantee holds without a staging table (a staging table would need a schema
+ * change and would still write every blob twice). Only Dexie promises are awaited inside it.
+ *
+ * Dangling references are repaired (see references.ts) and reported. PDFs/covers in the file without a
+ * blob keep the local blob when the same id exists locally; otherwise the record is not imported.
+ */
+export async function restoreBackupWithReport(
+  data: DecodedBackup,
+  db: AkademikNotDB = defaultDb,
+  opts: RestoreOptions = {},
+): Promise<RestoreReport> {
   const imported: BackupCounts = { ...data.counts }
+  let repairs = emptyReport()
   await db.transaction('rw', allTables(db), async () => {
     const localPdfs = new Map<string, PdfFile>()
     if (data.pdfFiles.some((p) => !p.blob)) {
@@ -126,22 +247,44 @@ export async function restoreBackup(data: DecodedBackup, db: AkademikNotDB = def
         if (local) covers.push({ sourceId: c.sourceId, updatedAt: c.updatedAt, blob: local.blob })
       }
     }
+    const fixed = repairReferences(
+      { sources: data.sources, notes: data.notes, collections: data.collections, pdfPageTexts: data.pdfPageTexts, covers },
+      {
+        sourceIds: new Set(data.sources.map((s) => s.id)),
+        collectionIds: new Set(data.collections.map((c) => c.id)),
+        pdfFileIds: new Set(pdfs.map((p) => p.id)),
+      },
+    )
+    repairs = fixed.report
+    imported.sources = fixed.sources.length
     imported.pdfFiles = pdfs.length
-    imported.covers = covers.length
+    imported.pdfPageTexts = fixed.pdfPageTexts.length
+    imported.covers = fixed.covers.length
+
     await Promise.all(allTables(db).map((t) => t.clear()))
-    await db.sources.bulkAdd(data.sources)
-    await db.notes.bulkAdd(data.notes)
-    await db.collections.bulkAdd(data.collections)
-    await db.pdfFiles.bulkAdd(pdfs)
-    await db.pdfPageTexts.bulkAdd(data.pdfPageTexts)
-    await db.covers.bulkAdd(covers)
+    await db.sources.bulkAdd(fixed.sources)
+    await db.notes.bulkAdd(fixed.notes)
+    await db.collections.bulkAdd(fixed.collections)
     await db.deletions.bulkAdd(data.deletions)
+    for (let i = 0; i < fixed.pdfPageTexts.length; i += 2000) await db.pdfPageTexts.bulkAdd(fixed.pdfPageTexts.slice(i, i + 2000))
+    const progress = { done: 0, total: pdfs.length }
+    await writeBlobRows(db.pdfFiles, pdfs, 'add', progress, opts.onProgress, 'pdf')
+    await writeBlobRows(db.covers, fixed.covers, 'add', { done: 0, total: fixed.covers.length }, opts.onProgress, 'cover')
   })
-  return imported
+  return { counts: imported, repairs }
 }
 
-/** Merge by id in one rw transaction. See planMerge for rules (tombstones apply in both directions). */
-export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defaultDb): Promise<MergeResult> {
+/** Backward-compatible wrapper: returns only the imported counts. */
+export async function restoreBackup(data: DecodedBackup, db: AkademikNotDB = defaultDb, opts: RestoreOptions = {}): Promise<BackupCounts> {
+  return (await restoreBackupWithReport(data, db, opts)).counts
+}
+
+/**
+ * Merge by id in one rw transaction (all-or-nothing, blobs written in bounded batches). See planMerge
+ * for rules (tombstones apply in both directions). Incoming records are repaired against the FINAL set
+ * of ids (local + incoming), so e.g. a note may keep a link to a local source the file does not contain.
+ */
+export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defaultDb, opts: RestoreOptions = {}): Promise<MergeResult> {
   return db.transaction('rw', allTables(db), async () => {
     const [sources, notes, collectionIds, pdfFileIds, pdfPageTextIds, covers, deletions] = await Promise.all([
       db.sources.toCollection().toArray(),
@@ -164,6 +307,21 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
       },
       data,
     )
+
+    // Final id sets after the plan is applied, used to repair what we are about to write.
+    const goneSources = new Set(plan.sourcesDelete)
+    const goneCollections = new Set(plan.collectionsDelete)
+    const gonePdfs = new Set(plan.pdfFilesDelete)
+    const finalSourceIds = new Set([...sources.map((s) => s.id).filter((id) => !goneSources.has(id)), ...plan.sourcesPut.map((s) => s.id)])
+    const finalCollectionIds = new Set([...collectionIds.filter((id) => !goneCollections.has(id)), ...plan.collectionsAdd.map((c) => c.id)])
+    const finalPdfIds = new Set([...pdfFileIds.filter((id) => !gonePdfs.has(id)), ...plan.pdfFilesAdd.map((p) => p.id)])
+    const fixed = repairReferences(
+      { sources: plan.sourcesPut, notes: plan.notesPut, collections: plan.collectionsAdd, pdfPageTexts: plan.pdfPageTextsAdd, covers: plan.coversPut },
+      { sourceIds: finalSourceIds, collectionIds: finalCollectionIds, pdfFileIds: finalPdfIds },
+    )
+    // Notes already counted by planMerge as `danglingFixed`; do not double count them.
+    const repairs = mergeReports(emptyReport(), { ...fixed.report, notesSourceCleared: 0 })
+
     // Removals first (tombstoned locally), then additions.
     if (plan.pdfFilesDelete.length) {
       await db.pdfPageTexts.where('fileId').anyOf(plan.pdfFilesDelete).delete()
@@ -174,8 +332,7 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
     await db.notes.bulkDelete(plan.notesDelete)
     for (const id of plan.notesDetach) await db.notes.update(id, { sourceId: null })
     if (plan.collectionsDelete.length) {
-      const gone = new Set(plan.collectionsDelete)
-      const strip = (ids: string[]) => ids.filter((c) => !gone.has(c))
+      const strip = (ids: string[]) => ids.filter((c) => !goneCollections.has(c))
       await db.collections.bulkDelete(plan.collectionsDelete)
       await db.notes
         .where('collectionIds')
@@ -190,13 +347,15 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
           s.collectionIds = strip(s.collectionIds)
         })
     }
-    await db.sources.bulkPut(plan.sourcesPut)
-    await db.notes.bulkPut(plan.notesPut)
-    await db.collections.bulkAdd(plan.collectionsAdd)
-    await db.pdfFiles.bulkAdd(plan.pdfFilesAdd)
-    await db.pdfPageTexts.bulkAdd(plan.pdfPageTextsAdd)
-    await db.covers.bulkPut(plan.coversPut.map((c) => ({ sourceId: c.sourceId, updatedAt: c.updatedAt, blob: c.blob })))
+    await db.sources.bulkPut(fixed.sources)
+    await db.notes.bulkPut(fixed.notes)
+    await db.collections.bulkAdd(fixed.collections)
+    for (let i = 0; i < fixed.pdfPageTexts.length; i += 2000) await db.pdfPageTexts.bulkAdd(fixed.pdfPageTexts.slice(i, i + 2000))
     await db.deletions.bulkPut(plan.deletionsPut)
-    return plan.result
+    const pdfRows = plan.pdfFilesAdd.map((p) => ({ ...p, blob: p.blob }))
+    await writeBlobRows(db.pdfFiles, pdfRows, 'add', { done: 0, total: pdfRows.length }, opts.onProgress, 'pdf')
+    const coverRows = fixed.covers.map((c) => ({ sourceId: c.sourceId, updatedAt: c.updatedAt, blob: c.blob }))
+    await writeBlobRows(db.covers, coverRows, 'put', { done: 0, total: coverRows.length }, opts.onProgress, 'cover')
+    return { ...plan.result, repairs }
   })
 }

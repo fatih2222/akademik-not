@@ -2,7 +2,10 @@ import type { Collection, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Sou
 import { NOTE_KINDS, READING_STATUSES, SOURCE_TYPES } from '../../data/types'
 
 export const BACKUP_APP = 'akademik-not'
-export const BACKUP_FORMAT_VERSION = 2
+/** Current format: v3 = ZIP container. v1/v2 = single JSON file (still importable; v2 is still written for snapshots). */
+export const BACKUP_FORMAT_VERSION = 3
+/** Format version written into JSON files (snapshots / legacy export). */
+export const BACKUP_JSON_FORMAT_VERSION = 2
 /** Oldest format we can still import (v1 has no covers/deletions). */
 export const BACKUP_MIN_FORMAT_VERSION = 1
 
@@ -15,6 +18,8 @@ export interface BackupPdfFile {
   createdAt: number
   mimeType: string
   blobBase64?: string
+  /** v3 (ZIP): path of the file inside the archive; absent when exported without files. */
+  path?: string
 }
 
 /** A cover record as stored in the backup file. `blobBase64` is absent when exported without files. */
@@ -23,6 +28,8 @@ export interface BackupCover {
   updatedAt: number
   mimeType: string
   blobBase64?: string
+  /** v3 (ZIP): path of the image inside the archive. */
+  path?: string
 }
 
 export interface BackupCounts {
@@ -72,6 +79,8 @@ export interface DecodedBackup {
   deletions: Deletion[]
   /** Format version of the file this was decoded from. */
   formatVersion: number
+  /** Whether the source file was a ZIP (blobs are slices of the original file) or JSON. */
+  container?: 'zip' | 'json'
 }
 
 /* --------------------------------- base64 --------------------------------- */
@@ -115,9 +124,9 @@ export function base64ToBlob(b64: string, mimeType: string): Blob {
 
 /* -------------------------------- filename -------------------------------- */
 
-export function backupFileName(date = new Date()): string {
+export function backupFileName(date = new Date(), ext: 'zip' | 'json' = 'zip', prefix = 'akademik-not-yedek'): string {
   const p = (n: number) => String(n).padStart(2, '0')
-  return `akademik-not-yedek-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}.json`
+  return `${prefix}-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}.${ext}`
 }
 
 /* ------------------------------- validation ------------------------------- */
@@ -219,6 +228,7 @@ function checkPdfFile(r: Rec, bad: (m: string) => void) {
   if (r.pageCount !== undefined && !isNum(r.pageCount)) bad('pageCount sayı olmalı')
   if (!isNum(r.createdAt)) bad('createdAt sayı olmalı')
   if (!isStr(r.mimeType)) bad('mimeType metin olmalı')
+  if (r.path !== undefined && !isStr(r.path)) bad('path metin olmalı')
   if (r.blobBase64 !== undefined && (!isStr(r.blobBase64) || !BASE64_RE.test(r.blobBase64)))
     bad('blobBase64 geçerli base64 olmalı')
 }
@@ -234,6 +244,7 @@ function checkCover(r: Rec, bad: (m: string) => void) {
   if (!isStr(r.sourceId) || !r.sourceId) bad('sourceId eksik veya geçersiz')
   if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
   if (!isStr(r.mimeType)) bad('mimeType metin olmalı')
+  if (r.path !== undefined && !isStr(r.path)) bad('path metin olmalı')
   if (r.blobBase64 !== undefined && (!isStr(r.blobBase64) || !BASE64_RE.test(r.blobBase64)))
     bad('blobBase64 geçerli base64 olmalı')
 }
@@ -331,6 +342,7 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
   const covers = d.covers ?? []
   const deletions = d.deletions ?? []
   return {
+    container: 'json',
     formatVersion: file.formatVersion,
     exportedAt: file.exportedAt,
     dbVersion: file.dbVersion,

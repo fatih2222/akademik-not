@@ -1,5 +1,6 @@
 import type { Collection, Deletion, DeletionTable, Note, PdfPageText, Source } from '../../data/types'
 import type { DecodedBackup, DecodedCover, DecodedPdfFile } from './format'
+import type { ReferenceReport } from './references'
 
 export interface LocalSummary {
   sources: { id: string; updatedAt: number; pdfFileId?: string }[]
@@ -37,6 +38,8 @@ export interface MergeResult {
   removedLocally: { sources: number; notes: number; collections: number }
   /** Incoming records not added because they were deleted locally (newer tombstone). */
   skippedDeleted: number
+  /** Other dangling references repaired in incoming records (set by mergeBackup, not by planMerge). */
+  repairs?: ReferenceReport
 }
 
 export interface MergePlan {

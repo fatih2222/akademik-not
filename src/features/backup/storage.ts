@@ -1,4 +1,6 @@
 const LAST_EXPORT_KEY = 'akademik-not:lastBackupAt'
+/** Fired on window when the last-backup time or the reminder setting changes (same-tab listeners). */
+export const BACKUP_CHANGED_EVENT = 'akademik-not:backup-changed'
 
 /** Asks the browser to keep IndexedDB from being evicted. Never throws. */
 export async function requestPersistentStorage(): Promise<void> {
@@ -55,6 +57,7 @@ export function setLastExportAt(ts: number): void {
   } catch {
     // ignore
   }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(BACKUP_CHANGED_EVENT))
 }
 
 export function formatBytes(n: number): string {

@@ -1,2 +1,7 @@
 export { SearchPage } from './SearchPage'
 export { useGlobalSearchShortcut } from './useGlobalSearchShortcut'
+export { foldTurkish } from './text'
+export { parseSearchInput, type ParsedInput, type OperatorFilters } from './operators'
+export { groupPdfHits, type PdfGroup } from './group'
+export { searchHistory, createSearchHistory, useSavedSearches, useRecentSearches, type SavedSearch } from './history'
+export { getSearchIndex, SearchIndex } from './searchIndex'

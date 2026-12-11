@@ -24,7 +24,7 @@ const note = (id: string, o: Partial<Note> = {}): Note => ({
 const png = (s: string) => new Blob([s], { type: 'image/png' })
 
 async function exportDecoded(d: AkademikNotDB, includePdfs = true) {
-  const { blob } = await createBackup({ includePdfs }, d)
+  const { blob } = await createBackup({ includePdfs, format: 'json' }, d)
   return decodeBackup(parseBackupText(await blob.text()))
 }
 
@@ -34,7 +34,7 @@ describe('backup format v2', () => {
     await a.notes.add(note('n1', { pinned: true, deletedAt: 123 }))
     await a.covers.add({ sourceId: 's1', blob: png('hello-cover'), updatedAt: 55 })
     await a.deletions.add({ id: 'notes:gone', table: 'notes', recordId: 'gone', deletedAt: 99 })
-    const { blob, counts } = await createBackup({ includePdfs: true }, a)
+    const { blob, counts } = await createBackup({ includePdfs: true, format: 'json' }, a)
     expect(counts).toMatchObject({ covers: 1, deletions: 1 })
     const file = parseBackupText(await blob.text())
     expect(file.formatVersion).toBe(2)
@@ -81,7 +81,7 @@ describe('backup format v2', () => {
 
   it('rejects unknown future format and bad v2 fields', () => {
     const base = { app: 'akademik-not', exportedAt: 1, dbVersion: 2, data: { sources: [], notes: [], collections: [], pdfFiles: [], pdfPageTexts: [] } }
-    expect(() => parseBackupText(JSON.stringify({ ...base, formatVersion: 3 }))).toThrow()
+    expect(() => parseBackupText(JSON.stringify({ ...base, formatVersion: 4 }))).toThrow()
     expect(() => parseBackupText(JSON.stringify({ ...base, formatVersion: 2, data: { ...base.data, sources: [source('s', { status: 'bogus' as never })] } }))).toThrow(/status/)
     expect(() => parseBackupText(JSON.stringify({ ...base, formatVersion: 2 }))).not.toThrow()
   })

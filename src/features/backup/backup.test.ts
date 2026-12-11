@@ -57,7 +57,7 @@ async function snapshot(d: AkademikNotDB) {
 }
 
 async function exportParsed(includePdfs = true, d = db) {
-  const { blob } = await createBackup({ includePdfs }, d)
+  const { blob } = await createBackup({ includePdfs, format: 'json' }, d)
   const file = parseBackupText(await blob.text())
   return { file, decoded: decodeBackup(file) }
 }
@@ -121,7 +121,9 @@ describe('export / restore round trip', () => {
     await restoreBackup(decoded, fresh)
     expect(await fresh.pdfFiles.count()).toBe(0)
     expect(await fresh.sources.count()).toBe(2)
-    expect(await fresh.pdfPageTexts.count()).toBe(2)
+    // page texts of a PDF that could not be imported are dropped (reference repair), the source loses its pdf link
+    expect(await fresh.pdfPageTexts.count()).toBe(0)
+    expect((await fresh.sources.get('s2'))!.pdfFileId).toBeUndefined()
   })
 
   it('rolls back everything when a record fails mid-restore', async () => {
@@ -137,14 +139,14 @@ describe('export / restore round trip', () => {
     await seed()
     const before = await snapshot(db)
     const { decoded } = await exportParsed()
-    const corrupt = { ...decoded, pdfPageTexts: [...decoded.pdfPageTexts, { id: {} as unknown as string, fileId: 'x', page: 1, text: '' }] }
+    const corrupt = { ...decoded, pdfPageTexts: [...decoded.pdfPageTexts, { id: {} as unknown as string, fileId: 'f1', page: 1, text: '' }] }
     await expect(restoreBackup(corrupt, db)).rejects.toThrow()
     expect(await snapshot(db)).toEqual(before)
   })
 })
 
 describe('validation', () => {
-  const good = async () => JSON.parse(await (await createBackup({ includePdfs: true }, db)).blob.text())
+  const good = async () => JSON.parse(await (await createBackup({ includePdfs: true, format: 'json' }, db)).blob.text())
 
   it('accepts a valid file', async () => {
     await seed()
@@ -306,10 +308,11 @@ describe('merge', () => {
 
   it('merge failure rolls back', async () => {
     await db.notes.add(note('keep'))
+    await db.pdfFiles.add(pdf('fx', 10))
     const inc = await other(async (d) => {
       await d.notes.add(note('new1'))
     })
-    const bad = { ...inc, pdfPageTexts: [{ id: {} as unknown as string, fileId: 'x', page: 1, text: '' }] }
+    const bad = { ...inc, pdfPageTexts: [{ id: {} as unknown as string, fileId: 'fx', page: 1, text: '' }] }
     await expect(mergeBackup(bad, db)).rejects.toThrow()
     expect((await db.notes.toArray()).map((x) => x.id)).toEqual(['keep'])
   })
