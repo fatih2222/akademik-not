@@ -84,7 +84,7 @@ describe('export / restore round trip', () => {
     await seed()
     const before = await snapshot(db)
     const { decoded, file } = await exportParsed()
-    expect(file.counts).toEqual({ sources: 2, notes: 2, collections: 1, pdfFiles: 1, pdfPageTexts: 2, covers: 0, deletions: 0, concepts: 0 })
+    expect(file.counts).toEqual({ sources: 2, notes: 2, collections: 1, pdfFiles: 1, pdfPageTexts: 2, covers: 0, deletions: 0, concepts: 0, readingSessions: 0 })
     await Promise.all([db.sources.clear(), db.notes.clear(), db.collections.clear(), db.pdfFiles.clear(), db.pdfPageTexts.clear()])
     await restoreBackup(decoded, db)
     expect(await snapshot(db)).toEqual(before)

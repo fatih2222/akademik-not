@@ -11,6 +11,7 @@ import { BookInfoSection } from '../components/library/BookInfoSection'
 import { CoverDialog } from '../components/library/CoverDialog'
 import { PdfIndexNotice } from '../components/library/PdfIndexNotice'
 import { ReadingStatusButton } from '../components/library/ReadingStatusButton'
+import { ReadingSessionControl } from '../components/reading'
 import { SourceCover } from '../components/library/SourceCover'
 import { SourceFormDialog } from '../components/library/SourceFormDialog'
 import { SourceNotesSection } from '../components/library/SourceNotesSection'
@@ -150,6 +151,7 @@ export function SourceDetailPage() {
               ))}
             </div>
             <ReadingStatusButton source={s} disabled={trashed} />
+            {!trashed && <ReadingSessionControl source={s} />}
           </div>
         }
         actions={

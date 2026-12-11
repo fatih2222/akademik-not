@@ -31,7 +31,7 @@ import {
   useNote,
   useSource,
   useSourceByPdfFileId,
-  useLibraryStats,
+  useReadingStats,
   useRecentNotes,
   useSources,
   type Source,
@@ -39,11 +39,11 @@ import {
 import { useNoteSummaries } from '../components/notes/noteData'
 import { pickRemembered } from '../components/notes/remember'
 import { formatPages, snippet } from '../lib/format'
+import { useYearlyGoal } from '../components/reading/goal'
 import { useBackupReminder } from '../features/backup'
 import styles from './HomePage.module.css'
 
 const DISMISS_KEY = 'akademik-not:backupReminderDismissed'
-const nf = new Intl.NumberFormat('tr-TR')
 
 export function HomePage() {
   const [now] = useState(() => new Date())
@@ -66,7 +66,7 @@ export function HomePage() {
         }
       />
 
-      <StatsLine />
+      <ReadingStrip />
 
       {reminder.due && !dismissed && (
         <div className={styles.reminder} role="status">
@@ -270,15 +270,37 @@ function Pinned({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> }) {
 
 /* ------------------------------------ stats ----------------------------------- */
 
-function StatsLine() {
-  const stats = useLibraryStats()
+function ReadingStrip() {
+  const stats = useReadingStats()
+  const [goal] = useYearlyGoal()
   if (!stats) return null
-  const parts = [
-    `${nf.format(stats.byStatus.reading)} kitap okunuyor`,
-    `${nf.format(stats.notesTotal)} not`,
-    `bu hafta ${nf.format(stats.notesThisWeek)} not`,
-  ]
-  return <p className={styles.statsLine}>{parts.join(' · ')}</p>
+  const max = Math.max(1, ...stats.last7Days.map((d) => d.ms))
+  const weekMin = Math.round(stats.weekMs / 60000)
+  return (
+    <div className={styles.readingStrip} aria-label="Okuma özeti">
+      <span className={styles.stripItem}>
+        <strong>{stats.streakDays}</strong> gün seri
+      </span>
+      <span className={styles.stripItem}>
+        Bu hafta <strong>{weekMin}</strong> dk
+      </span>
+      <svg className={styles.bars} viewBox="0 0 70 24" role="img" aria-label="Son 7 günün okuma süresi">
+        {stats.last7Days.map((d, i) => {
+          const h = d.ms > 0 ? Math.max(2, (d.ms / max) * 22) : 1
+          return (
+            <rect key={d.date} x={i * 10 + 1} y={24 - h} width={8} height={h} rx={1.5} className={d.ms > 0 ? styles.barOn : styles.barOff}>
+              <title>{`${d.date}: ${Math.round(d.ms / 60000)} dk`}</title>
+            </rect>
+          )
+        })}
+      </svg>
+      {goal > 0 && (
+        <span className={styles.stripItem}>
+          {stats.last7Days[6].date.slice(0, 4)} hedefi: <strong>{stats.booksFinishedThisYear}</strong> / {goal} kitap
+        </span>
+      )}
+    </div>
+  )
 }
 
 /* ------------------------------ "Bugün hatırla" ------------------------------ */

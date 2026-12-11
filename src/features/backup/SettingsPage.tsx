@@ -7,6 +7,7 @@ import {
   Dialog,
   DownloadIcon,
   Field,
+  Input,
   Page,
   PageHeader,
   ProgressBar,
@@ -15,6 +16,7 @@ import {
   UploadIcon,
   useToast,
 } from '../../components/ui'
+import { useYearlyGoal } from '../../components/reading/goal'
 import { ScaleSwitcher, ThemeSwitcher } from '../../components/preferences'
 import { createSnapshot, createBackup, mergeBackup, readBackupFile, restoreBackupWithReport } from './backup'
 import { BackupValidationError, backupFileName, type BackupCounts, type DecodedBackup } from './format'
@@ -52,6 +54,7 @@ const LABELS: Record<keyof BackupCounts, string> = {
   covers: 'Kapak görseli',
   deletions: 'Silinme kaydı',
   concepts: 'Kavram tanımı',
+  readingSessions: 'Okuma oturumu',
 }
 const KEYS = Object.keys(LABELS) as (keyof BackupCounts)[]
 
@@ -120,6 +123,7 @@ function mergeSummary(r: MergeResult): string {
     statLine('PDF dosyası', r.pdfFiles),
     statLine('PDF sayfa metni', r.pdfPageTexts),
     statLine('Kapak görseli', r.covers),
+    ...(r.readingSessions ? [statLine('Okuma oturumu', r.readingSessions)] : []),
   ]
   const removed = r.removedLocally.sources + r.removedLocally.notes + r.removedLocally.collections
   if (removed) lines.push(`Diğer cihazda kalıcı olarak silinmiş ${removed} kayıt bu cihazdan da silindi.`)
@@ -137,6 +141,7 @@ function repairText(r: ReferenceReport): string {
 }
 
 export function SettingsPage() {
+  const [yearlyGoal, setYearlyGoal] = useYearlyGoal()
   const toast = useToast()
   const [includeFiles, setIncludeFiles] = useState(true)
   const [mode, setMode] = useState<Mode | null>(null)
@@ -464,6 +469,21 @@ export function SettingsPage() {
               {notice.text}
             </div>
           )}
+
+          <div className={styles.group}>
+            <h3>Okuma</h3>
+            <Field label="Yıllık kitap hedefi" hint="Bu yıl bitirmek istediğiniz kitap sayısı. 0 ise hedef gösterilmez.">
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={999}
+                value={yearlyGoal || ''}
+                placeholder="0"
+                onChange={(e) => setYearlyGoal(Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0)))}
+              />
+            </Field>
+          </div>
 
           <div className={styles.group}>
             <h3>Otomatik yedek hatırlatıcısı</h3>

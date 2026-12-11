@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import { coverColorForTitle } from './cover'
 import { extractLinkedNoteIds } from './noteLinks'
-import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source } from './types'
+import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source, ReadingSession } from './types'
 
 export class AkademikNotDB extends Dexie {
   notes!: Table<Note, string>
@@ -12,6 +12,7 @@ export class AkademikNotDB extends Dexie {
   covers!: Table<CoverRecord, string>
   deletions!: Table<Deletion, string>
   concepts!: Table<Concept, string>
+  readingSessions!: Table<ReadingSession, string>
 
   constructor(name = 'akademik-not') {
     super(name)
@@ -63,6 +64,10 @@ export class AkademikNotDB extends Dexie {
             n.linkedNoteIds = extractLinkedNoteIds(n.content)
           })
       })
+    // v4: reading sessions (timer, stats, streak).
+    this.version(4).stores({
+      readingSessions: 'id, sourceId, startedAt',
+    })
   }
 }
 

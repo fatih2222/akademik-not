@@ -1,4 +1,4 @@
-import type { Collection, Concept, Deletion, DeletionTable, Note, PdfPageText, Source } from '../../data/types'
+import type { Collection, Concept, Deletion, DeletionTable, Note, PdfPageText, ReadingSession, Source } from '../../data/types'
 import type { DecodedBackup, DecodedCover, DecodedPdfFile } from './format'
 import type { ReferenceReport } from './references'
 
@@ -15,6 +15,8 @@ export interface LocalSummary {
   deletions?: Deletion[]
   /** Local concept pages. */
   concepts?: { tag: string; updatedAt: number }[]
+  /** updatedAt = endedAt for sessions. */
+  readingSessions?: { id: string; updatedAt: number }[]
 }
 
 export interface MergeStat {
@@ -33,6 +35,7 @@ export interface MergeResult {
   covers: MergeStat
   deletions: MergeStat
   concepts?: MergeStat
+  readingSessions?: MergeStat
   /** Incoming notes whose sourceId was reset to null. */
   danglingFixed: number
   /** Incoming pdf records without blob that could not be imported (no local blob either). */
@@ -56,6 +59,7 @@ export interface MergePlan {
   deletionsPut: Deletion[]
   /** Incoming concepts that are new or newer than the local one. */
   conceptsPut: Concept[]
+  readingSessionsPut: ReadingSession[]
   sourcesDelete: string[]
   notesDelete: string[]
   collectionsDelete: string[]
@@ -250,6 +254,12 @@ export function planMerge(local: LocalSummary, incoming: DecodedBackup): MergePl
     } else conceptStat.kept++
   }
 
+  const sess = planByUpdatedAt(
+    local.readingSessions ?? [],
+    incoming.readingSessions.map((r) => ({ ...r, updatedAt: r.endedAt })),
+  )
+  const readingSessionsPut: ReadingSession[] = incoming.readingSessions.filter((r) => sess.put.some((p) => p.id === r.id))
+
   return {
     sourcesPut: src.put,
     notesPut,
@@ -259,6 +269,7 @@ export function planMerge(local: LocalSummary, incoming: DecodedBackup): MergePl
     coversPut,
     deletionsPut,
     conceptsPut,
+    readingSessionsPut,
     sourcesDelete,
     notesDelete,
     collectionsDelete,
@@ -274,6 +285,7 @@ export function planMerge(local: LocalSummary, incoming: DecodedBackup): MergePl
       covers: coverStat,
       deletions: delStat,
       concepts: conceptStat,
+      readingSessions: sess.stat,
       danglingFixed,
       pdfSkippedNoBlob,
       removedLocally: {

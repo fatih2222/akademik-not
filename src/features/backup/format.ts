@@ -1,4 +1,4 @@
-import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source } from '../../data/types'
+import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfPageText, ReadingSession, Source } from '../../data/types'
 import { NOTE_KINDS, READING_STATUSES, SOURCE_TYPES } from '../../data/types'
 
 export const BACKUP_APP = 'akademik-not'
@@ -42,6 +42,8 @@ export interface BackupCounts {
   deletions: number
   /** v3 data model; absent in older files. */
   concepts?: number
+  /** v4 data model; absent in older files. */
+  readingSessions?: number
 }
 
 export interface BackupData {
@@ -55,6 +57,8 @@ export interface BackupData {
   deletions?: Deletion[]
   /** Concept pages (tag definitions); absent in older files. */
   concepts?: Concept[]
+  /** v4: reading sessions; absent in older files. */
+  readingSessions?: ReadingSession[]
 }
 
 export interface BackupFile {
@@ -82,6 +86,7 @@ export interface DecodedBackup {
   covers: DecodedCover[]
   deletions: Deletion[]
   concepts: Concept[]
+  readingSessions: ReadingSession[]
   /** Format version of the file this was decoded from. */
   formatVersion: number
   /** Whether the source file was a ZIP (blobs are slices of the original file) or JSON. */
@@ -268,6 +273,14 @@ function checkConcept(r: Rec, bad: (m: string) => void) {
   if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
 }
 
+function checkReadingSession(r: Rec, bad: (m: string) => void) {
+  if (!isStr(r.id) || !r.id) bad('id eksik veya geçersiz')
+  if (!isStr(r.sourceId)) bad('sourceId metin olmalı')
+  if (!isNum(r.startedAt)) bad('startedAt sayı olmalı')
+  if (!isNum(r.endedAt)) bad('endedAt sayı olmalı')
+  if (!isNum(r.durationMs)) bad('durationMs sayı olmalı')
+}
+
 const TABLES: {
   key: keyof BackupData
   label: string
@@ -284,6 +297,7 @@ const TABLES: {
   { key: 'covers', label: 'Kapak', check: checkCover, optional: true, idKey: 'sourceId' },
   { key: 'deletions', label: 'Silinme kaydı', check: checkDeletion, optional: true },
   { key: 'concepts', label: 'Kavram', check: checkConcept, optional: true, idKey: 'tag' },
+  { key: 'readingSessions', label: 'Okuma oturumu', check: checkReadingSession, optional: true },
 ]
 
 /**
@@ -355,6 +369,7 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
   const covers = d.covers ?? []
   const deletions = d.deletions ?? []
   const concepts = d.concepts ?? []
+  const readingSessions = d.readingSessions ?? []
   return {
     container: 'json',
     formatVersion: file.formatVersion,
@@ -369,6 +384,7 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
       covers: covers.length,
       deletions: deletions.length,
       concepts: concepts.length,
+      readingSessions: readingSessions.length,
     },
     sources: d.sources,
     notes: d.notes,
@@ -384,6 +400,7 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
     }),
     deletions,
     concepts,
+    readingSessions,
   }
 }
 

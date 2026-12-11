@@ -8,6 +8,7 @@ import { useAutosave, type SaveStatus } from '../components/notes/useAutosave'
 import { journalEdit, settleJournal } from '../components/notes/draftJournal'
 import { validatePageRange } from '../components/notes/pageRange'
 import { PinIcon, PinOffIcon, RestoreIcon } from '../components/notes/icons'
+import { QuoteCardDialog } from '../components/share/QuoteCardDialog'
 import {
   Breadcrumbs,
   Button,
@@ -118,6 +119,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const [tags, setTags] = useState(initial.tags)
   const [collectionIds, setCollectionIds] = useState(initial.collectionIds)
   const [metaOpen, setMetaOpen] = useState(readMetaOpen)
+  const [quoteOpen, setQuoteOpen] = useState(false)
+  const [quoteText, setQuoteText] = useState('')
   const editorHandle = useRef<NoteEditorHandle | null>(null)
   const knownUpdatedAt = useRef(initial.updatedAt)
   const [conflict, setConflict] = useState<Note | null>(null)
@@ -343,9 +346,20 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
     navigate(sourceLink ?? '/notes', { replace: true })
   }
 
+  function openQuoteCard() {
+    const plain = latest.current.plainText.trim()
+    if (!plain) {
+      toast.info('Alıntı kartı için notta metin olmalı.')
+      return
+    }
+    setQuoteText(plain)
+    setQuoteOpen(true)
+  }
+
   const menu: MenuItem[] = [
     { label: 'Çoğalt', icon: <CopyIcon size={16} />, onSelect: () => void duplicate() },
     { label: 'Markdown olarak kopyala', icon: <FileTextIcon size={16} />, onSelect: () => void copyMarkdown() },
+    { label: 'Alıntı kartı oluştur', icon: <FileTextIcon size={16} />, onSelect: openQuoteCard },
     { type: 'separator' },
     { label: 'Çöp kutusuna taşı', icon: <TrashIcon size={16} />, danger: true, onSelect: () => void moveToTrash() },
   ]
@@ -390,6 +404,15 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
           <DropdownMenu label="Not işlemleri" items={menu} />
         </div>
       </div>
+
+      <QuoteCardDialog
+        open={quoteOpen}
+        onClose={() => setQuoteOpen(false)}
+        text={quoteText}
+        bookTitle={source?.title}
+        authors={source?.authors}
+        page={range.start.value}
+      />
 
       {conflict && (
         <div className={styles.trashBanner} role="alert">

@@ -202,3 +202,25 @@
   display: flex;
   gap: var(--space-2);
 }
+.readingStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: calc(var(--space-2) * -1) 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.stripItem strong {
+  color: var(--color-text);
+}
+.bars {
+  width: 70px;
+  height: 24px;
+}
+.barOn {
+  fill: var(--color-accent);
+}
+.barOff {
+  fill: var(--color-border);
+}

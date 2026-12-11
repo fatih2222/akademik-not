@@ -26,6 +26,7 @@ import {
 } from '../data'
 import { SideNotePanel, SplitView, type QuoteRequest } from '../components/split'
 import { usePortrait } from '../components/shell/useViewportMode'
+import { ReadingSessionControl } from '../components/reading'
 import { PdfViewer } from '../features/pdf'
 import { parsePositiveInt } from '../lib/format'
 import styles from './PdfPage.module.css'
@@ -97,6 +98,8 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
     sourceRef.current = source
   })
   const latest = useRef<{ page: number; count: number } | null>(null)
+  const pageRef = useRef<number | undefined>(undefined)
+  const getPage = useCallback(() => pageRef.current, [])
   const lastWrite = useRef(0)
   const timer = useRef<number | undefined>(undefined)
 
@@ -121,6 +124,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
 
   const onPageChange = useCallback(
     (page: number, count: number) => {
+      pageRef.current = page
       latest.current = { page, count }
       if (timer.current !== undefined) return
       const wait = Math.max(0, PROGRESS_WRITE_INTERVAL_MS - (Date.now() - lastWrite.current))
@@ -167,6 +171,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
             ]}
           />
         </div>
+        <ReadingSessionControl source={source} getPage={getPage} />
         <Button variant="secondary" size="lg" icon={<FocusIcon size={16} />} onClick={() => setFocus(true)}>
           Odak
         </Button>

@@ -1,0 +1,27 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+/* 4:5 card; shrinks to fit the viewport height. */
+.canvas {
+  display: block;
+  width: min(100%, 48dvh);
+  height: auto;
+  aspect-ratio: 4 / 5;
+  margin: 0 auto;
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  transition: opacity 150ms ease;
+}
+
+.canvas[data-ready='false'] {
+  opacity: 0.4;
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted, inherit);
+}

@@ -179,3 +179,16 @@ export interface Deletion {
   recordId: string
   deletedAt: number
 }
+
+/** v4: one reading session of a source (timer on the book/PDF page). */
+export interface ReadingSession {
+  id: string
+  sourceId: string
+  startedAt: number
+  endedAt: number
+  /** Active reading time in ms (pauses excluded). */
+  durationMs: number
+  fromPage?: number
+  toPage?: number
+}
+

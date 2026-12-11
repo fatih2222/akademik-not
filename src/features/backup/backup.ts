@@ -51,7 +51,7 @@ function withLinks(n: Note): Note {
 }
 
 function allTables(db: AkademikNotDB) {
-  return [db.sources, db.notes, db.collections, db.pdfFiles, db.pdfPageTexts, db.covers, db.deletions, db.concepts]
+  return [db.sources, db.notes, db.collections, db.pdfFiles, db.pdfPageTexts, db.covers, db.deletions, db.concepts, db.readingSessions]
 }
 
 async function readSnapshot(db: AkademikNotDB): Promise<BackupSnapshot> {
@@ -65,6 +65,7 @@ async function readSnapshot(db: AkademikNotDB): Promise<BackupSnapshot> {
     covers: await db.covers.toArray(),
     deletions: await db.deletions.toArray(),
     concepts: await db.concepts.toArray(),
+    readingSessions: await db.readingSessions.toArray(),
   }))
 }
 
@@ -78,6 +79,7 @@ function countsOf(snap: BackupSnapshot): BackupCounts {
     covers: snap.covers.length,
     deletions: snap.deletions.length,
     concepts: snap.concepts.length,
+    readingSessions: snap.readingSessions.length,
   }
 }
 
@@ -129,7 +131,7 @@ export async function createBackup(opts: ExportOptions, db: AkademikNotDB = defa
     parts.push((i ? ',' : '') + JSON.stringify(rec))
     opts.onProgress?.(++done, total, 'cover')
   }
-  parts.push(`],"deletions":${JSON.stringify(snap.deletions)},"concepts":${JSON.stringify(snap.concepts)}}}`)
+  parts.push(`],"deletions":${JSON.stringify(snap.deletions)},"concepts":${JSON.stringify(snap.concepts)},"readingSessions":${JSON.stringify(snap.readingSessions)}}}`)
   opts.onProgress?.(total, total, 'finish')
   return { blob: new Blob(parts, { type: 'application/json' }), counts, exportedAt, format }
 }
@@ -275,6 +277,7 @@ export async function restoreBackupWithReport(
     await db.sources.bulkAdd(fixed.sources)
     await db.notes.bulkAdd(fixed.notes.map(withLinks))
     await db.concepts.bulkAdd(data.concepts)
+    await db.readingSessions.bulkAdd(data.readingSessions)
     await db.collections.bulkAdd(fixed.collections)
     await db.deletions.bulkAdd(data.deletions)
     for (let i = 0; i < fixed.pdfPageTexts.length; i += 2000) await db.pdfPageTexts.bulkAdd(fixed.pdfPageTexts.slice(i, i + 2000))
@@ -297,7 +300,7 @@ export async function restoreBackup(data: DecodedBackup, db: AkademikNotDB = def
  */
 export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defaultDb, opts: RestoreOptions = {}): Promise<MergeResult> {
   return db.transaction('rw', allTables(db), async () => {
-    const [sources, notes, collectionIds, pdfFileIds, pdfPageTextIds, covers, deletions, concepts] = await Promise.all([
+    const [sources, notes, collectionIds, pdfFileIds, pdfPageTextIds, covers, deletions, concepts, readingSessions] = await Promise.all([
       db.sources.toCollection().toArray(),
       db.notes.toCollection().toArray(),
       db.collections.toCollection().primaryKeys(),
@@ -306,6 +309,7 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
       db.covers.toCollection().toArray(),
       db.deletions.toCollection().toArray(),
       db.concepts.toCollection().toArray(),
+      db.readingSessions.toCollection().toArray(),
     ])
     const plan = planMerge(
       {
@@ -317,6 +321,7 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
         covers: covers.map((c) => ({ sourceId: c.sourceId, updatedAt: c.updatedAt })),
         deletions,
         concepts: concepts.map((c) => ({ tag: c.tag, updatedAt: c.updatedAt })),
+        readingSessions: readingSessions.map((r) => ({ id: r.id, updatedAt: r.endedAt })),
       },
       data,
     )
@@ -363,6 +368,7 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
     await db.sources.bulkPut(fixed.sources)
     await db.notes.bulkPut(fixed.notes.map(withLinks))
     await db.concepts.bulkPut(plan.conceptsPut)
+    await db.readingSessions.bulkPut(plan.readingSessionsPut)
     await db.collections.bulkAdd(fixed.collections)
     for (let i = 0; i < fixed.pdfPageTexts.length; i += 2000) await db.pdfPageTexts.bulkAdd(fixed.pdfPageTexts.slice(i, i + 2000))
     await db.deletions.bulkPut(plan.deletionsPut)

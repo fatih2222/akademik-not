@@ -275,6 +275,9 @@
   cursor: text;
   transform-origin: 0% 0%;
   user-select: text;
+  /* Always above the endOfContent sentinel (z-index 0): it must only catch blank areas. If it
+     covered the current line, a touch selection could only grow line by line, not word by word. */
+  z-index: 1;
 }
 
 .textLayer > :not(:global(.markedContent)),

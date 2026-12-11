@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { updateSource, type Source } from '../../data'
+import { deleteReadingSession, formatDuration, sessionPages, updateSource, useSessionsForSource, type Source } from '../../data'
 import {
   CITATION_STYLES,
   bibtexKey,
@@ -76,6 +76,42 @@ function ChaptersEditor({ source }: { source: Source }) {
   )
 }
 
+function ReadingHistory({ source }: { source: Source }) {
+  const sessions = useSessionsForSource(source.id)
+  const total = (sessions ?? []).reduce((a, s) => a + s.durationMs, 0)
+  return (
+    <>
+      <h3 className={styles.cardTitle}>Okuma geçmişi</h3>
+      {!sessions || sessions.length === 0 ? (
+        <p className={styles.citation}>Henüz okuma oturumu yok. Başlık bölümündeki “Okuma oturumu başlat” ile süre tutabilirsiniz.</p>
+      ) : (
+        <>
+          <p>
+            Toplam süre: <strong>{formatDuration(total)}</strong> · {sessions.length} oturum
+          </p>
+          <ul className={styles.sessionList}>
+            {sessions.map((s) => {
+              const pages = sessionPages(s)
+              return (
+                <li key={s.id} className={styles.sessionItem}>
+                  <span>{new Date(s.startedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                  <span>{formatDuration(s.durationMs)}</span>
+                  <span>
+                    {s.fromPage !== undefined && s.toPage !== undefined ? `s. ${s.fromPage}–${s.toPage}${pages ? ` (${pages} sf.)` : ''}` : s.toPage !== undefined ? `s. ${s.toPage}` : ''}
+                  </span>
+                  <Button size="sm" variant="ghost" aria-label="Oturumu sil" onClick={() => void deleteReadingSession(s.id)}>
+                    Sil
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </>
+  )
+}
+
 /** Collapsed-by-default bibliographic fields and citation (one style, one copy, one download menu). */
 export function BookInfoSection({ source }: { source: Source }) {
   const toast = useToast()
@@ -100,6 +136,7 @@ export function BookInfoSection({ source }: { source: Source }) {
             ))}
           </dl>
         )}
+        <ReadingHistory source={source} />
         <ChaptersEditor key={(source.chapters ?? []).map((c) => c.title + c.startPage).join('|')} source={source} />
         <h3 className={styles.cardTitle}>Kaynakça</h3>
         <Field label="Atıf biçimi">
