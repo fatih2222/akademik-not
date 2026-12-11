@@ -9,6 +9,8 @@ describe('noteDisplay', () => {
     expect(titleRepeatsBody('Bir cümle.', 'Bir cümle. Devamı var.')).toBe(true)
     expect(titleRepeatsBody('Uzun başlık…', 'Uzun başlık devam eder')).toBe(true)
     expect(titleRepeatsBody('Farklı', 'Bambaşka metin')).toBe(false)
+    // A typed title that is only the first word stays visible.
+    expect(titleRepeatsBody('Etik', 'Etik, ahlakın felsefi incelemesidir.')).toBe(false)
   })
   it('drops the title line when it repeats the body', () => {
     const n = { title: '', plainText: 'Merhaba dünya. #x', tags: ['x'] }

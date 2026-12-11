@@ -69,8 +69,9 @@ export function NoteLinkMenu({ editor, noteId, keyHandlerRef }: NoteLinkMenuProp
     if (!open) return []
     const out: Choice[] = []
     const t = query.trim()
-    if (t) out.push({ kind: 'create', title: t })
+    // Existing notes first, so [[Alf + Enter links the note "Alfa" instead of creating "Alf".
     for (const note of rankLinkCandidates(query, pool, 8, noteId)) out.push({ kind: 'note', note })
+    if (t) out.push({ kind: 'create', title: t })
     return out
   }, [open, query, pool, noteId])
 

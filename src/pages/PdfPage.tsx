@@ -121,6 +121,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
         setPanelOpen((o) => !o)
       } else if (e.key === 'Escape') {
         setFocus(false)
+        setFill(false)
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
       }
     }

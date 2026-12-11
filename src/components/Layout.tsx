@@ -127,6 +127,18 @@ export function Layout() {
     return () => document.removeEventListener('keydown', onKey)
   }, [drawerOpen, closeDrawer])
 
+  // Esc also closes the floating tablet sidebar; focus goes to its toggle.
+  useEffect(() => {
+    if (!overlay) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      toggleCollapsed()
+      sidebarRef.current?.querySelector<HTMLElement>('button')?.focus()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [overlay, toggleCollapsed])
+
   return (
     <div className={styles.shell} data-bottombar={mode === 'narrow' && !focusRoute} data-collapsed={collapsed} data-drawer={drawerOpen} data-mode={mode} data-overlay={overlay}>
       <a href="#main" className={styles.skip}>

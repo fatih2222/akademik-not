@@ -1,3 +1,4 @@
+import { autoTitle } from './autoTitle'
 /** Display-only helpers for note list items. Never used to modify stored content. */
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
@@ -13,11 +14,18 @@ export function stripShownHashtags(text: string, tags: readonly string[]): strin
   return norm(out)
 }
 
-/** True when the title just repeats the start of the body (auto titles are the first sentence). */
+/**
+ * True when the title is an automatic one that just repeats the start of the body (its first
+ * sentence, possibly cut with an ellipsis). A typed title that happens to be the body's first
+ * word(s), like "Etik" over "Etik, ahlakın…", is still shown.
+ */
 export function titleRepeatsBody(title: string, body: string): boolean {
   const t = norm(title).replace(/…$/, '').toLocaleLowerCase('tr')
   if (!t) return true
-  return norm(body).toLocaleLowerCase('tr').startsWith(t)
+  const b = norm(body).toLocaleLowerCase('tr')
+  if (!b.startsWith(t)) return false
+  if (/…$/.test(norm(title))) return true
+  return norm(autoTitle(body)).toLocaleLowerCase('tr') === t
 }
 
 /** What a list item shows: an optional title line plus the (tag-free) body text. */

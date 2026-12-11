@@ -269,9 +269,20 @@ export function SearchPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // The query last mirrored into the URL by this page; a different `q` means someone else navigated here
+  // (e.g. the command palette's "all results" while already on /search) and the field must follow it.
+  const lastWrittenQ = useRef(urlQ)
+  useEffect(() => {
+    if (urlQ === lastWrittenQ.current) return
+    lastWrittenQ.current = urlQ
+    setInput(urlQ)
+    setDebounced(urlQ)
+  }, [urlQ])
+
   // Debounce typing (~150ms) and mirror the query to the URL (replace: no history spam).
   useEffect(() => {
     const t = setTimeout(() => {
+      lastWrittenQ.current = input
       setDebounced(input)
       setParams(
         (prev) => {

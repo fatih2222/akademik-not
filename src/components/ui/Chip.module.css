@@ -33,12 +33,14 @@
   border-radius: inherit;
   text-decoration: none;
 }
+/* Bigger touch target on the control itself: a pseudo-element on the outer span would sit on
+   top of the button and swallow the tap. */
 @media (pointer: coarse) {
-  .interactive,
+  .interactive .main,
   .remove {
     position: relative;
   }
-  .interactive::after {
+  .interactive .main::after {
     content: '';
     position: absolute;
     inset: -6px 0;

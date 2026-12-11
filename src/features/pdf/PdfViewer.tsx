@@ -607,13 +607,14 @@ function PdfViewerInner({
     keepChrome.current = searchOpen || pageDraft !== null
     if (keepChrome.current) setChromeHidden(false)
   }, [searchOpen, pageDraft])
+  // Opening the note panel / toggling fill mode lands on the matching fit. The first run is the
+  // initial mount, which must keep the zoom restored from the saved view.
+  const prevFit = useRef({ fitKey: !!fitKey, fill: !!fillMode })
   useEffect(() => {
-    if (fitKey) setZoom('fit')
-  }, [fitKey])
-  // Entering or leaving fill mode always lands on the matching fit.
-  useEffect(() => {
-    setZoom('fit')
-  }, [fillMode])
+    const prev = prevFit.current
+    prevFit.current = { fitKey: !!fitKey, fill: !!fillMode }
+    if ((fitKey && !prev.fitKey) || !!fillMode !== prev.fill) setZoom('fit')
+  }, [fitKey, fillMode])
   const jumpId = jumpRequest?.id
   const jumpPage = jumpRequest?.page
   useEffect(() => {

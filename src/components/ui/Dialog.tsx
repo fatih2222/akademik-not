@@ -41,6 +41,8 @@ export function Dialog({
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const descId = useId()
+  // Controlled fields keep value === defaultValue, so remember that the user typed something.
+  const typed = useRef(false)
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose
@@ -48,6 +50,7 @@ export function Dialog({
 
   useEffect(() => {
     if (!open) return
+    typed.current = false
     const previous = document.activeElement as HTMLElement | null
     const el = panel.current
     const target = el?.querySelector<HTMLElement>('[data-autofocus]') ?? el?.querySelector<HTMLElement>(FOCUSABLE) ?? el
@@ -90,7 +93,7 @@ export function Dialog({
       className={styles.backdrop}
       onMouseDown={(e) => {
         // A stray tap outside must not throw away typed text: only close untouched dialogs this way.
-        if (e.target === e.currentTarget && dismissable && !hasTypedText(panel.current)) onClose()
+        if (e.target === e.currentTarget && dismissable && !typed.current && !hasTypedText(panel.current)) onClose()
       }}
     >
       <div
@@ -102,6 +105,10 @@ export function Dialog({
         tabIndex={-1}
         className={cx(styles.panel, styles[size])}
         onKeyDown={onKeyDown}
+        onInput={(e) => {
+          const t = e.target as HTMLElement
+          if (t.matches('textarea, input[type=text], input[type=search], input[type=url], input[type=number], input:not([type]), [contenteditable="true"]')) typed.current = true
+        }}
       >
         <div className={styles.head}>
           <h2 id={titleId} className={styles.title}>

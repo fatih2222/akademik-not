@@ -12,21 +12,29 @@ const magicpad = (width: number, height: number) => ({
   hasTouch: true,
 })
 
+// PW_PORT lets several runs share the machine; PW_DEV=1 tests the dev server (no build needed).
+const PORT = Number(process.env.PW_PORT) || 4174
+const DEV = process.env.PW_DEV === '1'
+// Specs that seed data through /src imports need the dev server; the build run skips them.
+const DEV_ONLY = /hunt-(library|notes)\.spec\.ts/
+const BASE = `http://localhost:${PORT}${DEV ? '/' : '/akademik-not/'}`
+
 // Smoke tests against the production build (service worker on), in Android-tablet emulation.
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
-  use: { baseURL: 'http://localhost:4174/akademik-not/' },
+  use: { baseURL: BASE },
   projects: [
     // Default: Galaxy Tab S4 runs every spec except the MagicPad-specific one.
-    { name: 'tablet', use: { ...devices['Galaxy Tab S4'] }, testIgnore: /magicpad\.spec\.ts/ },
+    { name: 'tablet', use: { ...devices['Galaxy Tab S4'] }, testIgnore: DEV ? [/magicpad\.spec\.ts/] : [/magicpad\.spec\.ts/, DEV_ONLY] },
     // Honor MagicPad 2 (CSS viewport 1200x768 / 768x1200 at DPR 2.5).
-    { name: 'magicpad-landscape', use: magicpad(1200, 768), testMatch: /(smoke|magicpad)\.spec\.ts/ },
-    { name: 'magicpad-portrait', use: magicpad(768, 1200), testMatch: /(smoke|magicpad)\.spec\.ts/ },
+    { name: 'magicpad-landscape', use: magicpad(1200, 768), testMatch: /(smoke|magicpad|hunt-.*)\.spec\.ts/, testIgnore: DEV ? [] : [DEV_ONLY] },
+    { name: 'magicpad-portrait', use: magicpad(768, 1200), testMatch: /(smoke|magicpad|hunt-.*)\.spec\.ts/, testIgnore: DEV ? [] : [DEV_ONLY] },
   ],
   webServer: {
-    command: 'npx vite preview --port 4174 --strictPort',
-    url: 'http://localhost:4174/akademik-not/',
+    command: DEV ? `npx vite --port ${PORT} --strictPort --bypass-lock` : `npx vite preview --port ${PORT} --strictPort`,
+    url: BASE,
+    timeout: 120_000,
     reuseExistingServer: false,
   },
 })
