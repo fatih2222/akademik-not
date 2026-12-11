@@ -27,14 +27,16 @@ export default defineConfig(({ command, isPreview }) => ({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': the new service worker waits until the user taps "Güncelle" (see UpdatePrompt),
+      // so a deploy never swaps chunks under an open editor. Pending edits are flushed first.
+      registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        skipWaiting: true,
+        skipWaiting: false,
         navigateFallback: 'index.html',
       },
       manifest: {
@@ -42,6 +44,12 @@ export default defineConfig(({ command, isPreview }) => ({
         short_name: 'Akademik Not',
         description: 'Kitap ve PDF notların, düzenli ve kolay bulunur',
         lang: 'tr',
+        id: '/akademik-not/',
+        categories: ['education', 'productivity'],
+        shortcuts: [
+          { name: 'Tüm Notlar', short_name: 'Notlar', url: './notes' },
+          { name: 'Ara', url: './search' },
+        ],
         start_url: './',
         scope: './',
         display: 'standalone',

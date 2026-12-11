@@ -1,0 +1,49 @@
+import { lazy, type ComponentType } from 'react'
+import { flushAllAutosaves } from '../notes/useAutosave'
+
+const RELOAD_FLAG = 'akademik-not:chunk-reload'
+
+/** True for the errors browsers throw when a code-split chunk cannot be fetched (typically after a deploy). */
+export function isChunkLoadError(error: unknown): boolean {
+  const msg = error instanceof Error ? `${error.name} ${error.message}` : String(error)
+  return /dynamically imported module|importing a module script failed|failed to fetch|chunkloaderror|loading chunk|load failed/i.test(
+    msg,
+  )
+}
+
+/**
+ * `React.lazy` that retries a failed chunk once and then reloads the page once (after flushing
+ * pending edits). If it still fails, the error reaches the ErrorBoundary, which offers a reload.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function lazyWithRetry<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>) {
+  return lazy(async () => {
+    try {
+      return await factory()
+    } catch (first) {
+      if (!isChunkLoadError(first)) throw first
+      try {
+        await new Promise((r) => setTimeout(r, 400))
+        return await factory()
+      } catch (second) {
+        if (isChunkLoadError(second) && !sessionStorage.getItem(RELOAD_FLAG)) {
+          sessionStorage.setItem(RELOAD_FLAG, String(Date.now()))
+          await flushAllAutosaves().catch(() => false)
+          window.location.reload()
+          // Never resolves: the page is going away.
+          return new Promise<never>(() => {})
+        }
+        throw second
+      }
+    }
+  })
+}
+
+/** Clears the reload guard once the app has booted successfully. */
+export function clearChunkReloadFlag() {
+  try {
+    sessionStorage.removeItem(RELOAD_FLAG)
+  } catch {
+    /* ignore */
+  }
+}

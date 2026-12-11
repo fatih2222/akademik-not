@@ -1,0 +1,9 @@
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}

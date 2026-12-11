@@ -1,31 +1,36 @@
-import { Suspense, lazy } from 'react'
+import { Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { Layout } from '../components/Layout'
+import { lazyWithRetry } from '../components/shell/lazyWithRetry'
+import { HomePage } from '../pages/HomePage'
 import { NotesPage } from '../pages/NotesPage'
 import { SourcesPage } from '../pages/SourcesPage'
 import { SourceDetailPage } from '../pages/SourceDetailPage'
 import { CollectionsPage } from '../pages/CollectionsPage'
 import { CollectionDetailPage } from '../pages/CollectionDetailPage'
 import { TagPage } from '../pages/TagPage'
+import { TrashPage } from '../pages/TrashPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
-import { Page, Spinner } from '../components/ui'
-import { HomePlaceholder, TrashPlaceholder } from './placeholders'
+import { Page, Skeleton, Spinner } from '../components/ui'
 
 // Heavy routes are code-split so the main bundle stays small (pdf.js, TipTap, search).
-const NotePage = lazy(() => import('../pages/NotePage').then((m) => ({ default: m.NotePage })))
-const PdfPage = lazy(() => import('../pages/PdfPage').then((m) => ({ default: m.PdfPage })))
-const SearchPage = lazy(() =>
+// lazyWithRetry survives a stale chunk after a deploy (retry, then one guarded reload).
+const NotePage = lazyWithRetry(() => import('../pages/NotePage').then((m) => ({ default: m.NotePage })))
+const PdfPage = lazyWithRetry(() => import('../pages/PdfPage').then((m) => ({ default: m.PdfPage })))
+const SearchPage = lazyWithRetry(() =>
   import('../features/search').then((m) => ({ default: m.SearchPage })),
 )
 
-const SettingsPage = lazy(() =>
+const SettingsPage = lazyWithRetry(() =>
   import('../features/backup').then((m) => ({ default: m.SettingsPage })),
 )
 
-const DevUiGallery = lazy(() => import('./DevUiGallery').then((m) => ({ default: m.DevUiGallery })))
+const DevUiGallery = lazyWithRetry(() => import('./DevUiGallery').then((m) => ({ default: m.DevUiGallery })))
 
 const fallback = (
   <Page>
+    <Skeleton height={32} width="45%" />
+    <div style={{ height: 'var(--space-4)' }} />
     <Spinner label="Yükleniyor" />
   </Page>
 )
@@ -34,9 +39,9 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<HomePlaceholder />} />
+        <Route index element={<HomePage />} />
         <Route path="notes" element={<NotesPage />} />
-        <Route path="trash" element={<TrashPlaceholder />} />
+        <Route path="trash" element={<TrashPage />} />
         <Route path="sources" element={<SourcesPage />} />
         <Route path="sources/:id" element={<SourceDetailPage />} />
         <Route

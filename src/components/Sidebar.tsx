@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { createNote, useAllTags } from '../data'
+import { createNote } from '../data'
 import { ThemeSwitcher } from './preferences'
 import {
   Badge,
@@ -25,7 +25,7 @@ import {
   type LucideIcon,
 } from './ui'
 import { BookOpenIcon } from './ui/icons'
-import { useLibraryCounts } from './useCounts'
+import { useLibraryCounts, useTagGroups } from './useCounts'
 import styles from './Sidebar.module.css'
 
 interface SidebarProps {
@@ -37,6 +37,7 @@ interface SidebarProps {
 }
 
 const TAGS_PREVIEW = 12
+const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
 
 function NavItem({
   to,
@@ -75,7 +76,7 @@ function NavItem({
 }
 
 export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: SidebarProps) {
-  const tags = useAllTags()
+  const tags = useTagGroups()
   const counts = useLibraryCounts()
   const navigate = useNavigate()
   const [tagsOpen, setTagsOpen] = useState(true)
@@ -181,8 +182,8 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
 
         <div className={styles.group}>
           <div className={cx(styles.heading, styles.label)}>Araçlar</div>
-          <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<Kbd>Ctrl K</Kbd>} collapsed={collapsed} />
-          <NavItem to="/trash" icon={TrashIcon} label="Çöp Kutusu" collapsed={collapsed} />
+          <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<Kbd>{IS_APPLE ? '⌘ K' : 'Ctrl K'}</Kbd>} collapsed={collapsed} />
+          <NavItem to="/trash" icon={TrashIcon} label="Çöp Kutusu" count={counts.trash} collapsed={collapsed} />
           <NavItem to="/settings" icon={SettingsIcon} label="Ayarlar" collapsed={collapsed} />
         </div>
       </nav>

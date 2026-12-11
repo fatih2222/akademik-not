@@ -1,49 +1,111 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { TagInput } from '../components/TagInput'
+import { NoteMetaPanel } from '../components/notes/NoteMetaPanel'
+import { noteToMarkdown } from '../components/notes/content'
+import { useAutosave, type SaveStatus } from '../components/notes/useAutosave'
+import { validatePageRange } from '../components/notes/pageRange'
+import { PinIcon, PinOffIcon, RestoreIcon } from '../components/notes/icons'
+import {
+  Breadcrumbs,
+  Button,
+  CopyIcon,
+  EmptyState,
+  FileTextIcon,
+  IconButton,
+  DropdownMenu,
+  Icon,
+  ButtonLink,
+  NotesIcon,
+  Skeleton,
+  TrashIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  AlertIcon,
+  useToast,
+  type BreadcrumbItem,
+  type MenuItem,
+} from '../components/ui'
 import { NoteEditor } from '../features/editor'
 import {
-  NOTE_KINDS,
-  NOTE_KIND_LABELS,
-  deleteNote,
-  updateNote,
-  useCollections,
+  createNote,
+  db,
+  discardNoteIfEmpty,
+  getNote,
+  restoreNote,
+  togglePinNote,
+  trashNote,
   useNote,
-  useSources,
+  useNotesForSourceOrdered,
+  useSource,
   type Note,
   type NoteKind,
 } from '../data'
-import { parsePositiveInt } from '../lib/format'
+import { formatPages } from '../lib/format'
 import styles from './NotePage.module.css'
 
-const AUTOSAVE_MS = 500
-
 type Patch = Partial<Omit<Note, 'id' | 'createdAt'>>
-type SaveState = 'idle' | 'saving' | 'saved'
+
+class NoteMissingError extends Error {
+  constructor() {
+    super('note-missing')
+    this.name = 'NoteMissingError'
+  }
+}
 
 export function NotePage() {
   const { id } = useParams()
   const note = useNote(id)
-  if (note === undefined) return <div className="page muted">Yükleniyor…</div>
+  if (note === undefined) {
+    return (
+      <div className={styles.page}>
+        <Skeleton height={28} width="40%" />
+        <div style={{ height: 'var(--space-4)' }} />
+        <Skeleton height={44} />
+        <div style={{ height: 'var(--space-4)' }} />
+        <Skeleton height={260} />
+      </div>
+    )
+  }
   if (note === null) {
     return (
-      <div className="page">
-        <h1>Not bulunamadı</h1>
-        <Link to="/">Tüm notlara dön</Link>
+      <div className={styles.page}>
+        <EmptyState
+          icon={NotesIcon}
+          title="Not bulunamadı"
+          text="Bu not silinmiş ya da hiç var olmamış olabilir."
+          action={
+            <ButtonLink to="/notes" variant="primary">
+              Tüm notlara dön
+            </ButtonLink>
+          }
+        />
       </div>
     )
   }
   // key => fresh local state when navigating between notes
-  return <NoteForm key={note.id} initial={note} />
+  return <NoteForm key={note.id} initial={note} pinned={!!note.pinned} trashedAt={note.deletedAt ?? null} />
 }
 
-function NoteForm({ initial }: { initial: Note }) {
-  const navigate = useNavigate()
-  const sources = useSources()
-  const collections = useCollections()
-  const uid = useId()
+function statusText(status: SaveStatus): string {
+  switch (status) {
+    case 'saving':
+      return 'Kaydediliyor…'
+    case 'saved':
+      return 'Kaydedildi'
+    case 'error':
+      return 'Kaydedilemedi'
+    default:
+      return ''
+  }
+}
 
-  // Local draft: the source of truth while editing. DB is written via debounced autosave.
+function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boolean; trashedAt: number | null }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const uid = useId()
+  const noteId = initial.id
+
+  // Local draft: the source of truth while editing. DB is written via the autosave hook.
   const [title, setTitle] = useState(initial.title)
   const [kind, setKind] = useState<NoteKind>(initial.kind)
   const [sourceId, setSourceId] = useState<string | null>(initial.sourceId)
@@ -51,58 +113,193 @@ function NoteForm({ initial }: { initial: Note }) {
   const [pageEnd, setPageEnd] = useState(initial.pageEnd?.toString() ?? '')
   const [tags, setTags] = useState(initial.tags)
   const [collectionIds, setCollectionIds] = useState(initial.collectionIds)
-  const [status, setStatus] = useState<SaveState>('idle')
+  const latest = useRef({ title, kind, sourceId, tags, collectionIds, pageStart, pageEnd, content: initial.content, plainText: initial.plainText })
+  useEffect(() => {
+    latest.current = { ...latest.current, title, kind, sourceId, tags, collectionIds, pageStart, pageEnd }
+  })
 
-  const pending = useRef<Patch>({})
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  const flush = useCallback(async () => {
-    clearTimeout(timer.current)
-    timer.current = undefined
-    const patch = pending.current
-    if (Object.keys(patch).length === 0) return
-    pending.current = {}
-    setStatus('saving')
-    await updateNote(initial.id, patch)
-    setStatus('saved')
-  }, [initial.id])
-
-  const save = useCallback(
-    (patch: Patch) => {
-      pending.current = { ...pending.current, ...patch }
-      setStatus('saving')
-      clearTimeout(timer.current)
-      timer.current = setTimeout(() => void flush(), AUTOSAVE_MS)
+  const errorToast = useRef<string | null>(null)
+  const write = useCallback(async (patch: Patch) => {
+    const updated = await db.notes.update(noteId, { ...patch, updatedAt: Date.now() })
+    if (updated === 0) throw new NoteMissingError()
+  }, [noteId])
+  const autosave = useAutosave<Patch>(write, {
+    isFatal: (e) => e instanceof NoteMissingError,
+    onStatus: (status, error) => {
+      if (status === 'error') {
+        if (error instanceof NoteMissingError) {
+          toast.error('Bu not başka bir yerde silinmiş; değişiklikler kaydedilemedi.', { duration: 0 })
+        } else if (!errorToast.current) {
+          errorToast.current = toast.error('Not kaydedilemedi — tekrar deneniyor', { duration: 0 })
+        }
+      } else if (status === 'saved' && errorToast.current) {
+        toast.dismiss(errorToast.current)
+        errorToast.current = null
+        toast.success('Not kaydedildi.')
+      }
     },
-    [flush],
-  )
+  })
+  const { save, flush, status } = autosave
 
-  // Flush any pending changes when leaving the page.
-  useEffect(() => () => void flush(), [flush])
+  // Leaving an untouched note: remove it so empty notes do not pile up. (Deferred by a microtask so
+  // React StrictMode's simulated unmount/remount in development does not delete a fresh note.)
+  const mounted = useRef(true)
+  const keep = useRef(false) // set when the note is deliberately trashed (undo must still find it)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      void Promise.resolve()
+        .then(() => (mounted.current ? false : flush()))
+        .then((ok) => (ok && !mounted.current && !keep.current ? discardNoteIfEmpty(noteId) : false))
+        .catch(() => undefined)
+    }
+  }, [flush, noteId])
 
-  const toggleCollection = (cid: string) => {
-    const next = collectionIds.includes(cid)
-      ? collectionIds.filter((c) => c !== cid)
-      : [...collectionIds, cid]
-    setCollectionIds(next)
-    save({ collectionIds: next })
+  // "Kaydedildi" fades after a moment.
+  const [showSaved, setShowSaved] = useState(false)
+  useEffect(() => {
+    if (status !== 'saved') return
+    const show = setTimeout(() => setShowSaved(true), 0)
+    const hide = setTimeout(() => setShowSaved(false), 2500)
+    return () => {
+      clearTimeout(show)
+      clearTimeout(hide)
+    }
+  }, [status])
+  const label = status === 'saved' ? (showSaved ? 'Kaydedildi' : '') : statusText(status)
+
+  const source = useSource(sourceId ?? undefined)
+  const siblings = useNotesForSourceOrdered(sourceId ?? undefined)
+  const range = validatePageRange(pageStart, pageEnd)
+
+  function updatePages(nextStart: string, nextEnd: string) {
+    setPageStart(nextStart)
+    setPageEnd(nextEnd)
+    const r = validatePageRange(nextStart, nextEnd)
+    const patch: Patch = {}
+    if (!r.start.error) patch.pageStart = r.start.value
+    if (!r.end.error) patch.pageEnd = r.end.value
+    if (Object.keys(patch).length) save(patch)
   }
 
-  async function remove() {
-    if (!window.confirm('Bu not silinsin mi?')) return
-    clearTimeout(timer.current)
-    pending.current = {}
-    await deleteNote(initial.id)
-    navigate(sourceId ? `/sources/${sourceId}` : '/')
+  const nav = useMemo(() => {
+    if (!siblings || siblings.length < 2) return null
+    const i = siblings.findIndex((n) => n.id === noteId)
+    if (i < 0) return null
+    return { prev: siblings[i - 1], next: siblings[i + 1], index: i + 1, total: siblings.length }
+  }, [siblings, noteId])
+
+  const sourceLink = sourceId && source ? `/sources/${sourceId}` : null
+  const crumbs: BreadcrumbItem[] = sourceLink
+    ? [
+        { label: 'Kitaplık', to: '/sources' },
+        { label: source!.title, to: sourceLink },
+        { label: title.trim() || 'Başlıksız not' },
+      ]
+    : [{ label: 'Tüm Notlar', to: '/notes' }, { label: title.trim() || 'Başlıksız not' }]
+
+  const pdfPage = initial.pdfAnchor?.page ?? (source?.pdfFileId ? range.start.value : undefined)
+  const pdfLink = source?.pdfFileId && pdfPage ? `/pdf/${source.pdfFileId}?page=${pdfPage}` : null
+
+  async function duplicate() {
+    await flush()
+    const current = await getNote(noteId)
+    if (!current) return
+    const copy = await createNote({
+      sourceId: current.sourceId,
+      kind: current.kind,
+      title: current.title.trim() ? `${current.title.trim()} (kopya)` : '',
+      content: current.content,
+      plainText: current.plainText,
+      pageStart: current.pageStart,
+      pageEnd: current.pageEnd,
+      tags: current.tags,
+      collectionIds: current.collectionIds,
+    })
+    toast.success('Not çoğaltıldı.')
+    navigate(`/notes/${copy.id}`)
   }
+
+  async function copyMarkdown() {
+    const md = noteToMarkdown({
+      title,
+      content: latest.current.content,
+      plainText: latest.current.plainText,
+      sourceTitle: source?.title,
+      pages: formatPages(range.start.value, range.end.value) || undefined,
+    })
+    try {
+      await navigator.clipboard.writeText(md)
+      toast.success('Markdown olarak panoya kopyalandı.')
+    } catch {
+      toast.error('Panoya kopyalanamadı. Tarayıcı izinlerini kontrol edin.')
+    }
+  }
+
+  async function moveToTrash() {
+    const ok = await flush()
+    if (!ok) {
+      toast.error('Not kaydedilemediği için çöp kutusuna taşınamadı. Biraz sonra yeniden deneyin.')
+      return
+    }
+    keep.current = true
+    await trashNote(noteId)
+    toast.info('Not çöp kutusuna taşındı.', {
+      action: {
+        label: 'Geri al',
+        onClick: () => void restoreNote(noteId).then(() => navigate(`/notes/${noteId}`)),
+      },
+    })
+    navigate(sourceLink ?? '/notes', { replace: true })
+  }
+
+  const menu: MenuItem[] = [
+    { label: 'Çoğalt', icon: <CopyIcon size={16} />, onSelect: () => void duplicate() },
+    { label: 'Markdown olarak kopyala', icon: <FileTextIcon size={16} />, onSelect: () => void copyMarkdown() },
+    { type: 'separator' },
+    { label: 'Çöp kutusuna taşı', icon: <TrashIcon size={16} />, danger: true, onSelect: () => void moveToTrash() },
+  ]
 
   return (
-    <div className="page">
+    <div className={styles.page}>
+      {trashedAt && (
+        <div className={styles.trashBanner} role="status">
+          <Icon icon={AlertIcon} size={18} />
+          <span className={styles.trashText}>Bu not çöp kutusunda.</span>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<RestoreIcon size={16} />}
+            onClick={() => void restoreNote(noteId).then(() => toast.success('Not geri yüklendi.'))}
+          >
+            Geri yükle
+          </Button>
+        </div>
+      )}
+
       <div className={styles.topline}>
-        <Link to={sourceId ? `/sources/${sourceId}` : '/'}>← Geri</Link>
-        <span className={styles.status} aria-live="polite">
-          {status === 'saving' ? 'Kaydediliyor…' : status === 'saved' ? 'Kaydedildi' : ''}
-        </span>
+        <Breadcrumbs items={crumbs} />
+        <div className={styles.tools}>
+          <span
+            className={`${styles.status} ${status === 'error' ? styles.statusError : ''}`}
+            aria-live="polite"
+          >
+            {label}
+          </span>
+          {status === 'error' && (
+            <Button size="sm" variant="secondary" onClick={() => void flush()}>
+              Yeniden dene
+            </Button>
+          )}
+          <IconButton
+            label={pinned ? 'Sabitlemeyi kaldır' : 'Notu sabitle'}
+            icon={pinned ? <PinOffIcon size={20} /> : <PinIcon size={20} />}
+            pressed={pinned}
+            onClick={() => void togglePinNote(noteId)}
+          />
+          <DropdownMenu label="Not işlemleri" items={menu} />
+        </div>
       </div>
 
       <input
@@ -110,135 +307,89 @@ function NoteForm({ initial }: { initial: Note }) {
         placeholder="Başlıksız not"
         aria-label="Başlık"
         value={title}
+        enterKeyHint="next"
         onChange={(e) => {
           setTitle(e.target.value)
           save({ title: e.target.value })
         }}
       />
 
-      <div className={styles.meta}>
-        <label className="field" htmlFor={`${uid}-kind`}>
-          Tür
-          <select
-            id={`${uid}-kind`}
-            className="select"
-            value={kind}
-            onChange={(e) => {
-              const k = e.target.value as NoteKind
-              setKind(k)
-              save({ kind: k })
-            }}
-          >
-            {NOTE_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {NOTE_KIND_LABELS[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field" htmlFor={`${uid}-source`}>
-          Kaynak
-          <select
-            id={`${uid}-source`}
-            className="select"
-            value={sourceId ?? ''}
-            onChange={(e) => {
-              const v = e.target.value || null
-              setSourceId(v)
-              save({ sourceId: v })
-            }}
-          >
-            <option value="">Kaynak yok</option>
-            {(sources ?? []).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field" htmlFor={`${uid}-page-start`}>
-          Sayfa (başlangıç)
-          <input
-            id={`${uid}-page-start`}
-            className="input"
-            inputMode="numeric"
-            value={pageStart}
-            onChange={(e) => {
-              setPageStart(e.target.value)
-              save({ pageStart: parsePositiveInt(e.target.value) })
-            }}
-          />
-        </label>
-        <label className="field" htmlFor={`${uid}-page-end`}>
-          Sayfa (bitiş)
-          <input
-            id={`${uid}-page-end`}
-            className="input"
-            inputMode="numeric"
-            value={pageEnd}
-            onChange={(e) => {
-              setPageEnd(e.target.value)
-              save({ pageEnd: parsePositiveInt(e.target.value) })
-            }}
-          />
-        </label>
-      </div>
-
-      <div className="field" style={{ marginBottom: 'var(--space-3)' }}>
-        Etiketler
-        <TagInput
-          value={tags}
-          onChange={(t) => {
+      <div className={styles.layout}>
+        <NoteMetaPanel
+          idPrefix={uid}
+          kind={kind}
+          onKind={(k) => {
+            setKind(k)
+            save({ kind: k })
+          }}
+          sourceId={sourceId}
+          onSource={(s) => {
+            setSourceId(s)
+            save({ sourceId: s })
+          }}
+          pageStart={pageStart}
+          pageEnd={pageEnd}
+          startError={range.start.error}
+          endError={range.end.error}
+          onPages={updatePages}
+          tags={tags}
+          onTags={(t) => {
             setTags(t)
             save({ tags: t })
           }}
+          collectionIds={collectionIds}
+          onCollections={(c) => {
+            setCollectionIds(c)
+            save({ collectionIds: c })
+          }}
+          sourceTitle={source?.title}
         />
-      </div>
 
-      <div className="field" style={{ marginBottom: 'var(--space-4)' }}>
-        Koleksiyonlar
-        {collections === undefined || collections.length === 0 ? (
-          <span>
-            Henüz koleksiyon yok. <Link to="/collections">Koleksiyon oluştur</Link>
-          </span>
-        ) : (
-          <div className="row">
-            {collections.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`chip ${collectionIds.includes(c.id) ? 'chip-active' : ''}`}
-                aria-pressed={collectionIds.includes(c.id)}
-                style={{ borderColor: c.color }}
-                onClick={() => toggleCollection(c.id)}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+        <div className={styles.editorCol} onBlur={() => void flush()}>
+          {pdfLink && (
+            <Link to={pdfLink} className={styles.pdfLink}>
+              PDF'te göster (s. {pdfPage})
+            </Link>
+          )}
+          <NoteEditor
+            value={initial.content}
+            placeholder="Notunuzu buraya yazın…"
+            onChange={(content, plainText) => {
+              latest.current = { ...latest.current, content, plainText }
+              save({ content, plainText })
+            }}
+          />
 
-      {initial.pdfAnchor && sourceId && (
-        <p>
-          <Link
-            to={`/pdf/${sources?.find((s) => s.id === sourceId)?.pdfFileId ?? ''}?page=${initial.pdfAnchor.page}`}
-          >
-            PDF'te göster (s. {initial.pdfAnchor.page})
-          </Link>
-        </p>
-      )}
-
-      <NoteEditor
-        value={initial.content}
-        placeholder="Notunuzu buraya yazın…"
-        onChange={(content, plainText) => save({ content, plainText })}
-      />
-
-      <div className={styles.footer}>
-        <button type="button" className="btn btn-danger" onClick={remove}>
-          Notu sil
-        </button>
+          {nav && (
+            <nav className={styles.siblings} aria-label="Aynı kaynağın notları">
+              {nav.prev ? (
+                <Link to={`/notes/${nav.prev.id}`} className={styles.sibling} rel="prev">
+                  <ChevronLeftIcon size={18} aria-hidden="true" />
+                  <span>
+                    <small>Önceki{nav.prev.pageStart ? ` · s. ${nav.prev.pageStart}` : ''}</small>
+                    {nav.prev.title.trim() || 'Başlıksız not'}
+                  </span>
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span className={styles.position}>
+                {nav.index} / {nav.total}
+              </span>
+              {nav.next ? (
+                <Link to={`/notes/${nav.next.id}`} className={`${styles.sibling} ${styles.next}`} rel="next">
+                  <span>
+                    <small>Sonraki{nav.next.pageStart ? ` · s. ${nav.next.pageStart}` : ''}</small>
+                    {nav.next.title.trim() || 'Başlıksız not'}
+                  </span>
+                  <ChevronRightIcon size={18} aria-hidden="true" />
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
+        </div>
       </div>
     </div>
   )
