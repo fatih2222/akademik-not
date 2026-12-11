@@ -55,7 +55,7 @@ test('notes explorer: each book is a folder holding its notes in page order', as
   await expect(page).toHaveURL(/klasor=/)
   const pane = page.getByRole('region', { name: 'Klasör Kitabı' })
   await expect(pane.getByRole('heading', { name: 'Klasör Kitabı' })).toBeVisible()
-  const texts = await pane.getByRole('listitem').allInnerTexts()
+  const texts = await pane.getByRole('treeitem').allInnerTexts()
   const joined = texts.join('\n')
   expect(joined.indexOf('Birinci alıntı')).toBeLessThan(joined.indexOf('İkinci alıntı'))
 })

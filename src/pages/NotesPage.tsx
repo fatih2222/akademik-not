@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useNoteComposer } from '../components/compose'
 import { BulkBar } from '../components/notes/BulkBar'
 import { ShelfPickerDialog, TagPickerDialog } from '../components/notes/BulkDialogs'
-import { NoteGroupList, type SourceRef } from '../components/notes/NoteGroupList'
+import type { SourceRef } from '../components/notes/NoteGroupList'
+import { NoteTree } from '../components/notes/NoteTree'
 import { addNotesToCollection, addTagsToNotes, trashNotes, useNoteSummaries } from '../components/notes/noteData'
 import { folderFromParams, folderParam, inFolder, summarizeFolders, type FolderKey } from '../components/notes/noteFolders'
 import { NOTE_SORT_LABELS, filterNotes, kindCounts, sortNotes, type NoteFilters, type NoteSort } from '../components/notes/noteListing'
@@ -33,7 +34,7 @@ import {
   useToast,
   type LucideIcon,
 } from '../components/ui'
-import { NOTE_KINDS, NOTE_KIND_LABELS, pageLabel, restoreNote, useCollections, useSources, type NoteKind, type Source } from '../data'
+import { NOTE_KINDS, NOTE_KIND_LABELS, restoreNote, useCollections, useSources, type NoteKind, type Source } from '../data'
 import styles from './NotesPage.module.css'
 
 const SORTS: NoteSort[] = ['updated', 'created', 'source']
@@ -102,7 +103,6 @@ export function NotesPage() {
   const known = useMemo(() => new Set(sourceMap.keys()), [sourceMap])
   const sourceTitles = useMemo(() => new Map([...sourceMap].map(([id, s]) => [id, s.title])), [sourceMap])
   const summary = useMemo(() => summarizeFolders(notes ?? [], known), [notes, known])
-  const parents = useMemo(() => new Map((notes ?? []).map((n) => [n.id, pageLabel(n)])), [notes])
   const book = bookId ? sourceMap.get(bookId) : undefined
 
   const filters: NoteFilters = { kind: null, sourceId: null, collectionId: shelfId, tag, pinnedOnly: false }
@@ -359,13 +359,11 @@ export function NotesPage() {
                 }
               />
             ) : (
-              <NoteGroupList
+              <NoteTree
                 key={listKey}
                 notes={visible}
                 sources={sourceRefs}
                 hideSource={!!book}
-                parents={parents}
-                dayField={sort === 'created' ? 'createdAt' : 'updatedAt'}
                 selectMode={selectMode}
                 selectedIds={selected}
                 onToggle={toggle}

@@ -1,0 +1,214 @@
+/* Notes tree: rows like the sidebar page tree, with branch guides for sub-notes. */
+.tree {
+  --row: 56px;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.tree > li + li {
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+}
+.group {
+  list-style: none;
+  margin: 0 0 0 15px;
+  padding: 0 0 0 12px;
+}
+.group > li {
+  position: relative;
+}
+.group > li::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid var(--color-border-strong);
+}
+.group > li:last-child::before {
+  bottom: auto;
+  height: calc(var(--row) / 2);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--row);
+  border-radius: var(--radius-md);
+}
+.branch {
+  position: relative;
+}
+.branch::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  width: 10px;
+  border-top: 1.5px solid var(--color-border-strong);
+}
+.row:hover {
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+}
+.twist,
+.add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--color-text-subtle);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+button.twist:hover,
+.add:hover {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+.chev {
+  transition: transform var(--duration) var(--ease);
+}
+.chevOpen {
+  transform: rotate(90deg);
+}
+.leaf {
+  opacity: 0.75;
+}
+.add {
+  opacity: 0;
+}
+.row:hover .add,
+.add:focus-visible {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .add {
+    opacity: 0.6;
+  }
+}
+.body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--row);
+  padding: 6px var(--space-2) 6px 4px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.body:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.selected {
+  background: var(--color-primary-soft);
+}
+.dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+.quote {
+  background: var(--color-accent);
+}
+.thought {
+  background: var(--color-info);
+}
+.summary {
+  background: var(--color-success);
+}
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.label,
+.sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.label {
+  font-weight: 600;
+  line-height: 1.35;
+}
+.untitled {
+  font-weight: 500;
+  color: var(--color-text-subtle);
+}
+.sub {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+.count {
+  padding: 1px 8px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-full);
+}
+.source {
+  max-width: 160px;
+}
+.pages,
+.date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pin {
+  color: var(--color-accent);
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--color-on-primary);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 6px;
+}
+.checkOn {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.more {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-4);
+}
+/* Narrow: the source and date move out; the row stays one tap target. */
+@media (max-width: 640px) {
+  .source,
+  .date {
+    display: none;
+  }
+  .sub {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
