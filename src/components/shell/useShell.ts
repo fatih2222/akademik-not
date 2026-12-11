@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { cleanupEmptyNotes, db, purgeOldTrash } from '../../data'
 import { useToast } from '../ui'
-import { clearChunkReloadFlag } from './lazyWithRetry'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 let startupDone = false
@@ -11,7 +10,6 @@ let startupDone = false
 export function useStartupTasks() {
   const toast = useToast()
   useEffect(() => {
-    clearChunkReloadFlag()
     if (startupDone) return
     startupDone = true
     void purgeOldTrash().catch((e) => console.warn('Çöp kutusu temizlenemedi:', e))

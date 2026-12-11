@@ -19,12 +19,16 @@ export function isChunkLoadError(error: unknown): boolean {
 export function lazyWithRetry<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>) {
   return lazy(async () => {
     try {
-      return await factory()
+      const mod = await factory()
+      clearChunkReloadFlag()
+      return mod
     } catch (first) {
       if (!isChunkLoadError(first)) throw first
       try {
         await new Promise((r) => setTimeout(r, 400))
-        return await factory()
+        const mod = await factory()
+        clearChunkReloadFlag()
+        return mod
       } catch (second) {
         if (isChunkLoadError(second) && !sessionStorage.getItem(RELOAD_FLAG)) {
           sessionStorage.setItem(RELOAD_FLAG, String(Date.now()))
@@ -45,5 +49,24 @@ export function clearChunkReloadFlag() {
     sessionStorage.removeItem(RELOAD_FLAG)
   } catch {
     /* ignore */
+  }
+}
+
+/**
+ * Last-resort recovery when the installed PWA keeps serving stale files: drops the service
+ * worker and its caches (never IndexedDB, so notes are untouched) and reloads from the network.
+ */
+export async function hardRefreshApp() {
+  try {
+    await flushAllAutosaves().catch(() => false)
+    const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? []
+    await Promise.all(regs.map((r) => r.unregister()))
+    if (typeof caches !== "undefined") {
+      const keys = await caches.keys()
+      await Promise.all(keys.map((k) => caches.delete(k)))
+    }
+  } finally {
+    clearChunkReloadFlag()
+    window.location.reload()
   }
 }

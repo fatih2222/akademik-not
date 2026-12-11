@@ -11,7 +11,7 @@ import { CollectionDetailPage } from '../pages/CollectionDetailPage'
 import { TagPage } from '../pages/TagPage'
 import { TrashPage } from '../pages/TrashPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
-import { Page, Skeleton, Spinner } from '../components/ui'
+import { RouteFallback } from '../components/shell/RouteFallback'
 
 // Heavy routes are code-split so the main bundle stays small (pdf.js, TipTap, search).
 // lazyWithRetry survives a stale chunk after a deploy (retry, then one guarded reload).
@@ -27,13 +27,7 @@ const SettingsPage = lazyWithRetry(() =>
 
 const DevUiGallery = lazyWithRetry(() => import('./DevUiGallery').then((m) => ({ default: m.DevUiGallery })))
 
-const fallback = (
-  <Page>
-    <Skeleton height={32} width="45%" />
-    <div style={{ height: 'var(--space-4)' }} />
-    <Spinner label="Yükleniyor" />
-  </Page>
-)
+const fallback = <RouteFallback />
 
 export function App() {
   return (
