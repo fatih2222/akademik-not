@@ -38,13 +38,17 @@ function StatusDialog({ source, onClose }: { source: Source; onClose: (finished?
     if (p === null || t === null || t === 0) return setError('Sayfa değerleri pozitif tam sayı olmalıdır.')
     const totalPages = t ?? source.totalPages
     if (p && totalPages && p > totalPages) return setError(`Bu kaynağın toplam sayfası ${totalPages}.`)
-    if (t && t !== source.totalPages) await updateSource(source.id, { totalPages: t })
-    if (p !== undefined && p !== source.currentPage) await updateReadingProgress(source.id, p)
-    if (status !== sourceStatus(source)) {
-      await setReadingStatus(source.id, status)
-      if (status === 'finished') return onClose(true)
+    try {
+      if (t && t !== source.totalPages) await updateSource(source.id, { totalPages: t })
+      if (p !== undefined && p !== source.currentPage) await updateReadingProgress(source.id, p)
+      if (status !== sourceStatus(source)) {
+        await setReadingStatus(source.id, status)
+        if (status === 'finished') return onClose(true)
+      }
+      onClose()
+    } catch {
+      toast.error('Kaydedilemedi. Depolama alanını kontrol edip yeniden deneyin.')
     }
-    onClose()
   }
 
   return (
@@ -103,18 +107,22 @@ function ReviewDialog({ source, onClose }: { source: Source; onClose: () => void
 
   async function save() {
     const body = text.trim()
-    if (body) {
-      await createNote({
-        sourceId: source.id,
-        kind: 'summary',
-        title: `${source.title} — Değerlendirme`,
-        content: plainTextToDoc(body),
-        plainText: body,
-      })
+    try {
+      if (body) {
+        await createNote({
+          sourceId: source.id,
+          kind: 'summary',
+          title: `${source.title} — Değerlendirme`,
+          content: plainTextToDoc(body),
+          plainText: body,
+        })
+      }
+      if (rating !== (source.rating ?? 0)) await updateSource(source.id, { rating: rating || undefined })
+      toast.success('Değerlendirme kaydedildi.')
+      onClose()
+    } catch {
+      toast.error('Değerlendirme kaydedilemedi. Yeniden deneyin.')
     }
-    if (rating !== (source.rating ?? 0)) await updateSource(source.id, { rating: rating || undefined })
-    toast.success('Değerlendirme kaydedildi.')
-    onClose()
   }
 
   return (

@@ -23,7 +23,7 @@
   min-width: 0;
 }
 .title {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: 1.0625rem;
   font-weight: 600;
   overflow-wrap: anywhere;

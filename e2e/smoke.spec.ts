@@ -32,10 +32,13 @@ test('library, search, settings and trash pages load', async ({ page }) => {
 })
 
 test.describe('shell layout', () => {
-  test('portrait tablet: drawer opens and closes', async ({ page }) => {
+  test('portrait tablet: bottom bar, drawer opens and closes', async ({ page }) => {
     await page.setViewportSize({ width: 720, height: 1280 })
     await page.goto('./')
-    const menu = page.getByRole('button', { name: 'Menüyü aç' })
+    const bar = page.getByRole('navigation', { name: 'Alt gezinti' })
+    await expect(bar.getByRole('link', { name: 'Kitaplık' })).toBeVisible()
+    await expect(bar.getByRole('button', { name: 'Not ekle' })).toBeVisible()
+    const menu = bar.getByRole('button', { name: 'Menü' })
     await expect(menu).toBeVisible()
     await menu.click()
     const nav = page.getByRole('navigation', { name: 'Ana gezinti' })

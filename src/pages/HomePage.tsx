@@ -132,7 +132,7 @@ function ResumeCard() {
           )}
           {note && (
             <div className={styles.resumeItem}>
-              <span className={styles.readTitle}>{note.title || 'Başlıksız not'}</span>
+              <span className={styles.readTitle}>{note.title.trim() || note.plainText.trim().slice(0, 60) || 'Başlıksız not'}</span>
               <span className={styles.readPage}>Son düzenlenen not</span>
               <ButtonLink to={`/notes/${note.id}`} size="sm" variant="secondary">
                 Devam et

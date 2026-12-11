@@ -38,12 +38,18 @@ export async function setReadingStatus(sourceId: string, status: ReadingStatus):
 }
 
 /** Sets the current page; a not-yet-started source flips to 'reading'. */
+/** Rounds a page number into 0..totalPages (when the total is known). */
+export function clampPage(page: number, totalPages?: number): number {
+  const p = Math.max(0, Math.round(Number.isFinite(page) ? page : 0))
+  return totalPages && totalPages > 0 ? Math.min(p, totalPages) : p
+}
+
 export async function updateReadingProgress(sourceId: string, currentPage: number): Promise<void> {
   await db.transaction('rw', db.sources, async () => {
     const s = await db.sources.get(sourceId)
     if (!s) return
     const now = Date.now()
-    const patch: Partial<Source> = { currentPage: Math.max(0, Math.round(currentPage)), updatedAt: now }
+    const patch: Partial<Source> = { currentPage: clampPage(currentPage, s.totalPages), updatedAt: now }
     if (sourceStatus(s) === 'to-read') {
       patch.status = 'reading'
       patch.startedAt = s.startedAt ?? now

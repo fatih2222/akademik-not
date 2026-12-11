@@ -99,6 +99,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   const pageRef = useRef<number | undefined>(undefined)
   const getPage = useCallback(() => pageRef.current, [])
   const lastWrite = useRef(0)
+  const moved = useRef(false)
   const timer = useRef<number | undefined>(undefined)
 
   const flush = useCallback(() => {
@@ -122,6 +123,12 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
 
   const onPageChange = useCallback(
     (page: number, count: number) => {
+      // Just opening a book (still on the page it opened at) is not reading progress.
+      if (!moved.current && page === (initialPage ?? 1)) {
+        pageRef.current = page
+        return
+      }
+      moved.current = true
       pageRef.current = page
       latest.current = { page, count }
       if (timer.current !== undefined) return
@@ -133,15 +140,26 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   // Save the last page when leaving the reader.
   useEffect(() => flush, [flush])
 
-  async function onCreateHighlight(anchor: PdfAnchor) {
+  // A multi-page selection arrives as one call per page: the comment goes on the first part only.
+  const lastComment = useRef<{ text: string; at: number } | null>(null)
+  async function onCreateHighlight(anchor: PdfAnchor, comment?: string) {
     const text = anchor.selectedText.trim()
+    let remark = comment?.trim() || ''
+    if (remark) {
+      const prev = lastComment.current
+      if (prev && prev.text === remark && Date.now() - prev.at < 1500) remark = ''
+      else lastComment.current = { text: remark, at: Date.now() }
+    }
+    const para = (t: string) => ({ type: 'paragraph', content: t ? [{ type: 'text', text: t }] : [] })
     try {
       await createNote({
         sourceId: source.id,
         kind: 'quote',
         title: text.length > 80 ? `${text.slice(0, 80)}…` : text,
-        plainText: text,
-        content: { type: 'plain', text },
+        plainText: remark ? `${text}\n\n${remark}` : text,
+        content: remark
+          ? { type: 'doc', content: [{ type: 'blockquote', content: [para(text)] }, ...remark.split(/\n+/).map(para)] }
+          : { type: 'plain', text },
         pageStart: anchor.page,
         pdfAnchor: anchor,
       })

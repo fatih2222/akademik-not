@@ -53,7 +53,7 @@
   min-width: 0;
 }
 .title {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-weight: 600;
   line-height: var(--line-height-tight);
   color: var(--color-text);
@@ -139,7 +139,7 @@ li:first-child > .row {
   min-width: 0;
 }
 .rowTitleText {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-weight: 600;
   display: flex;
   gap: var(--space-1);

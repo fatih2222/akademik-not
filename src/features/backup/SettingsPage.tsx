@@ -359,7 +359,7 @@ export function SettingsPage() {
 
   return (
     <Page width="narrow">
-      <PageHeader title="Ayarlar" />
+      <PageHeader title="Ayarlar" subtitle="Akademik Not 2.0" />
       <div className={styles.stack}>
         <section className={`card ${styles.card}`}>
           <h2>Yedekleme</h2>

@@ -56,10 +56,10 @@ export function usePdfUpload({ onSingleAdded }: Options = {}) {
               continue
             }
             const { source, pdfFile } = await addPdf(file)
-            const title = await readPdfTitle(file)
+            added.push(source.id) // the source exists from here on: never report it as failed
+            const title = await readPdfTitle(file).catch(() => '')
             if (title && title !== source.title) await updateSource(source.id, { title }).catch(() => undefined)
-            added.push(source.id)
-            const label = title
+            const label = title || source.title
             toast.info(`“${label}” için metin dizinleniyor…`, { duration: 2500 })
             // The pdf feature serializes jobs and never rejects; inspect the result afterwards.
             void indexPdfText(pdfFile.id)

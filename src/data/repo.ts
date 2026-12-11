@@ -68,25 +68,43 @@ export function isNoteEmpty(note: Pick<Note, 'title' | 'plainText' | 'pdfAnchor'
   return !note.title.trim() && !note.plainText.trim() && !note.pdfAnchor && note.tags.length === 0
 }
 
-/** Hard-deletes the note (with tombstone) if it is empty. Returns true when it was discarded. */
-export async function discardNoteIfEmpty(id: string): Promise<boolean> {
+/**
+ * A note that was emptied long after it was written (the user cleared an old note) is not
+ * thrown away: it goes to the trash so it can be restored. Only notes that never held anything
+ * (edited within a few minutes of creation) are hard-deleted.
+ */
+const NEVER_USED_MS = 5 * 60_000
+function neverUsed(n: Note): boolean {
+  return n.updatedAt - n.createdAt <= NEVER_USED_MS
+}
+
+/** Removes the note if it is empty: hard delete (+ tombstone) when it never held content, else trash. Returns true when removed. */
+export async function discardNoteIfEmpty(id: string, now = Date.now()): Promise<boolean> {
   return db.transaction('rw', [db.notes, db.deletions], async () => {
     const n = await db.notes.get(id)
-    if (!n || !isNoteEmpty(n)) return false
-    await db.notes.delete(id)
-    await writeTombstone('notes', id)
+    if (!n || n.deletedAt || !isNoteEmpty(n)) return false
+    if (neverUsed(n)) {
+      await db.notes.delete(id)
+      await writeTombstone('notes', id, now)
+    } else {
+      await db.notes.update(id, { deletedAt: now, updatedAt: now })
+    }
     return true
   })
 }
 
-/** Startup cleanup: discards empty, non-trashed notes not touched for `olderThanMs`. Returns the number removed. */
+/** Startup cleanup: removes empty, non-trashed notes not touched for `olderThanMs` (see discardNoteIfEmpty). Returns the number removed. */
 export async function cleanupEmptyNotes(olderThanMs: number, now = Date.now()): Promise<number> {
   return db.transaction('rw', [db.notes, db.deletions], async () => {
     const cutoff = now - olderThanMs
     const stale = await db.notes.filter((n) => !n.deletedAt && n.updatedAt <= cutoff && isNoteEmpty(n)).toArray()
     for (const n of stale) {
-      await db.notes.delete(n.id)
-      await writeTombstone('notes', n.id, now)
+      if (neverUsed(n)) {
+        await db.notes.delete(n.id)
+        await writeTombstone('notes', n.id, now)
+      } else {
+        await db.notes.update(n.id, { deletedAt: now, updatedAt: now })
+      }
     }
     return stale.length
   })

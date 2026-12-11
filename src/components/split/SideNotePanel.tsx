@@ -4,7 +4,7 @@ import { journalEdit, settleJournal } from '../notes/draftJournal'
 import { flushAllAutosaves, useAutosave, type SaveStatus } from '../notes/useAutosave'
 import { Button, CloseIcon, IconButton, PlusIcon, useToast } from '../ui'
 import { NoteEditor, type NoteEditorHandle } from '../../features/editor'
-import { createNote, db, getNote, useNotesBySource, type Note } from '../../data'
+import { createNote, db, discardNoteIfEmpty, getNote, useNotesBySource, type Note } from '../../data'
 import { appendPageQuote, type QuoteRequest } from './quote'
 import styles from './split.module.css'
 
@@ -139,12 +139,24 @@ export function SideNotePanel({ sourceId, request, onRequestDone, onClose, onJum
   const toast = useToast()
   const notes = useNotesBySource(sourceId)
   const [current, setCurrent] = useState<Note | null | undefined>(undefined)
+  // A blank note left behind ("Yeni not" then switched away / closed) is removed right away.
+  const openId = useRef<string | null>(null)
+  useEffect(
+    () => () => {
+      const id = openId.current
+      if (id) void flushAllAutosaves().then(() => discardNoteIfEmpty(id)).catch(() => undefined)
+    },
+    [],
+  )
 
   const select = useCallback(
     async (id: string | null) => {
       await flushAllAutosaves() // so the freshly loaded copy includes the last edit
+      const prev = openId.current
+      if (prev && prev !== id) await discardNoteIfEmpty(prev).catch(() => false)
       const n = id ? ((await getNote(id)) ?? null) : null
       setCurrent(n && !n.deletedAt ? n : null)
+      openId.current = n && !n.deletedAt ? n.id : null
       try {
         if (n) localStorage.setItem(lastKey(sourceId), n.id)
       } catch {

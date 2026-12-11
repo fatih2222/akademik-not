@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { addReadingSession, updateReadingProgress, type Source } from '../../data'
-import { Button, Dialog, Field, Input, useToast } from '../ui'
+import { addReadingSession, clampPage, db, updateReadingProgress, type Source } from '../../data'
+import { Button, Dialog, Field, Input, useConfirm, useToast } from '../ui'
 import {
   TIMER_KEY,
   elapsedMs,
@@ -14,6 +14,8 @@ import {
 } from './timerState'
 import styles from './ReadingSessionControl.module.css'
 
+const IDLE_PAUSE_MS = 5 * 60_000
+
 interface Props {
   source: Source
   /** Current page while reading (PDF viewer); falls back to source.currentPage. */
@@ -23,6 +25,7 @@ interface Props {
 /** Compact "Okuma oturumu" timer: Başlat / Duraklat / Bitir. One active session app-wide. */
 export function ReadingSessionControl({ source, getPage }: Props) {
   const toast = useToast()
+  const confirm = useConfirm()
   const [timer, setTimer] = useState<TimerState | null>(loadTimer)
   const [, tick] = useState(0)
   const [finishing, setFinishing] = useState(false)
@@ -35,6 +38,44 @@ export function ReadingSessionControl({ source, getPage }: Props) {
     const id = window.setInterval(() => tick((n) => n + 1), 1000)
     return () => window.clearInterval(id)
   }, [running])
+
+  const otherId = timer && timer.sourceId !== source.id ? timer.sourceId : null
+  useEffect(() => {
+    if (!otherId) return
+    let alive = true
+    void db.sources.get(otherId).then((s) => {
+      if (alive && (!s || s.deletedAt)) {
+        saveTimer(null)
+        setTimer(null)
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [otherId])
+
+  // A session left running while the tablet sleeps would count the whole night: pause when the
+  // app is hidden for more than a few minutes (the time until hiding is kept).
+  useEffect(() => {
+    if (!running) return
+    let hiddenAt = 0
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now()
+        return
+      }
+      const t = loadTimer()
+      if (hiddenAt && t?.runningSince != null && Date.now() - hiddenAt > IDLE_PAUSE_MS) {
+        const paused = { ...t, accumulatedMs: elapsedMs(t, hiddenAt), runningSince: null }
+        saveTimer(paused)
+        setTimer(paused)
+        toast.info('Uygulamadan uzun süre ayrıldığınız için okuma oturumu duraklatıldı.')
+      }
+      hiddenAt = 0
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [running, toast])
 
   // Keep two tabs in step.
   useEffect(() => {
@@ -56,7 +97,19 @@ export function ReadingSessionControl({ source, getPage }: Props) {
 
   if (other) {
     return (
-      <Button size="sm" variant="ghost" disabled title="Başka bir kaynakta okuma oturumu açık">
+      <Button
+        size="sm"
+        variant="ghost"
+        title="Başka bir kaynakta okuma oturumu açık"
+        onClick={async () => {
+          const ok = await confirm({
+            title: 'Başka kitapta oturum açık',
+            message: 'O oturum kaydedilmeden kapatılıp bu kitap için yeni oturum başlatılsın mı?',
+            confirmLabel: 'Yeni oturum başlat',
+          })
+          if (ok) update(startTimer(source.id, currentPage()))
+        }}
+      >
         Oturum başka kitapta açık
       </Button>
     )
@@ -79,7 +132,7 @@ export function ReadingSessionControl({ source, getPage }: Props) {
 
   const save = async () => {
     const parsed = parseInt(page, 10)
-    const toPage = Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined
+    const toPage = Number.isFinite(parsed) && parsed >= 0 ? clampPage(parsed, source.totalPages) : undefined
     const final = pauseTimer(mine)
     setSaving(true)
     try {
@@ -131,10 +184,20 @@ export function ReadingSessionControl({ source, getPage }: Props) {
         size="sm"
         footer={
           <>
-            <Button variant="ghost" onClick={() => {
+            <Button
+              variant="ghost"
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Oturum silinsin mi?',
+                  message: 'Bu okuma oturumu kaydedilmeden silinecek.',
+                  tone: 'danger',
+                  confirmLabel: 'Sil',
+                })
+                if (!ok) return
                 update(null)
                 setFinishing(false)
-              }}>
+              }}
+            >
               Kaydetmeden at
             </Button>
             <Button variant="secondary" onClick={() => setFinishing(false)}>
@@ -152,6 +215,7 @@ export function ReadingSessionControl({ source, getPage }: Props) {
             type="number"
             inputMode="numeric"
             min={0}
+            max={source.totalPages || undefined}
             value={page}
             onChange={(e) => setPage(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void save()}

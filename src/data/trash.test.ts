@@ -164,6 +164,15 @@ describe('empty notes', () => {
     expect(await db.deletions.get(`notes:${e.id}`)).toBeDefined()
   })
 
+  it('discardNoteIfEmpty trashes (not purges) an old note the user emptied', async () => {
+    const n = await createNote({})
+    await db.notes.update(n.id, { createdAt: Date.now() - 86_400_000 })
+    expect(await discardNoteIfEmpty(n.id)).toBe(true)
+    const after = await getNote(n.id)
+    expect(after?.deletedAt).toBeGreaterThan(0)
+    expect(await db.deletions.get(`notes:${n.id}`)).toBeUndefined()
+  })
+
   it('cleanupEmptyNotes respects age', async () => {
     const old = await createNote({})
     const fresh = await createNote({})

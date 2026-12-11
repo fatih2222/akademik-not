@@ -57,7 +57,7 @@
 }
 .resultText strong {
   color: var(--color-text);
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
 }
 .preview {
   display: flex;
@@ -74,7 +74,7 @@
 }
 .previewTitle {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--font-size-lg);
 }
 .meta {

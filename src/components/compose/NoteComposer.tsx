@@ -9,7 +9,7 @@ import { activeHashtag, completeHashtag, parseHashtags, suggestTags } from '../n
 import { parsePage } from '../notes/pageRange'
 import { SourcePicker } from '../notes/SourcePicker'
 import styles from './NoteComposer.module.css'
-import { Button, Dialog, Field, Input, SegmentedControl, Textarea, useToast } from '../ui'
+import { Button, Dialog, Field, Input, SegmentedControl, Textarea, useConfirm, useToast } from '../ui'
 
 /** Options for opening the single, app-wide "+ Not" composer. */
 export interface ComposeOptions {
@@ -104,6 +104,20 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
   const kind = kindEdit ?? opts.kind ?? (sourceId ? 'quote' : 'free')
   const pageParsed = parsePage(page)
   const body = text.trim()
+  const confirm = useConfirm()
+  // Closing with typed text asks first (a stray Esc / Vazgeç must not lose a long quote).
+  async function requestClose() {
+    if (body && !busy) {
+      const ok = await confirm({
+        title: 'Not kaydedilmedi',
+        message: 'Yazdığınız metin silinecek. Kaydetmeden kapatılsın mı?',
+        tone: 'danger',
+        confirmLabel: 'Kaydetmeden kapat',
+      })
+      if (!ok) return
+    }
+    onClose()
+  }
   const allTags = useAllTags()
   const partial = activeHashtag(text)
   const suggestions = partial === null ? [] : suggestTags((allTags ?? []).map((t) => t.tag), partial)
@@ -148,12 +162,12 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
     <>
       <Dialog
         open={!ocrOpen}
-        onClose={onClose}
+        onClose={() => void requestClose()}
         title="Yeni not"
         size="md"
         footer={
           <>
-            <Button variant="ghost" onClick={onClose}>
+            <Button variant="ghost" onClick={() => void requestClose()}>
               Vazgeç
             </Button>
             <Button onClick={() => void save(false, true)} disabled={busy || !body || !!pageParsed.error}>

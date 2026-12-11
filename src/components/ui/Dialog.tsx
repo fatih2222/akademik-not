@@ -89,7 +89,8 @@ export function Dialog({
     <div
       className={styles.backdrop}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && dismissable) onClose()
+        // A stray tap outside must not throw away typed text: only close untouched dialogs this way.
+        if (e.target === e.currentTarget && dismissable && !hasTypedText(panel.current)) onClose()
       }}
     >
       <div
@@ -107,7 +108,7 @@ export function Dialog({
             {title}
           </h2>
           {dismissable && (
-            <IconButton label="Kapat" icon={<CloseIcon size={18} />} size="sm" onClick={onClose} tooltip={false} />
+            <IconButton label="Kapat" icon={<CloseIcon size={18} />} size="sm" onClick={() => onClose()} tooltip={false} />
           )}
         </div>
         {description && (
@@ -121,4 +122,15 @@ export function Dialog({
     </div>,
     document.body,
   )
+}
+
+/** True when a text field inside the dialog holds something the user typed. */
+function hasTypedText(root: HTMLElement | null): boolean {
+  if (!root) return false
+  for (const el of root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input')) {
+    if (el instanceof HTMLInputElement && !['text', 'search', 'url', 'number', ''].includes(el.type)) continue
+    if (el.readOnly || el.disabled) continue
+    if (el.value.trim() && el.value !== el.defaultValue) return true
+  }
+  return [...root.querySelectorAll<HTMLElement>('[contenteditable="true"]')].some((el) => !!el.textContent?.trim())
 }

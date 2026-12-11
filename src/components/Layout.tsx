@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
-import { CommandPalette, PaletteButton, ShortcutsDialog, usePaletteHotkey, useQuickSwitch, useTrackLastOpened } from './palette'
-import { IconButton, MenuIcon, SearchIcon } from './ui'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { CommandPalette, ShortcutsDialog, usePaletteHotkey, useQuickSwitch, useTrackLastOpened } from './palette'
+import { HomeIcon, Icon, IconButton, LibraryIcon, MenuIcon, NotesIcon, PlusIcon, SearchIcon, cx, type LucideIcon } from './ui'
+import { composeOptionsForPath, useNoteComposer } from './compose'
 import { Sidebar } from './Sidebar'
 import { ErrorBoundary } from './shell/ErrorBoundary'
 import { UpdatePrompt } from './shell/UpdatePrompt'
@@ -74,6 +75,8 @@ export function Layout() {
   useMainScroll(mainRef)
 
   const title = pageTitle(pathname)
+  // Reading/writing screens get the whole height on phones: no bottom bar.
+  const focusRoute = /^\/(notes|pdf)\/./.test(pathname)
   useEffect(() => {
     document.title = title === 'Akademik Not' ? title : `${title} · Akademik Not`
   }, [title])
@@ -112,7 +115,7 @@ export function Layout() {
   }, [drawerOpen, closeDrawer])
 
   return (
-    <div className={styles.shell} data-collapsed={collapsed} data-drawer={drawerOpen} data-mode={mode} data-overlay={overlay}>
+    <div className={styles.shell} data-bottombar={mode === 'narrow' && !focusRoute} data-collapsed={collapsed} data-drawer={drawerOpen} data-mode={mode} data-overlay={overlay}>
       <a href="#main" className={styles.skip}>
         İçeriğe geç
       </a>
@@ -132,13 +135,15 @@ export function Layout() {
       {overlay && <div className={styles.backdrop} onClick={toggleCollapsed} aria-hidden="true" />}
       <div className={styles.column}>
         <header className={styles.topbar}>
-          <IconButton
-            ref={menuBtn}
-            label="Menüyü aç"
-            icon={<MenuIcon size={22} />}
-            aria-expanded={drawerOpen}
-            onClick={() => setDrawer(true)}
-          />
+          {focusRoute && (
+            <IconButton
+              ref={menuBtn}
+              label="Menüyü aç"
+              icon={<MenuIcon size={22} />}
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawer(true)}
+            />
+          )}
           <strong className={styles.title}>{title}</strong>
           <IconButton label="Ara" icon={<SearchIcon size={20} />} onClick={() => setPaletteOpen(true)} />
         </header>
@@ -149,10 +154,43 @@ export function Layout() {
           </ErrorBoundary>
         </main>
       </div>
-      <PaletteButton onClick={() => setPaletteOpen(true)} />
+      {mode === 'narrow' && !focusRoute && <BottomNav onMenu={() => setDrawer(true)} menuOpen={drawerOpen} />}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <UpdatePrompt />
     </div>
+  )
+}
+
+function BottomItem({ to, icon, label, end }: { to: string; icon: LucideIcon; label: string; end?: boolean }) {
+  return (
+    <NavLink to={to} end={end} className={({ isActive }) => cx(styles.tab, isActive && styles.tabActive)}>
+      <span className={styles.tabIcon}>
+        <Icon icon={icon} size={21} />
+      </span>
+      <span>{label}</span>
+    </NavLink>
+  )
+}
+
+/** Phone / narrow portrait navigation: thumb-reachable tabs with the note button in the middle. */
+function BottomNav({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean }) {
+  const composer = useNoteComposer()
+  const { pathname } = useLocation()
+  return (
+    <nav className={styles.bottombar} aria-label="Alt gezinti">
+      <BottomItem to="/" end icon={HomeIcon} label="Ana Sayfa" />
+      <BottomItem to="/sources" icon={LibraryIcon} label="Kitaplık" />
+      <button type="button" className={styles.tabAdd} onClick={() => composer.open(composeOptionsForPath(pathname))} aria-label="Not ekle">
+        <PlusIcon size={26} strokeWidth={2.25} aria-hidden="true" />
+      </button>
+      <BottomItem to="/notes" icon={NotesIcon} label="Notlar" />
+      <button type="button" className={styles.tab} onClick={onMenu} aria-expanded={menuOpen} aria-label="Menü">
+        <span className={styles.tabIcon}>
+          <Icon icon={MenuIcon} size={21} />
+        </span>
+        <span>Menü</span>
+      </button>
+    </nav>
   )
 }

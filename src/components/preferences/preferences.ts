@@ -27,9 +27,9 @@ export const SCALE_LABELS: Record<UiScale, string> = {
 export const SCALE_OPTIONS: UiScale[] = ['small', 'normal', 'large']
 
 export const THEME_COLORS: Record<ResolvedTheme, string> = {
-  light: '#f7f4ee',
-  sepia: '#f1e7d2',
-  dark: '#161817',
+  light: '#f5f4f0',
+  sepia: '#f2eadb',
+  dark: '#131418',
 }
 
 export function loadPreferences(): Preferences {

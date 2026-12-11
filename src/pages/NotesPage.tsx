@@ -27,6 +27,9 @@ import {
   Button,
   Chip,
   EmptyState,
+  FilterIcon,
+  Input,
+  SearchIcon,
   NotesIcon,
   Page,
   PageHeader,
@@ -48,6 +51,15 @@ import styles from './NotesPage.module.css'
 const SORTS: NoteSort[] = ['updated', 'created', 'source']
 const GROUPS: NoteGroupBy[] = ['none', 'source', 'kind', 'day']
 
+/** Lower-case + strip diacritics so "cagdas" finds "Çağdaş". */
+function fold(text: string): string {
+  return text
+    .toLocaleLowerCase('tr')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+}
+
 function oneOf<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
   return allowed.includes(value as T) ? (value as T) : fallback
 }
@@ -68,6 +80,9 @@ export function NotesPage() {
   const pinnedOnly = params.get('sabit') === '1'
   const sort = oneOf(params.get('sirala'), SORTS, 'updated')
   const groupBy = oneOf(params.get('grupla'), GROUPS, 'none')
+  const query = params.get('q') ?? ''
+  const panelFilters = [sourceId, shelfId, tag, params.get('sirala'), params.get('grupla')].filter(Boolean).length
+  const [filtersOpen, setFiltersOpen] = useState(panelFilters > 0)
 
   const setParam = useCallback(
     (key: string, value: string | null) => {
@@ -94,10 +109,18 @@ export function NotesPage() {
     tag,
     pinnedOnly,
   }
-  const hasFilters = !!(filters.kind || sourceId || shelfId || tag || pinnedOnly)
+  const hasFilters = !!(filters.kind || sourceId || shelfId || tag || pinnedOnly || query.trim())
 
   // Kind counts reflect the other filters (so the chips tell what a click would show).
-  const withoutKind = useMemo(() => filterNotes(notes ?? [], { ...filters, kind: null }), [notes, sourceId, shelfId, tag, pinnedOnly]) // eslint-disable-line react-hooks/exhaustive-deps
+  const withoutKind = useMemo(() => {
+    const base = filterNotes(notes ?? [], { ...filters, kind: null })
+    const words = fold(query).split(/\s+/).filter(Boolean)
+    if (words.length === 0) return base
+    return base.filter((n) => {
+      const hay = fold(`${n.title} ${n.plainText} ${n.tags.join(' ')} ${n.sourceId ? (sourceTitles.get(n.sourceId) ?? '') : ''}`)
+      return words.every((w) => hay.includes(w))
+    })
+  }, [notes, sourceId, shelfId, tag, pinnedOnly, query, sourceTitles]) // eslint-disable-line react-hooks/exhaustive-deps
   const counts = useMemo(() => kindCounts(withoutKind), [withoutKind])
   const visible = useMemo(
     () =>
@@ -139,7 +162,7 @@ export function NotesPage() {
     })
   }
 
-  const groupKey = [filters.kind, sourceId, shelfId, tag, pinnedOnly, sort, groupBy].join('|')
+  const groupKey = [filters.kind, sourceId, shelfId, tag, pinnedOnly, sort, groupBy, query].join('|')
   const total = notes?.length ?? 0
 
   return (
@@ -160,7 +183,13 @@ export function NotesPage() {
             <Button
               variant="primary"
               icon={<PlusIcon size={18} />}
-              onClick={() => composer.open()}
+              onClick={() =>
+                composer.open({
+                  sourceId: sourceId && sourceId !== 'none' ? sourceId : undefined,
+                  collectionIds: shelfId ? [shelfId] : undefined,
+                  kind: filters.kind ?? undefined,
+                })
+              }
             >
               Not ekle
             </Button>
@@ -192,6 +221,27 @@ export function NotesPage() {
       ) : (
         <>
           <div className={styles.toolbar}>
+            <div className={styles.searchRow}>
+              <div className={styles.searchBox}>
+                <SearchIcon size={18} className={styles.searchIcon} aria-hidden="true" />
+                <Input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setParam('q', e.target.value || null)}
+                  placeholder="Notlarda süz…"
+                  aria-label="Notlarda süz"
+                  className={styles.searchInput}
+                />
+              </div>
+              <Button
+                variant={filtersOpen || panelFilters > 0 ? 'soft' : 'secondary'}
+                icon={<FilterIcon size={18} />}
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((o) => !o)}
+              >
+                Filtreler{panelFilters > 0 ? ` · ${panelFilters}` : ''}
+              </Button>
+            </div>
             <div className={styles.kinds} role="group" aria-label="Not türü">
               <Chip selected={!filters.kind} onClick={() => setParam('tur', null)}>
                 Tümü · {counts.all}
@@ -206,6 +256,7 @@ export function NotesPage() {
               </Chip>
             </div>
 
+            {filtersOpen && (
             <div className={styles.selects}>
               <label className={styles.sel}>
                 <span>Kaynak</span>
@@ -268,6 +319,7 @@ export function NotesPage() {
                 </Button>
               )}
             </div>
+            )}
           </div>
 
           {visible.length === 0 ? (

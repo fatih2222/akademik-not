@@ -13,7 +13,7 @@
 .title {
   min-width: 0;
   overflow: hidden;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-style: italic;
   text-overflow: ellipsis;
   white-space: nowrap;

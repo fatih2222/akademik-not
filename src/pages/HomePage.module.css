@@ -63,7 +63,7 @@
 .readTitle {
   display: -webkit-box;
   overflow: hidden;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-weight: 600;
   line-height: 1.25;
   color: inherit;
@@ -126,7 +126,7 @@
   box-shadow: var(--shadow-sm);
 }
 .statValue {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: var(--font-size-lg);
   font-weight: 700;
   font-variant-numeric: tabular-nums;

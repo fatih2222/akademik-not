@@ -17,7 +17,7 @@
   text-decoration: underline;
 }
 .bookTitle {
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;

@@ -104,7 +104,7 @@
 }
 .title {
   margin: var(--space-1) 0 0;
-  font-family: var(--font-serif);
+  font-family: var(--font-heading);
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.3;

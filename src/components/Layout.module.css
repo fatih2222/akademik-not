@@ -102,7 +102,7 @@
   .title {
     flex: 1;
     min-width: 0;
-    font-family: var(--font-serif);
+    font-family: var(--font-heading);
     font-size: 1.0625rem;
     overflow: hidden;
     white-space: nowrap;
@@ -143,4 +143,79 @@
   from {
     opacity: 0;
   }
+}
+
+/* ---- 2.0: bottom tab bar (narrow screens) ---- */
+.bottombar {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .shell[data-bottombar='true'] .main {
+    padding-bottom: calc(var(--bottombar-height) + var(--safe-bottom));
+  }
+  .bottombar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: calc(var(--z-sidebar) - 2);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    height: calc(var(--bottombar-height) + var(--safe-bottom));
+    padding: 0 max(var(--space-2), var(--safe-right)) var(--safe-bottom) max(var(--space-2), var(--safe-left));
+    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--color-border);
+  }
+}
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-2xs);
+  font-weight: 550;
+  color: var(--color-text-muted);
+  background: none;
+  border: 0;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tabIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  transition: background var(--duration-fast) var(--ease);
+}
+.tabActive {
+  color: var(--color-primary);
+  font-weight: 650;
+}
+.tabActive .tabIcon {
+  background: var(--color-primary-soft);
+}
+.tabAdd {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  margin-top: -18px;
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border: 4px solid var(--color-bg);
+  border-radius: 18px;
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+}
+.tabAdd:active {
+  transform: scale(0.96);
 }

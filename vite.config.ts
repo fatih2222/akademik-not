@@ -25,7 +25,7 @@ function githubPagesPlugin(): Plugin {
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/akademik-not/' : '/',
   define: {
-    __APP_BUILD__: JSON.stringify(`${process.env.GITHUB_SHA?.slice(0, 7) ?? 'yerel'} · ${new Date().toISOString().slice(0, 16)}`),
+    __APP_BUILD__: JSON.stringify(`2.0 · ${process.env.GITHUB_SHA?.slice(0, 7) ?? 'yerel'} · ${new Date().toISOString().slice(0, 16)}`),
   },
   plugins: [
     react(),
@@ -65,8 +65,8 @@ export default defineConfig(({ command, isPreview }) => ({
         start_url: './',
         scope: './',
         display: 'standalone',
-        theme_color: '#faf8f4',
-        background_color: '#faf8f4',
+        theme_color: '#f5f4f0',
+        background_color: '#f5f4f0',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

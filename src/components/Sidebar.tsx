@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
-import { useNoteComposer } from './compose'
+import { NavLink, useLocation } from 'react-router-dom'
+import { composeOptionsForPath, useNoteComposer } from './compose'
 import {
   Badge,
   Button,
   ChevronDownIcon,
+  HomeIcon,
   CloseIcon,
   Icon,
   IconButton,
@@ -96,7 +97,8 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
     })
   const [allTags, setAllTags] = useState(false)
 
-  const quickNote = () => composer.open()
+  const { pathname } = useLocation()
+  const quickNote = () => composer.open(composeOptionsForPath(pathname))
 
   const shownTags = tags ? (allTags ? tags : tags.slice(0, TAGS_PREVIEW)) : []
 
@@ -139,6 +141,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
         </div>
 
         <div className={styles.group}>
+          <NavItem to="/" end icon={HomeIcon} label="Ana Sayfa" collapsed={collapsed} />
           <NavItem to="/sources" icon={LibraryIcon} label="Kitaplık" count={counts.sources} collapsed={collapsed} />
           <NavItem to="/notes" icon={NotesIcon} label="Notlar" count={counts.notes} collapsed={collapsed} />
           <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<span className={styles.kbdHint}><Kbd>{IS_APPLE ? '⌘ K' : 'Ctrl K'}</Kbd></span>} collapsed={collapsed} />
