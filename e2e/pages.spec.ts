@@ -19,3 +19,18 @@ test('page tree: create a page, add a sub-page, breadcrumb and tree show it', as
   await expect(page.getByRole('navigation', { name: 'Konum' }).getByRole('link', { name: 'Tez' })).toBeVisible()
   await expect(tree.getByRole('link', { name: 'Bölüm 1' })).toBeVisible({ timeout: 10_000 })
 })
+
+test('templates: a blank page offers templates and applying one fills the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('./')
+  await page.getByRole('button', { name: /İlk sayfanı oluştur|Yeni sayfa/ }).first().click()
+  await expect(page).toHaveURL(/notes\/./)
+  const picker = page.getByRole('region', { name: 'Şablonla başla' })
+  await picker.getByRole('button', { name: /Ders notu/ }).click()
+  await expect(picker).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Başlık' })).toHaveValue(/^Ders — /)
+  await expect(page.locator('.ProseMirror h2', { hasText: 'Temel kavramlar' })).toBeVisible()
+  await page.waitForTimeout(800)
+  await page.reload()
+  await expect(page.locator('.ProseMirror h2', { hasText: 'Temel kavramlar' })).toBeVisible({ timeout: 10_000 })
+})

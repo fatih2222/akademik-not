@@ -10,7 +10,7 @@ import { journalEdit, settleJournal } from '../components/notes/draftJournal'
 import { validatePageRange } from '../components/notes/pageRange'
 import { PinIcon, PinOffIcon, RestoreIcon } from '../components/notes/icons'
 import { QuoteCardDialog } from '../components/share/QuoteCardDialog'
-import { MovePageDialog, Subpages } from '../components/pages'
+import { MovePageDialog, Subpages, TemplatePicker, type AppliedTemplate } from '../components/pages'
 import {
   Breadcrumbs,
   Button,
@@ -135,6 +135,10 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const editorHandle = useRef<NoteEditorHandle | null>(null)
   const knownUpdatedAt = useRef(initial.updatedAt)
   const [conflict, setConflict] = useState<Note | null>(null)
+  // Template picker: offered while the page is completely blank; applying it remounts the editor.
+  const [blank, setBlank] = useState(() => !initial.title.trim() && !initial.plainText.trim() && !initial.pdfAnchor)
+  const [editorDoc, setEditorDoc] = useState<unknown>(initial.content)
+  const [editorRev, setEditorRev] = useState(0)
   const latest = useRef({ title, kind, sourceId, tags, collectionIds, pageStart, pageEnd, content: initial.content, plainText: initial.plainText })
   useEffect(() => {
     latest.current = { ...latest.current, title, kind, sourceId, tags, collectionIds, pageStart, pageEnd }
@@ -295,7 +299,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
 
   const sourceLink = sourceId && source ? `/sources/${sourceId}` : null
   const crumbs: BreadcrumbItem[] = ancestors && ancestors.length > 0
-    ? [...ancestors.map((a) => ({ label: pageLabel(a), to: `/notes/${a.id}` })), { label: title.trim() || 'Başlıksız sayfa' }]
+    ? [...ancestors.map((a) => ({ label: pageLabel(a), to: `/notes/${a.id}` })), { label: title.trim() || 'Başlıksız not' }]
     : sourceLink
     ? [
         { label: 'Kitaplık', to: '/sources' },
@@ -306,6 +310,22 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
 
   const pdfPage = initial.pdfAnchor?.page ?? (source?.pdfFileId ? range.start.value : undefined)
   const pdfLink = source?.pdfFileId && pdfPage ? `/pdf/${source.pdfFileId}?page=${pdfPage}` : null
+
+  function applyTemplate(t: AppliedTemplate) {
+    setBlank(false)
+    if (t.title) setTitle(t.title)
+    setKind(t.kind)
+    setEditorDoc(t.content)
+    setEditorRev((r) => r + 1)
+    latest.current = { ...latest.current, title: t.title || latest.current.title, kind: t.kind, content: t.content, plainText: t.plainText }
+    save({
+      ...(t.title ? { title: t.title } : {}),
+      kind: t.kind,
+      content: t.content,
+      plainText: t.plainText,
+      linkedNoteIds: extractLinkedNoteIds(t.content),
+    })
+  }
 
   async function addSubpage() {
     await flush()
@@ -517,16 +537,20 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
               PDF'te göster (s. {pdfPage})
             </Link>
           )}
+          {blank && !title.trim() && <TemplatePicker noteId={noteId} onApply={applyTemplate} />}
           <NoteEditor
+            key={editorRev}
             editorRef={editorHandle}
-            value={initial.content}
+            value={editorDoc}
             noteId={noteId}
             placeholder="Notunuzu buraya yazın…"
             onChange={(content, plainText) => {
               latest.current = { ...latest.current, content, plainText }
+              if (blank && plainText.trim()) setBlank(false)
               save({ content, plainText, linkedNoteIds: extractLinkedNoteIds(content) })
             }}
           />
+
 
           <Subpages noteId={noteId} />
 

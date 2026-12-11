@@ -27,9 +27,9 @@ export function useCreatePage() {
   const navigate = useNavigate()
   const toast = useToast()
   return useCallback(
-    async (parentId: string | null) => {
+    async (parentId: string | null, init?: { title?: string }) => {
       try {
-        const n = await createNote({ kind: 'free', parentId, position: Date.now() })
+        const n = await createNote({ kind: 'free', parentId, position: Date.now(), title: init?.title ?? '' })
         navigate(`/notes/${n.id}`)
       } catch {
         toast.error('Sayfa oluşturulamadı.')

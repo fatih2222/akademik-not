@@ -32,7 +32,7 @@ export function pageLabel(n: { title: string; excerpt?: string; plainText?: stri
   const t = n.title.trim()
   if (t) return t
   const body = (n.excerpt ?? n.plainText ?? '').replace(/\s+/g, ' ').trim()
-  return body ? (body.length > 48 ? `${body.slice(0, 48)}…` : body) : 'Başlıksız sayfa'
+  return body ? (body.length > 48 ? `${body.slice(0, 48)}…` : body) : 'Başlıksız not'
 }
 
 const byPosition = (a: PageNode, b: PageNode) => a.position - b.position || a.title.localeCompare(b.title, 'tr')
