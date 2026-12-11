@@ -27,6 +27,8 @@ export interface Source {
   favorite?: boolean
   /** CSS color; use sourceCoverColor(source) to always get one. */
   coverColor?: string
+  /** Optional chapter list (start page of each chapter). */
+  chapters?: { title: string; startPage: number }[]
   /** True when a row exists in the `covers` table. */
   hasCover?: boolean
 

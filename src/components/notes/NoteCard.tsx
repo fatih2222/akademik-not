@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { NOTE_KIND_LABELS, type NoteKind, type Source } from '../../data'
 import { formatPages, snippet } from '../../lib/format'
 import { CheckIcon, Chip, Icon, cx } from '../ui'
+import { displayTitle } from './autoTitle'
 import { relativeDay } from './dates'
 import { PinIcon } from './icons'
 import type { NoteLike } from './noteListing'
@@ -24,7 +25,7 @@ interface Props {
 /** One note in a list: kind accent bar, title, 2-line excerpt, source with cover, page, tags, pin. */
 export const NoteCard = memo(function NoteCard({ note, source, hideSource, selectMode, selected, onToggle }: Props) {
   const pages = formatPages(note.pageStart, note.pageEnd)
-  const title = note.title.trim() || 'Başlıksız not'
+  const title = displayTitle(note) || 'Başlıksız not'
   const excerpt = note.plainText.trim() ? snippet(note.plainText, 240) : ''
 
   const body = (
@@ -36,7 +37,7 @@ export const NoteCard = memo(function NoteCard({ note, source, hideSource, selec
           {note.pinned && <Icon icon={PinIcon} size={14} className={styles.pin} label="Sabitlenmiş" />}
           <span className={styles.date}>{relativeDay(note.updatedAt)}</span>
         </div>
-        <h3 className={cx(styles.title, !note.title.trim() && styles.untitled)}>{title}</h3>
+        <h3 className={cx(styles.title, !displayTitle(note) && styles.untitled)}>{title}</h3>
         {excerpt && <p className={styles.excerpt}>{excerpt}</p>}
         <div className={styles.meta}>
           {!hideSource && source && <SourceMini source={source} />}

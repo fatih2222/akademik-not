@@ -5,6 +5,7 @@ import { readLastOpened } from '../components/palette'
 import { greeting } from '../components/notes/dates'
 import { NoteCard } from '../components/notes/NoteCard'
 import { usePinnedNotes } from '../components/notes/noteData'
+import { displayTitle } from '../components/notes/autoTitle'
 import { PlayIcon } from '../components/notes/icons'
 import { SourceCover } from '../components/notes/SourceMini'
 import type { SourceRef } from '../components/notes/NoteGroupList'
@@ -35,6 +36,9 @@ import {
   useSources,
   type Source,
 } from '../data'
+import { useNoteSummaries } from '../components/notes/noteData'
+import { pickRemembered } from '../components/notes/remember'
+import { formatPages, snippet } from '../lib/format'
 import { useBackupReminder } from '../features/backup'
 import styles from './HomePage.module.css'
 
@@ -85,6 +89,7 @@ export function HomePage() {
       <div className={styles.grid}>
         <div className={styles.main}>
           <ResumeCard />
+          <Remember sourceMap={sourceMap} />
           <ContinueReading />
           <RecentNotes sourceMap={sourceMap} />
         </div>
@@ -274,4 +279,32 @@ function StatsLine() {
     `bu hafta ${nf.format(stats.notesThisWeek)} not`,
   ]
   return <p className={styles.statsLine}>{parts.join(' · ')}</p>
+}
+
+/* ------------------------------ "Bugün hatırla" ------------------------------ */
+
+function Remember({ sourceMap }: { sourceMap: Map<string, SourceRef> }) {
+  const notes = useNoteSummaries()
+  const [skip, setSkip] = useState(0)
+  const [now] = useState(() => new Date())
+  const picked = useMemo(() => (notes ? pickRemembered(notes, now, skip) : null), [notes, now, skip])
+  if (!picked) return null
+  const source = picked.sourceId ? sourceMap.get(picked.sourceId) : undefined
+  const pages = formatPages(picked.pageStart, picked.pageEnd)
+  return (
+    <Section title="Bugün hatırla">
+      <Card className={styles.remember}>
+        <p className={styles.rememberText}>{snippet(picked.plainText || displayTitle(picked), 320)}</p>
+        <p className={styles.rememberMeta}>{[source?.title, pages].filter(Boolean).join(' · ')}</p>
+        <div className={styles.rememberActions}>
+          <ButtonLink to={`/notes/${picked.id}`} size="sm" variant="primary">
+            Aç
+          </ButtonLink>
+          <Button size="sm" variant="ghost" onClick={() => setSkip((n) => n + 1)}>
+            Başka bir tane
+          </Button>
+        </div>
+      </Card>
+    </Section>
+  )
 }

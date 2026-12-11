@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { Source } from '../../data'
+import { updateSource, type Source } from '../../data'
 import {
   CITATION_STYLES,
   bibtexKey,
@@ -8,11 +8,12 @@ import {
   toRIS,
   type CitationStyle,
 } from '../../features/citation'
-import { Button, CopyIcon, DownloadIcon, DropdownMenu, Field, Select, useToast } from '../ui'
+import { Button, CopyIcon, Input, DownloadIcon, DropdownMenu, Field, Select, useToast } from '../ui'
 import { citationLang } from './format'
 import { copyText, downloadText } from './clipboard'
 import { slugify } from './text'
 import { useCitationStyle } from './useCitationStyle'
+import { sortChapters } from './chapters'
 import styles from './SourceDetail.module.css'
 
 const FIELDS: [string, (s: Source) => string | number | undefined][] = [
@@ -31,6 +32,49 @@ const FIELDS: [string, (s: Source) => string | number | undefined][] = [
   ['DOI', (s) => s.doi],
   ['URL', (s) => s.url],
 ]
+
+type Chapter = NonNullable<Source['chapters']>[number]
+
+function ChaptersEditor({ source }: { source: Source }) {
+  const chapters = source.chapters ?? []
+  const save = (next: Chapter[]) => void updateSource(source.id, { chapters: next.length ? next : undefined })
+  return (
+    <>
+      <h3 className={styles.cardTitle}>Bölümler</h3>
+      {chapters.map((c, i) => (
+        <div key={i} className={styles.btnRow}>
+          <Input
+            aria-label="Bölüm başlığı"
+            defaultValue={c.title}
+            onBlur={(e) => e.target.value !== c.title && save(chapters.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
+          />
+          <Input
+            aria-label="Başlangıç sayfası"
+            inputMode="numeric"
+            defaultValue={c.startPage}
+            onBlur={(e) => {
+              const n = parseInt(e.target.value, 10)
+              if (n >= 0 && n !== c.startPage) save(sortChapters(chapters.map((x, j) => (j === i ? { ...x, startPage: n } : x))))
+              else e.target.value = String(c.startPage)
+            }}
+          />
+          <Button aria-label="Bölümü sil" onClick={() => save(chapters.filter((_, j) => j !== i))}>
+            Sil
+          </Button>
+        </div>
+      ))}
+      <div className={styles.btnRow}>
+        <Button
+          onClick={() =>
+            save(sortChapters([...chapters, { title: `Bölüm ${chapters.length + 1}`, startPage: (chapters.at(-1)?.startPage ?? 0) + 1 }]))
+          }
+        >
+          Bölüm ekle
+        </Button>
+      </div>
+    </>
+  )
+}
 
 /** Collapsed-by-default bibliographic fields and citation (one style, one copy, one download menu). */
 export function BookInfoSection({ source }: { source: Source }) {
@@ -56,6 +100,7 @@ export function BookInfoSection({ source }: { source: Source }) {
             ))}
           </dl>
         )}
+        <ChaptersEditor key={(source.chapters ?? []).map((c) => c.title + c.startPage).join('|')} source={source} />
         <h3 className={styles.cardTitle}>Kaynakça</h3>
         <Field label="Atıf biçimi">
           <Select value={style} onChange={(e) => setStyle(e.target.value as CitationStyle)}>

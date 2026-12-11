@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   NOTE_KIND_LABELS,
@@ -23,6 +23,7 @@ import {
   type BadgeTone,
 } from '../ui'
 import { groupNotesByPage } from './exportMarkdown'
+import { groupNotesByChapter } from './chapters'
 import styles from './SourceNotes.module.css'
 
 const KIND_TONES: Record<NoteKind, BadgeTone> = { quote: 'accent', thought: 'info', summary: 'success', free: 'neutral' }
@@ -84,8 +85,32 @@ export function SourceNotesSection({ source, readOnly }: { source: Source; readO
   const notes = useNotesForSourceOrdered(source.id, true)
   const composer = useNoteComposer()
   const pinned = useMemo(() => (notes ?? []).filter((n) => n.pinned), [notes])
-  const groups = useMemo(() => groupNotesByPage((notes ?? []).filter((n) => !n.pinned)), [notes])
+  const rest = useMemo(() => (notes ?? []).filter((n) => !n.pinned), [notes])
+  const chapterGroups = useMemo(
+    () => (source.chapters?.length ? groupNotesByChapter(rest, source.chapters) : null),
+    [rest, source.chapters],
+  )
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const toggle = (key: string, open: boolean) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (open) next.delete(key)
+      else next.add(key)
+      return next
+    })
   const total = notes?.length ?? 0
+
+  const renderGroups = (list: Note[]) =>
+    groupNotesByPage(list).map((g) => (
+      <div key={g.page ?? 'none'} className={styles.group}>
+        <div className={styles.gutter}>{g.page == null ? 'Sayfasız' : `s. ${g.page}`}</div>
+        <div className={styles.groupNotes}>
+          {g.notes.map((n) => (
+            <NoteItem key={n.id} note={n} />
+          ))}
+        </div>
+      </div>
+    ))
 
   return (
     <Section title={`Notlar${notes ? ` (${total})` : ''}`}>
@@ -125,16 +150,19 @@ export function SourceNotesSection({ source, readOnly }: { source: Source; readO
               </div>
             </div>
           )}
-          {groups.map((g) => (
-            <div key={g.page ?? 'none'} className={styles.group}>
-              <div className={styles.gutter}>{g.page == null ? 'Sayfasız' : `s. ${g.page}`}</div>
-              <div className={styles.groupNotes}>
-                {g.notes.map((n) => (
-                  <NoteItem key={n.id} note={n} />
-                ))}
-              </div>
-            </div>
-          ))}
+          {chapterGroups
+            ? chapterGroups.map((c) => {
+                const key = c.title + c.startPage
+                return (
+                  <details key={key} open={!collapsed.has(key)} onToggle={(e) => toggle(key, e.currentTarget.open)}>
+                    <summary>
+                      {c.title} ({c.notes.length})
+                    </summary>
+                    {renderGroups(c.notes)}
+                  </details>
+                )
+              })
+            : renderGroups(rest)}
         </>
       )}
     </Section>

@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { NOTE_KIND_LABELS, createNote, useSource, type NoteKind } from '../../data'
+import { NOTE_KIND_LABELS, createNote, useAllTags, useSource, type NoteKind } from '../../data'
 import { OcrCaptureDialog } from '../../features/ocr'
 import { plainTextToDoc } from '../notes/content'
+import { autoTitle } from '../notes/autoTitle'
+import { activeHashtag, completeHashtag, parseHashtags, suggestTags } from '../notes/hashtags'
 import { parsePage } from '../notes/pageRange'
 import { SourcePicker } from '../notes/SourcePicker'
 import styles from './NoteComposer.module.css'
@@ -101,6 +103,9 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
   const kind = kindEdit ?? opts.kind ?? (sourceId ? 'quote' : 'free')
   const pageParsed = parsePage(page)
   const body = text.trim()
+  const allTags = useAllTags()
+  const partial = activeHashtag(text)
+  const suggestions = partial === null ? [] : suggestTags((allTags ?? []).map((t) => t.tag), partial)
 
   async function save(openFullscreen: boolean, again = false) {
     if (busy || pageParsed.error) return
@@ -112,7 +117,7 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
         kind,
         pageStart: sourceId ? pageParsed.value : undefined,
         collectionIds: opts.collectionIds ?? [],
-        ...(body ? { content: plainTextToDoc(body), plainText: body } : {}),
+        ...(body ? { title: autoTitle(body), tags: parseHashtags(body), content: plainTextToDoc(body), plainText: body } : {}),
       })
       writeLast({ sourceId, kind, page })
       if (again) {
@@ -183,6 +188,15 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
               onChange={(e) => setText(e.target.value)}
             />
           </Field>
+          {suggestions.length > 0 && (
+            <div className={styles.suggest} aria-label="Etiket önerileri">
+              {suggestions.map((t) => (
+                <Button key={t} size="sm" variant="secondary" onClick={() => setText((p) => completeHashtag(p, t))}>
+                  #{t}
+                </Button>
+              ))}
+            </div>
+          )}
           <div>
             <Button size="sm" variant="secondary" onClick={() => setOcrOpen(true)}>
               Fotoğraftan

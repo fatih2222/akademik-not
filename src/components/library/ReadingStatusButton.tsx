@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   READING_STATUSES,
+  createNote,
   READING_STATUS_LABELS,
   setReadingStatus,
   sourceStatus,
@@ -9,7 +10,8 @@ import {
   type ReadingStatus,
   type Source,
 } from '../../data'
-import { Button, CheckIcon, Dialog, Field, Input, SegmentedControl, useToast } from '../ui'
+import { Button, CheckIcon, Dialog, Field, Input, RatingStars, SegmentedControl, Textarea, useToast } from '../ui'
+import { plainTextToDoc } from '../notes/content'
 import { progressPercent } from './libraryFilters'
 import { parseOptionalInt } from './sourceValidation'
 import styles from './SourceDetail.module.css'
@@ -23,7 +25,7 @@ function summary(source: Source): string {
   return parts.join(' · ')
 }
 
-function StatusDialog({ source, onClose }: { source: Source; onClose: () => void }) {
+function StatusDialog({ source, onClose }: { source: Source; onClose: (finished?: boolean) => void }) {
   const toast = useToast()
   const [status, setStatus] = useState<ReadingStatus>(sourceStatus(source))
   const [page, setPage] = useState(source.currentPage?.toString() ?? '')
@@ -40,6 +42,7 @@ function StatusDialog({ source, onClose }: { source: Source; onClose: () => void
     if (p !== undefined && p !== source.currentPage) await updateReadingProgress(source.id, p)
     if (status !== sourceStatus(source)) {
       await setReadingStatus(source.id, status)
+      if (status === 'finished') return onClose(true)
     }
     onClose()
   }
@@ -52,7 +55,7 @@ function StatusDialog({ source, onClose }: { source: Source; onClose: () => void
       size="sm"
       footer={
         <>
-          <Button onClick={onClose}>Vazgeç</Button>
+          <Button onClick={() => onClose()}>Vazgeç</Button>
           <Button variant="primary" onClick={() => void save()}>
             Kaydet
           </Button>
@@ -82,7 +85,7 @@ function StatusDialog({ source, onClose }: { source: Source; onClose: () => void
             onClick={async () => {
               await setReadingStatus(source.id, 'finished')
               toast.success('Okuma tamamlandı olarak işaretlendi.')
-              onClose()
+              onClose(true)
             }}
           >
             Okumayı bitirdim
@@ -93,15 +96,70 @@ function StatusDialog({ source, onClose }: { source: Source; onClose: () => void
   )
 }
 
+function ReviewDialog({ source, onClose }: { source: Source; onClose: () => void }) {
+  const toast = useToast()
+  const [text, setText] = useState('')
+  const [rating, setRating] = useState(source.rating ?? 0)
+
+  async function save() {
+    const body = text.trim()
+    if (body) {
+      await createNote({
+        sourceId: source.id,
+        kind: 'summary',
+        title: `${source.title} — Değerlendirme`,
+        content: plainTextToDoc(body),
+        plainText: body,
+      })
+    }
+    if (rating !== (source.rating ?? 0)) await updateSource(source.id, { rating: rating || undefined })
+    toast.success('Değerlendirme kaydedildi.')
+    onClose()
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Kitabı bitirdin!"
+      size="sm"
+      footer={
+        <>
+          <Button onClick={onClose}>Şimdi değil</Button>
+          <Button variant="primary" onClick={() => void save()}>
+            Kaydet
+          </Button>
+        </>
+      }
+    >
+      <div className={styles.statusForm}>
+        <p>Kısa bir değerlendirme yazmak ister misin?</p>
+        <RatingStars value={rating} size={32} onChange={setRating} />
+        <Textarea rows={5} aria-label="Değerlendirme" value={text} onChange={(e) => setText(e.target.value)} />
+      </div>
+    </Dialog>
+  )
+}
+
 /** One header control: shows "Okunuyor · s. 42 / 380 (%11)" and opens the status dialog. */
 export function ReadingStatusButton({ source, disabled }: { source: Source; disabled?: boolean }) {
   const [open, setOpen] = useState(false)
+  const [review, setReview] = useState(false)
   return (
     <>
       <Button size="sm" disabled={disabled} onClick={() => setOpen(true)} aria-haspopup="dialog">
         {summary(source)}
       </Button>
-      {open && <StatusDialog source={source} onClose={() => setOpen(false)} />}
+      {open && (
+        <StatusDialog
+          source={source}
+          onClose={(finished) => {
+            setOpen(false)
+            if (finished) setReview(true)
+          }}
+        />
+      )}
+      {review && <ReviewDialog source={source} onClose={() => setReview(false)} />}
     </>
   )
 }
