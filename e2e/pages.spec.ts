@@ -34,3 +34,28 @@ test('templates: a blank page offers templates and applying one fills the page',
   await page.reload()
   await expect(page.locator('.ProseMirror h2', { hasText: 'Temel kavramlar' })).toBeVisible({ timeout: 10_000 })
 })
+
+test('notes explorer: each book is a folder holding its notes in page order', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('./sources')
+  await page.getByRole('button', { name: 'Kitap ekle' }).first().click()
+  await page.getByRole('dialog').getByRole('textbox', { name: /Başlık/ }).first().fill('Klasör Kitabı')
+  await page.getByRole('button', { name: 'Kaynağı ekle' }).click()
+  await expect(page).toHaveURL(/sources\/./)
+  for (const [p, text] of [['40', 'İkinci alıntı'], ['12', 'Birinci alıntı']]) {
+    await page.getByRole('main').getByRole('button', { name: /Not/ }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox', { name: /Sayfa/ }).fill(p)
+    await dialog.locator('textarea').fill(text)
+    await dialog.getByRole('button', { name: 'Kaydet', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+  await page.goto('./notes')
+  await page.getByRole('navigation', { name: 'Klasörler' }).getByRole('button', { name: /Klasör Kitabı/ }).click()
+  await expect(page).toHaveURL(/klasor=/)
+  const pane = page.getByRole('region', { name: 'Klasör Kitabı' })
+  await expect(pane.getByRole('heading', { name: 'Klasör Kitabı' })).toBeVisible()
+  const texts = await pane.getByRole('listitem').allInnerTexts()
+  const joined = texts.join('\n')
+  expect(joined.indexOf('Birinci alıntı')).toBeLessThan(joined.indexOf('İkinci alıntı'))
+})

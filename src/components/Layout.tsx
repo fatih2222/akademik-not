@@ -32,7 +32,7 @@ function writeFlag(key: string, on: boolean) {
 
 const TITLES: Array<[string, string]> = [
   ['/sources', 'Kitaplık'],
-  ['/notes', 'Tüm Notlar'],
+  ['/notes', 'Notlar'],
   ['/collections', 'Raflar'],
   ['/search', 'Ara'],
   ['/trash', 'Çöp Kutusu'],
