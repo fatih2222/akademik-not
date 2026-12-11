@@ -11,6 +11,8 @@ const PREFIX = 'akademik-not:draft:'
 interface Draft {
   at: number
   patch: Record<string, unknown>
+  /** Keys whose value is `undefined` (cleared); JSON would drop them. */
+  cleared?: string[]
 }
 
 function read(noteId: string): Draft | null {
@@ -26,7 +28,12 @@ function read(noteId: string): Draft | null {
 export function journalEdit(noteId: string, patch: object) {
   try {
     const prev = read(noteId)
-    const entry: Draft = { at: Date.now(), patch: { ...(prev?.patch ?? {}), ...patch } }
+    const cleared = new Set(prev?.cleared ?? [])
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) cleared.add(k)
+      else cleared.delete(k)
+    }
+    const entry: Draft = { at: Date.now(), patch: { ...(prev?.patch ?? {}), ...patch }, cleared: [...cleared] }
     localStorage.setItem(PREFIX + noteId, JSON.stringify(entry))
   } catch {
     /* storage full: the regular autosave still runs */
@@ -56,7 +63,8 @@ export async function recoverNoteDrafts(): Promise<number> {
     }
     const note = await db.notes.get(id)
     if (note && note.updatedAt < d.at) {
-      await db.notes.update(id, { ...d.patch, updatedAt: d.at })
+      const cleared = Object.fromEntries((d.cleared ?? []).map((k) => [k, undefined]))
+      await db.notes.update(id, { ...d.patch, ...cleared, updatedAt: d.at })
       recovered++
     }
     localStorage.removeItem(key)

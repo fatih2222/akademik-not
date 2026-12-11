@@ -6,7 +6,7 @@ import { ShelfPickerDialog, TagPickerDialog } from '../components/notes/BulkDial
 import type { SourceRef } from '../components/notes/NoteGroupList'
 import { NoteTree } from '../components/notes/NoteTree'
 import { addNotesToCollection, addTagsToNotes, trashNotes, useNoteSummaries } from '../components/notes/noteData'
-import { folderFromParams, folderParam, inFolder, summarizeFolders, type FolderKey } from '../components/notes/noteFolders'
+import { folderFromParams, folderParam, inFolder, summarizeFolders, visibleSelection, type FolderKey } from '../components/notes/noteFolders'
 import { NOTE_SORT_LABELS, filterNotes, kindCounts, sortNotes, type NoteFilters, type NoteSort } from '../components/notes/noteListing'
 import { SourceCover } from '../components/notes/SourceMini'
 import { SelectIcon } from '../components/notes/icons'
@@ -140,7 +140,8 @@ export function NotesPage() {
     setSelectMode(false)
     setSelected(new Set())
   }
-  const ids = [...selected]
+  // Only notes on screen count: a folder/search/filter change must never leave hidden notes selected.
+  const ids = useMemo(() => visibleSelection(visible, selected), [visible, selected])
   async function bulkTrash() {
     const done = await trashNotes(ids)
     exitSelect()
@@ -380,7 +381,7 @@ export function NotesPage() {
 
       {selectMode && (
         <BulkBar
-          count={selected.size}
+          count={ids.length}
           total={visible.length}
           onSelectAll={() => setSelected(new Set(visible.map((n) => n.id)))}
           onClear={() => setSelected(new Set())}
@@ -392,7 +393,7 @@ export function NotesPage() {
       )}
       <ShelfPickerDialog
         open={shelfDialog}
-        count={selected.size}
+        count={ids.length}
         onClose={() => setShelfDialog(false)}
         onPick={async (cid) => {
           await addNotesToCollection(ids, cid)
@@ -403,7 +404,7 @@ export function NotesPage() {
       />
       <TagPickerDialog
         open={tagDialog}
-        count={selected.size}
+        count={ids.length}
         onClose={() => setTagDialog(false)}
         onSubmit={async (tags) => {
           await addTagsToNotes(ids, tags)

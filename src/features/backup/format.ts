@@ -195,7 +195,7 @@ function checkSource(r: Rec, bad: (m: string) => void) {
   if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
   // v2 optional fields
   if (r.status !== undefined && (!isStr(r.status) || !(READING_STATUSES as string[]).includes(r.status))) bad('status geçersiz')
-  for (const k of ['currentPage', 'totalPages', 'startedAt', 'finishedAt', 'rating', 'accessedAt', 'originalYear'])
+  for (const k of ['currentPage', 'progressAt', 'totalPages', 'startedAt', 'finishedAt', 'rating', 'accessedAt', 'originalYear'])
     if (r[k] !== undefined && !isNum(r[k])) bad(`${k} sayı olmalı`)
   for (const k of ['coverColor', 'subtitle', 'edition', 'city', 'language', 'journal', 'volume', 'issue', 'pages', 'doi', 'url'])
     if (r[k] !== undefined && !isStr(r[k])) bad(`${k} metin olmalı`)

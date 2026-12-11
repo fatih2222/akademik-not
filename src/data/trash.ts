@@ -22,7 +22,22 @@ export const isTrashed = (r: { deletedAt?: number | null }): boolean => !!r.dele
 export async function trashNotesWithSubpages(ids: string[], now = Date.now()): Promise<string[]> {
   return db.transaction('rw', db.notes, async () => {
     const done: string[] = []
+    // Ancestors first: a selected sub-page then goes into the trash with its selected parent
+    // (trashedWithParentId), so one undo of the parent brings both back together.
+    const depth = new Map<string, number>()
     for (const id of ids) {
+      let d = 0
+      let n = await db.notes.get(id)
+      const seen = new Set([id])
+      while (n?.parentId && !seen.has(n.parentId) && d < 100) {
+        seen.add(n.parentId)
+        d++
+        n = await db.notes.get(n.parentId)
+      }
+      depth.set(id, d)
+    }
+    const ordered = [...ids].sort((x, y) => (depth.get(x) ?? 0) - (depth.get(y) ?? 0))
+    for (const id of ordered) {
       const n = await db.notes.get(id)
       if (!n || n.deletedAt) continue
       await db.notes.update(id, { deletedAt: now, updatedAt: now })

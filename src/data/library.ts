@@ -49,7 +49,7 @@ export async function updateReadingProgress(sourceId: string, currentPage: numbe
     const s = await db.sources.get(sourceId)
     if (!s) return
     const now = Date.now()
-    const patch: Partial<Source> = { currentPage: clampPage(currentPage, s.totalPages), updatedAt: now }
+    const patch: Partial<Source> = { currentPage: clampPage(currentPage, s.totalPages), progressAt: now, updatedAt: now }
     if (sourceStatus(s) === 'to-read') {
       patch.status = 'reading'
       patch.startedAt = s.startedAt ?? now

@@ -78,11 +78,16 @@ function neverUsed(n: Note): boolean {
   return n.updatedAt - n.createdAt <= NEVER_USED_MS
 }
 
+/** An empty page that holds sub-pages is a container, not junk. */
+async function hasLivingSubpages(id: string): Promise<boolean> {
+  return (await db.notes.where('parentId').equals(id).filter((k) => !k.deletedAt).count()) > 0
+}
+
 /** Removes the note if it is empty: hard delete (+ tombstone) when it never held content, else trash. Returns true when removed. */
 export async function discardNoteIfEmpty(id: string, now = Date.now()): Promise<boolean> {
   return db.transaction('rw', [db.notes, db.deletions], async () => {
     const n = await db.notes.get(id)
-    if (!n || n.deletedAt || !isNoteEmpty(n)) return false
+    if (!n || n.deletedAt || !isNoteEmpty(n) || (await hasLivingSubpages(id))) return false
     if (neverUsed(n)) {
       await db.notes.delete(id)
       await writeTombstone('notes', id, now)
@@ -97,7 +102,9 @@ export async function discardNoteIfEmpty(id: string, now = Date.now()): Promise<
 export async function cleanupEmptyNotes(olderThanMs: number, now = Date.now()): Promise<number> {
   return db.transaction('rw', [db.notes, db.deletions], async () => {
     const cutoff = now - olderThanMs
-    const stale = await db.notes.filter((n) => !n.deletedAt && n.updatedAt <= cutoff && isNoteEmpty(n)).toArray()
+    const candidates = await db.notes.filter((n) => !n.deletedAt && n.updatedAt <= cutoff && isNoteEmpty(n)).toArray()
+    const stale: Note[] = []
+    for (const n of candidates) if (!(await hasLivingSubpages(n.id))) stale.push(n)
     for (const n of stale) {
       if (neverUsed(n)) {
         await db.notes.delete(n.id)

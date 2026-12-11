@@ -19,6 +19,8 @@ export interface Source {
   /** Missing status is treated as 'to-read' (see sourceStatus()). */
   status?: ReadingStatus
   currentPage?: number
+  /** When the page progress last changed (reading streak); metadata edits do not touch it. */
+  progressAt?: number
   totalPages?: number
   startedAt?: number
   finishedAt?: number

@@ -43,3 +43,26 @@ describe('session repo', () => {
     expect(await listSessionsForSource('x')).toHaveLength(1)
   })
 })
+
+describe('reading stats sources', () => {
+  it('editing a book (updatedAt bump) does not count as a reading day', async () => {
+    const { db } = await import('./db')
+    const { createSource, updateSource } = await import('./repo')
+    const { getReadingStats } = await import('./reading')
+    const { updateReadingProgress } = await import('./library')
+    await Promise.all(db.tables.map((t) => t.clear()))
+    const s = await createSource({ title: 'B', currentPage: 40 })
+    await updateSource(s.id, { title: 'B2' })
+    expect((await getReadingStats()).streakDays).toBe(0)
+    await updateReadingProgress(s.id, 50)
+    expect((await getReadingStats()).streakDays).toBe(1)
+  })
+})
+
+describe('msUntilNextMidnight', () => {
+  it('returns the time to the next local midnight', async () => {
+    const { msUntilNextMidnight } = await import('./reading')
+    expect(msUntilNextMidnight(new Date(2026, 5, 15, 23, 59, 0).getTime())).toBe(60_000)
+    expect(msUntilNextMidnight(new Date(2026, 5, 15, 0, 0, 0).getTime())).toBe(24 * 3600_000)
+  })
+})

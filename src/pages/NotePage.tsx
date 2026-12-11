@@ -260,6 +260,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
       mounted.current = false
       void Promise.resolve()
         .then(() => (mounted.current ? false : flush()))
+        // discardNoteIfEmpty keeps an empty page that holds sub-pages.
         .then((ok) => (ok && !mounted.current && !keep.current ? discardNoteIfEmpty(noteId) : false))
         .catch(() => undefined)
     }
@@ -315,6 +316,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
 
   function applyTemplate(t: AppliedTemplate) {
     setBlank(false)
+    // An own template loads asynchronously: never overwrite text typed in the meantime.
+    if (latest.current.title.trim() || latest.current.plainText.trim()) return
     if (t.title) setTitle(t.title)
     setKind(t.kind)
     setEditorDoc(t.content)

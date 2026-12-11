@@ -38,6 +38,7 @@ import {
 } from '../data'
 import { useNoteSummaries } from '../components/notes/noteData'
 import { pickRemembered } from '../components/notes/remember'
+import { resumeProgress } from '../components/library/resume'
 import { formatPages, snippet } from '../lib/format'
 import { useYearlyGoal } from '../components/reading/goal'
 import { QuickBackup } from '../features/backup'
@@ -111,12 +112,11 @@ function ResumeCard() {
   const note = lastNote && !lastNote.deletedAt ? lastNote : null
   const noteBook = useSource(note?.sourceId ?? undefined)
   if (!source && !note) return null
-  const page = usePdf ? last.pdf!.page : source?.currentPage
-  const to = source ? (usePdf ? `/pdf/${last.pdf!.fileId}?page=${page}` : `/sources/${source.id}`) : ''
+  const { page, percent } = resumeProgress(source?.currentPage, usePdf ? last.pdf!.page : undefined, source?.totalPages)
+  const to = source ? (usePdf ? `/pdf/${last.pdf!.fileId}${page ? `?page=${page}` : ''}` : `/sources/${source.id}`) : ''
   const openedAt = usePdf ? last.pdf!.at : last.source?.at
   const total = source?.totalPages
-  const shown = page && total ? Math.min(page, total) : page
-  const percent = shown && total ? Math.round((shown / total) * 100) : null
+  const shown = page
   const noteSource = note?.sourceId ? noteBook : undefined
   return (
     <Section title="Kaldığın yerden devam">
@@ -139,7 +139,7 @@ function ResumeCard() {
                 {total && shown ? <ProgressBar value={shown} max={total} label={`${source.title} okuma ilerlemesi`} size="sm" /> : null}
                 <span className={styles.readPage}>
                   {shown ? (total ? `Sayfa ${shown} / ${total}` : `Sayfa ${shown}`) : 'Henüz sayfa kaydı yok'}
-                  {percent !== null && <strong className={styles.resumePercent}>%${percent}</strong>}
+                  {percent !== null && <strong className={styles.resumePercent}>%{percent}</strong>}
                 </span>
               </div>
               <ButtonLink to={to} size="sm" variant="primary" icon={<PlayIcon size={14} />} className={styles.resumeAction}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { folderFromParams, folderParam, inFolder, summarizeFolders } from './noteFolders'
+import { folderFromParams, folderParam, inFolder, summarizeFolders, visibleSelection } from './noteFolders'
 import type { NoteLike } from './noteListing'
 
 const note = (id: string, sourceId: string | null, updatedAt: number, pinned = false) =>
@@ -34,5 +34,13 @@ describe('note folders', () => {
   it('filters notes by folder', () => {
     expect(notes.filter((n) => inFolder(n, { sourceId: 'a' }, known)).map((n) => n.id)).toEqual(['1', '3'])
     expect(notes.filter((n) => inFolder(n, 'none', known)).map((n) => n.id)).toEqual(['4', '5'])
+  })
+})
+
+describe('visibleSelection', () => {
+  it('drops selected ids that are no longer listed', () => {
+    const visible = [{ id: 'a' }, { id: 'b' }]
+    expect(visibleSelection(visible, new Set(['b', 'gone', 'a']))).toEqual(['a', 'b'])
+    expect(visibleSelection([], new Set(['a']))).toEqual([])
   })
 })

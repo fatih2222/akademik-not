@@ -59,3 +59,17 @@ test('notes explorer: each book is a folder holding its notes in page order', as
   const joined = texts.join('\n')
   expect(joined.indexOf('Birinci alıntı')).toBeLessThan(joined.indexOf('İkinci alıntı'))
 })
+
+test('an empty page that got a sub-page is not discarded when left', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('./')
+  await page.getByRole('button', { name: /İlk sayfanı oluştur|Yeni sayfa/ }).first().click()
+  await expect(page).toHaveURL(/notes\/./)
+  const parentUrl = page.url()
+  await page.getByRole('main').getByRole('button', { name: 'Alt sayfa ekle', exact: true }).click()
+  await expect(page).not.toHaveURL(parentUrl)
+  await page.waitForTimeout(800)
+  await page.goto(parentUrl)
+  await expect(page.getByRole('textbox', { name: 'Başlık' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Alt sayfalar · 1' })).toBeVisible({ timeout: 10_000 })
+})

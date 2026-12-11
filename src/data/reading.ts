@@ -1,5 +1,6 @@
 // Reading sessions (v4): repo functions, pure stats helpers and hooks.
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useState } from 'react'
 import { db } from './db'
 import type { ReadingSession } from './types'
 
@@ -133,10 +134,25 @@ export async function getReadingStats(now = Date.now()): Promise<ReadingStats> {
     db.readingSessions.where('startedAt').aboveOrEqual(since).toArray(),
     db.sources.filter((s) => !s.deletedAt).toArray(),
   ])
-  const progress = sources.filter((s) => (s.currentPage ?? 0) > 0 && s.updatedAt >= since).map((s) => s.updatedAt)
+  const progress = sources.filter((s) => s.progressAt !== undefined && s.progressAt >= since).map((s) => s.progressAt as number)
   const finished = sources.filter((s) => s.status === 'finished' && s.finishedAt).map((s) => s.finishedAt as number)
   return computeReadingStats(sessions, progress, finished, now)
 }
 
-export const useReadingStats = () => useLiveQuery(() => getReadingStats(), [])
+/** Milliseconds until the next local midnight. */
+export function msUntilNextMidnight(now = Date.now()): number {
+  const d = new Date(now)
+  d.setHours(24, 0, 0, 0)
+  return d.getTime() - now
+}
+
+/** Re-computes the stats when the day rolls over, so "today" never goes stale. */
+export const useReadingStats = () => {
+  const [day, setDay] = useState(() => dayKey(Date.now()))
+  useEffect(() => {
+    const t = setTimeout(() => setDay(dayKey(Date.now() + 1000)), msUntilNextMidnight() + 500)
+    return () => clearTimeout(t)
+  }, [day])
+  return useLiveQuery(() => getReadingStats(), [day])
+}
 

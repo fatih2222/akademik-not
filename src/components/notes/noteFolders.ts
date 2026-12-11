@@ -59,3 +59,8 @@ export function inFolder(n: NoteLike, f: FolderKey, knownSources: ReadonlySet<st
   if (f === 'none') return !n.sourceId || !knownSources.has(n.sourceId)
   return n.sourceId === f.sourceId
 }
+
+/** Pure: the selected ids that are still listed, in list order (hidden notes must never be bulk-edited). */
+export function visibleSelection(visible: readonly { id: string }[], selected: ReadonlySet<string>): string[] {
+  return visible.filter((n) => selected.has(n.id)).map((n) => n.id)
+}
