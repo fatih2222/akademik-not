@@ -1,6 +1,8 @@
 /** Pure logic for the two-page spread (Apple Books style) in paged mode. */
 
-export const SPREAD_MIN_WIDTH = 1000
+export const SPREAD_MIN_WIDTH = 700
+/** Width/height the area needs so two height-fitted pages are not much smaller than one. */
+export const SPREAD_MIN_RATIO = 1.15
 /** Gap between the two pages of a spread, in CSS px. */
 export const SPREAD_GAP = 2
 
@@ -9,9 +11,9 @@ export interface Dims {
   h: number
 }
 
-/** Spread needs a landscape, wide container and portrait-shaped pages. */
+/** Spread needs a clearly landscape area (e.g. a tablet held sideways) and portrait-shaped pages. */
 export function canSpread(containerWidth: number, containerHeight: number, page: Dims | undefined): boolean {
-  if (!(containerWidth >= SPREAD_MIN_WIDTH) || !(containerWidth > containerHeight)) return false
+  if (!(containerWidth >= SPREAD_MIN_WIDTH) || !(containerHeight > 0) || !(containerWidth / containerHeight >= SPREAD_MIN_RATIO)) return false
   if (!page || !(page.w > 0) || !(page.h > 0)) return false
   return page.h >= page.w
 }

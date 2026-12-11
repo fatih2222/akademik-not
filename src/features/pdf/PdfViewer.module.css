@@ -737,3 +737,11 @@
     -webkit-backdrop-filter: saturate(180%) blur(20px);
   }
 }
+
+/* Focus (full screen): the toolbar floats over the page instead of taking its height. */
+.root[data-focus] .chrome {
+  margin-bottom: calc(-1 * var(--pdf-chrome-h, 56px));
+}
+.root[data-focus] .pagedStage {
+  height: var(--pdf-viewport-h, 100dvh);
+}

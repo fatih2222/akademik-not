@@ -59,6 +59,24 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
     [panelKey],
   )
   const [focus, setFocus] = useState(false)
+  // Focus = real full screen where the browser allows it (hides Android's bars too). Leaving full
+  // screen any way (back gesture, Esc, system UI) also leaves focus mode.
+  const toggleFocus = useCallback(() => {
+    const next = !focus
+    setFocus(next)
+    if (next) void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined)
+    else if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+  }, [focus])
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement) setFocus(false)
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange)
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+    }
+  }, [])
   const [jump, setJump] = useState<{ id: number; page: number } | null>(null)
   const jumpSeq = useRef(0)
   const jumpToPage = useCallback((page: number) => {
@@ -82,7 +100,10 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault()
         setPanelOpen((o) => !o)
-      } else if (e.key === 'Escape') setFocus(false)
+      } else if (e.key === 'Escape') {
+        setFocus(false)
+        if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -196,7 +217,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           onHighlightClick={(noteId) => navigate(`/notes/${noteId}`)}
           onPageChange={onPageChange}
           focusMode={focus}
-          onToggleFocus={() => setFocus((f) => !f)}
+          onToggleFocus={toggleFocus}
           compact={panelOpen}
           fitKey={panelOpen}
           jumpRequest={jump}

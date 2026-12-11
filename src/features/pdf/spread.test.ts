@@ -6,7 +6,11 @@ const portrait = { w: 595, h: 842 }
 describe('canSpread', () => {
   it('needs a wide landscape container and portrait pages', () => {
     expect(canSpread(1280, 700, portrait)).toBe(true)
-    expect(canSpread(900, 600, portrait)).toBe(false)
+    expect(canSpread(900, 600, portrait)).toBe(true)
+    // MagicPad 2 landscape reading area beside the sidebar; note panel open (square-ish): single page.
+    expect(canSpread(944, 711, portrait)).toBe(true)
+    expect(canSpread(700, 711, portrait)).toBe(false)
+    expect(canSpread(650, 400, portrait)).toBe(false)
     expect(canSpread(1280, 1400, portrait)).toBe(false)
     expect(canSpread(1280, 700, { w: 842, h: 595 })).toBe(false)
     expect(canSpread(1280, 700, undefined)).toBe(false)

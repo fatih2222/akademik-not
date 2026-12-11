@@ -226,6 +226,12 @@ function PdfViewerInner({
   const [sidebar, setSidebar] = useState(loadSidebar)
   const [searchOpen, setSearchOpen] = useState(false)
   const [chromeHidden, setChromeHidden] = useState(!!focusMode)
+  const focusRef = useRef(!!focusMode)
+  const syncVarsRef = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    focusRef.current = !!focusMode
+    syncVarsRef.current?.()
+  }, [focusMode])
   const [indexInfo, setIndexInfo] = useState<{ progress: [number, number] | null; status: PdfIndexStatus | null }>({
     progress: null,
     status: null,
@@ -349,9 +355,12 @@ function PdfViewerInner({
     const syncVars = () => {
       root.style.setProperty('--pdf-chrome-h', `${chromeRef.current?.offsetHeight ?? 56}px`)
       root.style.setProperty('--pdf-viewport-h', `${sr?.clientHeight ?? window.innerHeight}px`)
-      setStageHeight(Math.max(0, (sr?.clientHeight ?? window.innerHeight) - (chromeRef.current?.offsetHeight ?? 56)))
+      // In focus mode the toolbar floats over the page, so the page gets the full height.
+      const chromeH = focusRef.current ? 0 : (chromeRef.current?.offsetHeight ?? 56)
+      setStageHeight(Math.max(0, (sr?.clientHeight ?? window.innerHeight) - chromeH))
     }
     syncVars()
+    syncVarsRef.current = syncVars
     const ro2 = new ResizeObserver(syncVars)
     if (chromeRef.current) ro2.observe(chromeRef.current)
     ro2.observe(sr ?? document.documentElement)
@@ -1094,6 +1103,7 @@ function PdfViewerInner({
     <div
       ref={rootRef}
       className={styles.root}
+      data-focus={focusMode ? '' : undefined}
       tabIndex={0}
       onKeyDown={onKeyDown}
       onPointerDown={(e) => {
