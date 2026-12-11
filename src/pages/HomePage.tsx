@@ -56,15 +56,7 @@ export function HomePage() {
 
   return (
     <Page width="wide">
-      <PageHeader
-        title={greeting(now)}
-        subtitle={subtitle}
-        actions={
-          <Button variant="primary" icon={<PlusIcon size={18} />} onClick={() => composer.open()}>
-            Not
-          </Button>
-        }
-      />
+      <PageHeader title={greeting(now)} subtitle={subtitle} />
 
       {emptyLibrary ? (
         <Card padding="lg" className={styles.welcome}>

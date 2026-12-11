@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ContinueReading } from '../components/library/ContinueReading'
 import { BookshelfView } from '../components/library/BookshelfView'
 import { SourceFormDialog } from '../components/library/SourceFormDialog'
 import { SourceListView } from '../components/library/SourceListView'
@@ -11,6 +10,7 @@ import { usePersistentState } from '../components/library/usePersistentState'
 import {
   Button,
   EmptyState,
+  FilterIcon,
   Grid,
   Input,
   LibraryIcon,
@@ -86,7 +86,9 @@ export function SourcesPage() {
   const [sort, setSort] = usePersistentState<SourceSort>('akademik-not:library-sort', 'updated', 'local', isSort)
   const [filter, setFilter] = usePersistentState<StoredFilter>('akademik-not:library-filter', NO_FILTER, 'session', isStoredFilter)
   const [query, setQuery] = useState('')
-  const [dialog, setDialog] = useState<null | 'add' | 'isbn'>(searchParams.has('add') ? 'add' : null)
+  const panelFilters = [filter.type !== 'all', !!filter.collectionId, !!filter.tag].filter(Boolean).length
+  const [filtersOpen, setFiltersOpen] = useState(panelFilters > 0)
+  const [dialog, setDialog] = useState<null | 'add'>(searchParams.has('add') ? 'add' : null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const stats = useLibraryStats()
@@ -108,7 +110,12 @@ export function SourcesPage() {
     filter.tab !== 'all' || filter.type !== 'all' || !!filter.collectionId || !!filter.tag || query.trim() !== ''
   const libraryEmpty = stats !== undefined && stats.sources === 0
 
-  const tabItems: TabItem[] = TABS.map((t) => ({ id: t.id, label: t.label, count: counts?.[t.id] }))
+  // Empty status tabs are hidden ("Tümü" and the active tab always stay).
+  const tabItems: TabItem[] = TABS.filter((t) => t.id === 'all' || t.id === filter.tab || !counts || counts[t.id] > 0).map((t) => ({
+    id: t.id,
+    label: t.label,
+    count: counts?.[t.id],
+  }))
 
   const subtitle = stats
     ? stats.sources === 0
@@ -134,9 +141,6 @@ export function SourcesPage() {
       </Button>
       <Button icon={<UploadIcon size={18} />} loading={busy} onClick={() => fileRef.current?.click()}>
         PDF yükle
-      </Button>
-      <Button icon={<SearchIcon size={18} />} onClick={() => setDialog('isbn')}>
-        ISBN ile ekle
       </Button>
     </>
   )
@@ -166,8 +170,6 @@ export function SourcesPage() {
         />
       ) : (
         <>
-          {!isFiltered && <ContinueReading />}
-
           <Tabs
             aria-label="Okuma durumu"
             tabs={tabItems}
@@ -186,6 +188,26 @@ export function SourcesPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
+            <Button
+              variant={filtersOpen || panelFilters > 0 ? 'soft' : 'secondary'}
+              icon={<FilterIcon size={18} />}
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((o) => !o)}
+            >
+              Süz{panelFilters > 0 ? ` · ${panelFilters}` : ''}
+            </Button>
+            <SegmentedControl<ViewMode>
+              aria-label="Görünüm"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'shelf', label: 'Raf' },
+                { value: 'list', label: 'Liste' },
+              ]}
+            />
+          </div>
+          {filtersOpen && (
+          <div className={styles.filterPanel}>
             <Select
               aria-label="Tür"
               className={styles.select}
@@ -232,19 +254,11 @@ export function SourcesPage() {
                 </option>
               ))}
             </Select>
-            <SegmentedControl<ViewMode>
-              aria-label="Görünüm"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'shelf', label: 'Raf' },
-                { value: 'list', label: 'Liste' },
-              ]}
-            />
           </div>
+          )}
 
           <div className={styles.result} role="status">
-            {shown && (
+            {shown && isFiltered && (
               <span>
                 {shown.length} kaynak gösteriliyor
                 {isFiltered && (
@@ -287,8 +301,7 @@ export function SourcesPage() {
       <SourceFormDialog
         key={dialog ?? 'closed'}
         open={dialog !== null}
-        startWithLookup={dialog === 'isbn'}
-        onClose={() => setDialog(null)}
+                onClose={() => setDialog(null)}
         onSaved={(s) => navigate(`/sources/${s.id}`)}
       />
     </Page>

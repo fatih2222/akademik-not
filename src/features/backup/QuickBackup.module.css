@@ -13,8 +13,8 @@
 }
 
 .due {
-  border-color: color-mix(in srgb, var(--color-warning, #b7791f) 45%, var(--color-border));
-  background: color-mix(in srgb, var(--color-warning, #b7791f) 10%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-text-subtle) 30%, var(--color-border));
+  background: color-mix(in srgb, var(--color-text) 3%, var(--color-surface));
   color: var(--color-text);
 }
 
