@@ -22,6 +22,13 @@
 .side {
   min-width: 0;
 }
+.side {
+  display: flex;
+  flex-direction: column;
+}
+.readingStrip {
+  margin-bottom: var(--space-6);
+}
 /* Tablet landscape and wider: two columns */
 @media (min-width: 1000px) {
   .grid {
@@ -38,9 +45,15 @@
   overflow-x: auto;
   list-style: none;
   scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.row::-webkit-scrollbar {
+  display: none;
 }
 .readItem {
-  flex: 0 0 min(300px, 86%);
+  flex: 0 0 min(320px, 86%);
   scroll-snap-align: start;
 }
 .readCard {
@@ -183,7 +196,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
-@media (min-width: 900px) {
+@media (min-width: 1000px) {
+  .resumeTwo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 700px) and (max-width: 999px) {
   .resumeTwo {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
@@ -340,9 +358,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
-  margin: calc(var(--space-2) * -1) 0 var(--space-4);
+  padding: var(--space-4);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
 }
 .stripItem strong {
   color: var(--color-text);

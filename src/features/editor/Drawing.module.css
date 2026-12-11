@@ -1,0 +1,237 @@
+/* ---- Çizim (handwriting) block ---- */
+.block {
+  position: relative;
+  margin: 1em 0;
+}
+
+.frame {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.block[data-editing] .frame {
+  border-color: color-mix(in srgb, var(--color-text) 38%, transparent);
+}
+
+:global(.ProseMirror-selectednode) .frame {
+  border-color: color-mix(in srgb, var(--color-text) 38%, transparent);
+}
+
+.surface {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Drawing mode: the pen owns the surface; one finger scrolls through JS (palm rejection). */
+.surfaceEditing {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.stroke {
+  fill: var(--ink, var(--color-text));
+}
+
+.inkInk { --ink: var(--color-text); }
+.inkRed { --ink: var(--color-danger); }
+.inkGreen { --ink: var(--color-success); }
+.inkAccent { --ink: var(--color-accent); }
+
+/* Highlighter: translucent; plain "ink" becomes the theme's highlight colour. */
+.isHl.stroke {
+  opacity: 0.4;
+}
+
+.isHl.inkInk {
+  --ink: var(--color-highlight);
+}
+
+.isHl.stroke.inkInk {
+  opacity: 0.85;
+}
+
+.ring {
+  fill: color-mix(in srgb, var(--color-text) 8%, transparent);
+  stroke: color-mix(in srgb, var(--color-text) 45%, transparent);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-subtle);
+  font-family: var(--font-sans, inherit);
+  font-size: var(--font-size-sm);
+  pointer-events: none;
+}
+
+/* Height handle: a full-width 44px grab strip with a small pill. */
+.handle {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 44px;
+  padding-bottom: 6px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.grip {
+  width: 44px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-text) 28%, transparent);
+}
+
+/* ---- Floating tool capsule ---- */
+.capsule {
+  position: fixed;
+  left: 50%;
+  z-index: var(--z-menu);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100vw - var(--space-4));
+  padding: 4px var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--material-bg-opaque);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-lg);
+  transform: translateX(-50%);
+  animation: capsule-in var(--duration) var(--ease-spring, var(--ease-standard));
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .capsule {
+    background: var(--material-bg);
+    backdrop-filter: var(--material-blur);
+    -webkit-backdrop-filter: var(--material-blur);
+  }
+}
+
+.capsule::-webkit-scrollbar {
+  display: none;
+}
+
+.capsule > * {
+  flex-shrink: 0;
+}
+
+@keyframes capsule-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+}
+
+.tool,
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tool[aria-pressed='true'] {
+  background: var(--fill-hover, var(--fill-subtle));
+}
+
+.tool:active:not(:disabled) {
+  background: var(--fill-hover, var(--fill-subtle));
+}
+
+.colors {
+  display: flex;
+  align-items: center;
+}
+
+.dot {
+  width: 22px;
+  height: 22px;
+  background: var(--ink, var(--color-text));
+  border: 2px solid var(--material-bg-opaque);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 1px var(--hairline);
+  transition: transform var(--duration-fast) var(--ease-spring, var(--ease-standard));
+}
+
+.swatch[aria-checked='true'] .dot {
+  box-shadow: 0 0 0 2px var(--color-text);
+  transform: scale(1.1);
+}
+
+.sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 var(--space-1);
+  background: var(--hairline);
+}
+
+.done {
+  height: 36px;
+  margin: 0 var(--space-1) 0 var(--space-2);
+  padding: 0 var(--space-4);
+  color: var(--color-bg);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  background: var(--color-text);
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capsule {
+    animation: none;
+  }
+
+  .dot,
+  .frame {
+    transition: none;
+  }
+}
+
+@media print {
+  .capsule,
+  .handle,
+  .hint {
+    display: none !important;
+  }
+
+  .frame {
+    border: 0;
+  }
+}

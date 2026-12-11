@@ -12,11 +12,13 @@ import {
   Heading3Icon,
   OrderedListIcon,
   PageQuoteIcon,
+  PenIcon,
   QuoteIcon,
   TableIcon,
   TaskListIcon,
   type LucideIcon,
 } from './editorIcons'
+import { readKeyboardInset, visibleBottom } from './keyboardInset'
 import { filterSlashItems, matchSlash, SLASH_ITEMS } from './slash'
 import styles from './NoteEditor.module.css'
 
@@ -32,6 +34,7 @@ const ICONS: Record<string, LucideIcon> = {
   code: CodeBlockIcon,
   table: TableIcon,
   divider: DividerIcon,
+  drawing: PenIcon,
 }
 
 const DESCRIPTIONS: Record<string, string> = {
@@ -46,6 +49,7 @@ const DESCRIPTIONS: Record<string, string> = {
   code: 'Kod bloğu',
   table: '3×3 tablo',
   divider: 'Yatay çizgi',
+  drawing: 'El yazısı ve çizim alanı',
 }
 
 interface SlashState {
@@ -99,8 +103,16 @@ export function SlashMenu({ editor, onPageQuote, keyHandlerRef }: SlashMenuProps
     if (!visible || from === undefined) return null
     try {
       const c = editor.view.coordsAtPos(from)
-      const flip = c.bottom + 320 > window.innerHeight && c.top > 320
-      return { x: Math.min(c.left, window.innerWidth - 280), y: flip ? c.top - 6 : c.bottom + 6, flip }
+      // The on-screen keyboard overlays the layout viewport: measure against what is actually visible.
+      const bottom = visibleBottom() - (readKeyboardInset() > 0 ? 60 : 0) // docked toolbar sits above the keyboard
+      const flip = c.bottom + 320 > bottom && c.top > 320
+      const room = flip ? c.top - 16 : bottom - c.bottom - 16
+      return {
+        x: Math.max(8, Math.min(c.left, window.innerWidth - 296)),
+        y: flip ? c.top - 6 : c.bottom + 6,
+        flip,
+        maxHeight: Math.max(160, Math.min(320, room)),
+      }
     } catch {
       return null
     }
@@ -140,6 +152,9 @@ export function SlashMenu({ editor, onPageQuote, keyHandlerRef }: SlashMenuProps
         break
       case 'table':
         base.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+        break
+      case 'drawing':
+        base.insertDrawing().run()
         break
       case 'divider':
         base.setHorizontalRule().run()
@@ -195,6 +210,7 @@ export function SlashMenu({ editor, onPageQuote, keyHandlerRef }: SlashMenuProps
         left: pos.x,
         top: pos.flip ? undefined : pos.y,
         bottom: pos.flip ? window.innerHeight - pos.y : undefined,
+        maxHeight: pos.maxHeight,
       }}
       onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => e.preventDefault()}

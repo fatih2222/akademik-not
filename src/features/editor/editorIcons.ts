@@ -32,4 +32,5 @@ export {
   UndoIcon,
   UnlinkIcon,
 } from '../../components/ui/icons'
+export { Eraser as EraserIcon, Highlighter as MarkerIcon, PenLine as PenIcon } from 'lucide-react'
 export type { LucideIcon } from '../../components/ui/icons'

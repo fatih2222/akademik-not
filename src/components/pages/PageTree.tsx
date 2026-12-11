@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { createPage, pageLabel, placeNote, usePageTree, type PageNode, type PageTree as Tree } from '../../data'
 import { ChevronRightIcon, FileTextIcon, PlusIcon, cx, useToast } from '../ui'
 import { DragGhost } from './DragGhost'
+import { useRowMenu } from './useRowMenu'
 import { useTreeDrag } from './useTreeDrag'
 import styles from './PageTree.module.css'
 
@@ -93,9 +94,11 @@ export function PageTree() {
   }
 
   const toast = useToast()
+  const rowMenu = useRowMenu({ onAddSub: addChild })
   const dnd = useTreeDrag({
     scope: 'sidebar',
     reorder: true,
+    onLongPress: rowMenu.open,
     onDrop: (id, t) => {
       void (async () => {
         try {
@@ -136,6 +139,7 @@ export function PageTree() {
         </ul>
       )}
       <DragGhost drag={dnd.drag} />
+      {rowMenu.element}
     </div>
   )
 }

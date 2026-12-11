@@ -19,3 +19,33 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* Tablet placement. The kit Dialog is a centered card above 600px; here it becomes a bottom sheet in
+   portrait and a centered sheet in landscape (matched through the form's data attribute). */
+@media (min-width: 600px) {
+  [role='dialog']:has([data-composer]) {
+    max-width: 720px;
+  }
+}
+@media (min-width: 600px) and (orientation: portrait) {
+  div:has(> [role='dialog'] [data-composer]) {
+    align-items: flex-end;
+    padding-bottom: 0;
+  }
+  [role='dialog']:has([data-composer]) {
+    max-width: none;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    padding-bottom: calc(var(--space-4) + var(--safe-bottom));
+  }
+}
+/* Short viewports (landscape with the on-screen keyboard): stick to the top so nothing hides. */
+@media (orientation: landscape) and (max-height: 560px) {
+  div:has(> [role='dialog'] [data-composer]) {
+    align-items: flex-start;
+  }
+}
+@media (pointer: coarse) {
+  .form textarea {
+    min-height: 9rem;
+  }
+}

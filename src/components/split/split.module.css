@@ -49,6 +49,20 @@
 .handle:active .grip {
   background: color-mix(in srgb, var(--color-text) 40%, transparent);
 }
+@media (pointer: coarse) {
+  /* 44px touch handle; the visible grip stays slim. */
+  .handle {
+    width: 44px;
+  }
+  .root[data-portrait='true'] .handle {
+    width: auto;
+    height: 44px;
+  }
+  .grip {
+    height: 48px;
+    width: 5px;
+  }
+}
 .root[data-portrait='true'] .grip {
   width: 40px;
   height: 4px;

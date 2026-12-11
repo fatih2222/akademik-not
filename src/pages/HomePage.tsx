@@ -74,8 +74,6 @@ export function HomePage() {
         </Card>
       ) : (
         <>
-          <ReadingStrip sources={sources} />
-
           <QuickBackup />
 
           <div className={styles.grid}>
@@ -83,10 +81,11 @@ export function HomePage() {
               <ResumeCard />
               <Remember sourceMap={sourceMap} />
               <ContinueReading />
-              <RecentNotes sourceMap={sourceMap} />
             </div>
             <div className={styles.side}>
+              <ReadingStrip sources={sources} />
               <Pinned sourceMap={sourceMap} />
+              <RecentNotes sourceMap={sourceMap} />
             </div>
           </div>
         </>
@@ -297,7 +296,7 @@ function ReadingStrip({ sources }: { sources: readonly Source[] | undefined }) {
   const max = Math.max(1, ...stats.last7Days.map((d) => d.ms))
   const weekMin = Math.round(stats.weekMs / 60000)
   return (
-    <div className={styles.readingStrip} aria-label="Okuma özeti">
+    <div className={styles.readingStrip} aria-label="Okuma özeti" role="group">
       <span className={styles.stripItem}>
         <strong>{stats.streakDays}</strong> gün seri
       </span>

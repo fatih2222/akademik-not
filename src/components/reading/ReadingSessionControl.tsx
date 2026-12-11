@@ -98,6 +98,7 @@ export function ReadingSessionControl({ source, getPage }: Props) {
   if (other) {
     return (
       <Button
+        className={styles.btn}
         size="sm"
         variant="ghost"
         title="Başka bir kaynakta okuma oturumu açık"
@@ -117,7 +118,7 @@ export function ReadingSessionControl({ source, getPage }: Props) {
 
   if (!mine) {
     return (
-      <Button size="sm" variant="secondary" onClick={() => update(startTimer(source.id, currentPage()))}>
+      <Button className={styles.btn} size="sm" variant="secondary" onClick={() => update(startTimer(source.id, currentPage()))}>
         Okuma oturumu başlat
       </Button>
     )
@@ -164,15 +165,15 @@ export function ReadingSessionControl({ source, getPage }: Props) {
           {formatClock(elapsedMs(mine))}
         </span>
         {running ? (
-          <Button size="sm" variant="secondary" onClick={() => update(pauseTimer(mine))}>
+          <Button className={styles.btn} size="sm" variant="secondary" onClick={() => update(pauseTimer(mine))}>
             Duraklat
           </Button>
         ) : (
-          <Button size="sm" variant="secondary" onClick={() => update(resumeTimer(mine))}>
+          <Button className={styles.btn} size="sm" variant="secondary" onClick={() => update(resumeTimer(mine))}>
             Sürdür
           </Button>
         )}
-        <Button size="sm" variant="primary" onClick={openFinish}>
+        <Button className={styles.btn} size="sm" variant="primary" onClick={openFinish}>
           Bitir
         </Button>
       </span>
@@ -212,6 +213,7 @@ export function ReadingSessionControl({ source, getPage }: Props) {
         <Field label="Hangi sayfadasın?">
           <Input
             data-autofocus
+            className={styles.pageInput}
             type="number"
             inputMode="numeric"
             min={0}

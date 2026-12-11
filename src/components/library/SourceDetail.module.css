@@ -201,3 +201,28 @@
     --cover-w: 64px !important;
   }
 }
+
+/* Landscape tablet: info column on the left, notes on the right (Apple Books style). */
+.detailGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+.detailNotes,
+.detailInfo {
+  min-width: 0;
+}
+@media (min-width: 1000px) {
+  .detailGrid {
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    align-items: start;
+  }
+  .detailInfo {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .detailNotes {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

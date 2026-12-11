@@ -497,3 +497,56 @@
   text-decoration: line-through;
   background: var(--color-surface-sunken);
 }
+
+/* ---- Touch: on-screen keyboard and finger-sized controls ---- */
+.toolbarSpacer {
+  height: 52px;
+}
+
+/* Docked above the on-screen keyboard (iPadOS shortcut-bar style): full width, scrolls sideways. */
+.toolbarDocked {
+  position: fixed;
+  right: 0;
+  left: 0;
+  z-index: var(--z-backdrop);
+  width: auto;
+  max-width: none;
+  padding: 4px var(--space-3);
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-top: 1px solid var(--hairline);
+  background: var(--material-bg-opaque);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .toolbarDocked {
+    background: var(--material-bg);
+    backdrop-filter: var(--material-blur);
+    -webkit-backdrop-filter: var(--material-blur);
+  }
+}
+
+@media (pointer: coarse) {
+  .toolbar button,
+  .bubble button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .slashItem {
+    min-height: 48px;
+  }
+
+  .slashMenu {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  /* Room to scroll the last lines above the on-screen keyboard. */
+  .content :global(.ProseMirror) {
+    padding-bottom: 40vh;
+  }
+}

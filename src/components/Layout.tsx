@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CommandPalette, ShortcutsDialog, usePaletteHotkey, useQuickSwitch, useTrackLastOpened } from './palette'
 import { HomeIcon, Icon, IconButton, LibraryIcon, MenuIcon, NotesIcon, PlusIcon, SearchIcon, cx, type LucideIcon } from './ui'
 import { composeOptionsForPath, useNoteComposer } from './compose'
@@ -60,7 +60,9 @@ export function Layout() {
   const [wideCollapsed, setWideCollapsed] = useState(() => readFlag(COLLAPSED_KEY))
   const [railOpen, setRailOpen] = useState(() => readFlag(RAIL_OPEN_KEY))
   const mode = useViewportMode()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const composer = useNoteComposer()
   const menuBtn = useRef<HTMLButtonElement>(null)
   const sidebarRef = useRef<HTMLElement>(null)
   const mainRef = useRef<HTMLElement>(null)
@@ -74,6 +76,16 @@ export function Layout() {
   useEditorShortcutShield()
   useStartupTasks()
   useMainScroll(mainRef)
+
+  // PWA shortcut "Yeni not" launches with ?yeni=1: open the composer once and clean the URL.
+  useEffect(() => {
+    const params = new URLSearchParams(search)
+    if (!params.has('yeni')) return
+    params.delete('yeni')
+    const rest = params.toString()
+    navigate({ pathname, search: rest ? `?${rest}` : '' }, { replace: true })
+    composer.open(composeOptionsForPath(pathname))
+  }, [search, pathname, navigate, composer])
 
   const title = pageTitle(pathname)
   // Reading/writing screens get the whole height on phones: no bottom bar.

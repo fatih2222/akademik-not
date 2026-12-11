@@ -18,6 +18,8 @@ interface Options {
   /** Allow dropping before/after a row (top/bottom quarter). Otherwise only "inside". */
   reorder: boolean
   onDrop: (id: string, target: DropTarget) => void
+  /** Touch/pen: the long-press was released without moving, so it is a menu, not a drag. */
+  onLongPress?: (id: string, x: number, y: number) => void
 }
 
 const HOLD_MS = 350 // touch / pen: long-press before the drag starts
@@ -39,14 +41,16 @@ function findScroller(el: HTMLElement | null): HTMLElement | null {
  * a zone that means "top level" gets `rootProps`. Touch/pen drags start after a long-press so
  * scrolling and taps keep working; a mouse starts after a few pixels of movement.
  */
-export function useTreeDrag({ scope, enabled = true, reorder, onDrop }: Options) {
+export function useTreeDrag({ scope, enabled = true, reorder, onDrop, onLongPress }: Options) {
   const [drag, setDrag] = useState<DragState | null>(null)
   const onDropRef = useRef(onDrop)
+  const onLongPressRef = useRef(onLongPress)
   const stopRef = useRef<(() => void) | null>(null)
   const activeRef = useRef(false) // a press is pending or a drag is running
 
   useEffect(() => {
     onDropRef.current = onDrop
+    onLongPressRef.current = onLongPress
   })
   useEffect(() => () => stopRef.current?.(), [])
 
@@ -129,10 +133,12 @@ export function useTreeDrag({ scope, enabled = true, reorder, onDrop }: Options)
       }
       const onUp = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return
-        const dropped = started ? target : null
+        const pressed = started && touch && Math.hypot(ev.clientX - startX, ev.clientY - startY) <= TOUCH_SLOP
+        const dropped = started && !pressed ? target : null
         const wasDrag = started
         stop(wasDrag)
-        if (dropped) onDropRef.current(id, dropped)
+        if (pressed && onLongPressRef.current) onLongPressRef.current(id, ev.clientX, ev.clientY)
+        else if (dropped) onDropRef.current(id, dropped)
       }
       const onCancel = (ev: PointerEvent) => {
         if (ev.pointerId === pointerId) stop(started)

@@ -33,6 +33,9 @@ import {
 import { getPdfIndexStatus, indexPdfText, subscribePdfIndexProgress } from './indexPdfText'
 import type { PdfIndexStatus } from './indexStatus'
 import { clampPage, classifySwipe, edgeZone, pagedFitScale, pagedWindow } from './paged'
+import { attachPenSelection } from './penSelect'
+import { canSpread, spreadFitDims, spreadLabel, spreadPages, spreadStart, spreadWindow, turnSpread } from './spread'
+import { useWakeLock } from './wakeLock'
 import { PdfPageView } from './PdfPageView'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
 import { ChevronUpIcon, CommentHighlightIcon, FocusIcon, HighlightModeIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
@@ -78,6 +81,8 @@ const NIGHT_KEY = 'akademik-not:pdf-night'
 const HLMODE_KEY = 'akademik-not:pdf-highlight-mode'
 const SIDEBAR_KEY = 'akademik-not:pdf-sidebar'
 const PAGED_KEY = 'akademik-not:pdf-paged'
+const SPREAD_KEY = 'akademik-not:pdf-spread'
+const CHROME_IDLE_MS = 4000
 const PAGED_PADDING = 12
 const EMPTY_NOTES: Note[] = []
 const COLORS = HIGHLIGHT_COLORS.map((c) => c.color)
@@ -183,6 +188,16 @@ function PdfViewerInner({
   const [zoom, setZoom] = useState<ZoomMode>(saved?.zoom ?? 'fit')
   const [paged, setPaged] = useState(() => readFlag(PAGED_KEY))
   const [stageHeight, setStageHeight] = useState(0)
+  // Two-page spread preference (on by default; only applies when the area is landscape and wide).
+  const [spreadPref, setSpreadPref] = useState(() => {
+    try {
+      return localStorage.getItem(SPREAD_KEY) !== '0'
+    } catch {
+      return true
+    }
+  })
+  const [chromeTick, setChromeTick] = useState(0)
+  const [interacted, setInteracted] = useState(false)
   const [turnDir, setTurnDir] = useState<-1 | 0 | 1>(0)
   // Paged mode starts on the requested page right away (continuous mode scrolls there once sizes are known).
   const [currentPage, setCurrentPage] = useState(() => (readFlag(PAGED_KEY) ? Math.max(1, (initialPage ?? saved?.page) || 1) : 1))
@@ -349,10 +364,19 @@ function PdfViewerInner({
 
   const firstWidth = sizes[0]?.w ?? 595
   const widthFitScale = containerWidth > 0 ? Math.max(MIN_SCALE, (containerWidth - PAGE_PADDING * 2) / firstWidth) : 1
+  const spreadAvailable = canSpread(containerWidth, stageHeight, sizes[0])
+  const spreadOn = paged && spreadPref && spreadAvailable && numPages > 0
+  const spreadOnRef = useRef(spreadOn)
+  // The pages on screen in paged mode: one, or a spread whose left page is the current page.
+  const shownPages = useMemo(
+    () => (spreadOn ? spreadPages(spreadStart(currentPage, numPages), numPages) : [currentPage]),
+    [spreadOn, currentPage, numPages],
+  )
   const curSize = sizes[currentPage - 1] ?? sizes[0]
+  const fitDims = spreadOn ? spreadFitDims(shownPages.map((p) => sizes[p - 1] ?? sizes[0])) : curSize
   const fitScale =
-    paged && curSize && containerWidth > 0 && stageHeight > 0
-      ? pagedFitScale(containerWidth, stageHeight, curSize.w, curSize.h, PAGED_PADDING + 12, MIN_SCALE, MAX_SCALE)
+    paged && fitDims && containerWidth > 0 && stageHeight > 0
+      ? pagedFitScale(containerWidth, stageHeight, fitDims.w, fitDims.h, PAGED_PADDING + 12, MIN_SCALE, MAX_SCALE)
       : widthFitScale
   const scale = Math.min(MAX_SCALE, zoom === 'fit' ? Math.min(fitScale, MAX_SCALE) : zoom)
   const scaleRef = useRef(scale)
@@ -360,7 +384,23 @@ function PdfViewerInner({
   useEffect(() => {
     scaleRef.current = scale
     fitScaleRef.current = fitScale
-  }, [scale, fitScale])
+    spreadOnRef.current = spreadOn
+  }, [scale, fitScale, spreadOn])
+
+  useWakeLock(interacted && !!doc)
+
+  // Pen drags select text (see penSelect.ts).
+  useEffect(() => {
+    const root = rootRef.current
+    return root ? attachPenSelection(root) : undefined
+  }, [])
+
+  // Reading focus (paged): the toolbar fades away after a few idle seconds; a tap at the top brings it back.
+  useEffect(() => {
+    if (!paged || chromeHidden || menuOpen || searchOpen || pageDraft !== null || pending) return
+    const t = window.setTimeout(() => setChromeHidden(true), CHROME_IDLE_MS)
+    return () => window.clearTimeout(t)
+  }, [paged, chromeHidden, menuOpen, searchOpen, pageDraft, pending, currentPage, chromeTick])
 
   const chromeHeight = () => chromeRef.current?.offsetHeight ?? 56
 
@@ -571,6 +611,13 @@ function PdfViewerInner({
     if (paged && numPages > 0 && currentPage > numPages) setCurrentPage(numPages)
   }, [paged, numPages, currentPage])
 
+  // In a spread the left page is the current page (progress, saved view, sidebar all follow it).
+  useEffect(() => {
+    if (!spreadOn) return
+    const start = spreadStart(currentPage, numPages)
+    if (start !== currentPage) setCurrentPage(start)
+  }, [spreadOn, currentPage, numPages])
+
   const goToPage = useCallback(
     (n: number, dir: -1 | 0 | 1) => {
       const target = clampPage(n, numPages)
@@ -584,7 +631,13 @@ function PdfViewerInner({
     },
     [numPages],
   )
-  const turnPage = useCallback((delta: -1 | 1) => goToPage(currentPageRef.current + delta, delta), [goToPage])
+  const turnPage = useCallback(
+    (delta: -1 | 1) => {
+      const cur = currentPageRef.current
+      goToPage(spreadOnRef.current ? turnSpread(cur, delta, numPages) : cur + delta, delta)
+    },
+    [goToPage, numPages],
+  )
 
   const prevPaged = useRef(paged)
   useLayoutEffect(() => {
@@ -601,6 +654,16 @@ function PdfViewerInner({
       return () => cancelAnimationFrame(raf)
     }
   }, [paged, doc, scrollToPage])
+
+  const toggleSpread = () => {
+    const next = !spreadPref
+    setSpreadPref(next)
+    try {
+      localStorage.setItem(SPREAD_KEY, next ? '1' : '0')
+    } catch {
+      /* ignore */
+    }
+  }
 
   const togglePaged = () => {
     const next = !paged
@@ -649,15 +712,15 @@ function PdfViewerInner({
     setZoomMode(next)
   }
 
-  const gestureRef = useRef<{ startScale: number; raw: number; ratio: number; ox: number; oy: number } | null>(null)
+  const gestureRef = useRef<{ startScale: number; raw: number; ratio: number; ox: number; oy: number; cx: number; cy: number } | null>(null)
 
   useEffect(() => {
     const pages = pagesRef.current
-    if (!pages || !doc || paged) return
+    if (!pages || !doc) return
 
     const begin = (clientX: number, clientY: number) => {
       const r = pages.getBoundingClientRect()
-      gestureRef.current = { startScale: scaleRef.current, raw: 1, ratio: 1, ox: clientX - r.left, oy: clientY - r.top }
+      gestureRef.current = { startScale: scaleRef.current, raw: 1, ratio: 1, ox: clientX - r.left, oy: clientY - r.top, cx: clientX, cy: clientY }
     }
     const update = (raw: number) => {
       const g = gestureRef.current
@@ -675,13 +738,18 @@ function PdfViewerInner({
       pages.style.transformOrigin = ''
       pages.style.willChange = ''
       if (!g || Math.abs(g.ratio - 1) < 0.01) return
-      skipAnchorRestore.current = true
+      if (!paged) skipAnchorRestore.current = true
       flushSync(() => setZoom(g.startScale * g.ratio))
-      if (scrollRoot) {
-        scrollRoot.scrollTop += g.oy * (g.ratio - 1)
-        scrollRoot.scrollLeft += g.ox * (g.ratio - 1)
+      // Keep the pinch point under the fingers: compare where it landed with where it was.
+      const after = pages.getBoundingClientRect()
+      const dx = after.left + g.ox * g.ratio - g.cx
+      const dy = after.top + g.oy * g.ratio - g.cy
+      const scroller = paged ? stageRef.current : scrollRoot
+      if (scroller) {
+        scroller.scrollLeft += dx
+        scroller.scrollTop += dy
       } else {
-        window.scrollBy(g.ox * (g.ratio - 1), g.oy * (g.ratio - 1))
+        window.scrollBy(dx, dy)
       }
       userMoved.current = true
     }
@@ -1030,6 +1098,7 @@ function PdfViewerInner({
       onKeyDown={onKeyDown}
       onPointerDown={(e) => {
         userMoved.current = true
+        if (!interacted) setInteracted(true)
         onTapDown(e)
       }}
       onPointerUp={onTapUp}
@@ -1041,7 +1110,11 @@ function PdfViewerInner({
         userMoved.current = true
       }}
     >
-      <div ref={chromeRef} className={`${styles.chrome} ${chromeHidden ? styles.chromeHidden : ''}`}>
+      <div
+        ref={chromeRef}
+        className={`${styles.chrome} ${chromeHidden ? styles.chromeHidden : ''}`}
+        onPointerDown={() => paged && setChromeTick((n) => n + 1)}
+      >
         <div className={styles.toolbar} role="toolbar" aria-label="PDF araç çubuğu">
           {leading}
           <IconButton
@@ -1139,6 +1212,11 @@ function PdfViewerInner({
               <button type="button" className={styles.menuItem} aria-pressed={highlightMode} onClick={toggleHighlightMode}>
                 <Icon icon={HighlightModeIcon} size={18} /> Vurgulama modu {highlightMode ? '(açık)' : ''}
               </button>
+              {paged && spreadAvailable && (
+                <button type="button" className={styles.menuItem} aria-pressed={spreadPref} onClick={toggleSpread}>
+                  <Icon icon={BookOpenIcon} size={18} /> Çift sayfa {spreadPref ? '(açık)' : ''}
+                </button>
+              )}
               {menuExtra && <div className={styles.menuRow}>{menuExtra}</div>}
               <ul className={styles.legend} aria-label="Vurgu renkleri">
                 {HIGHLIGHT_COLORS.map((c) => (
@@ -1241,15 +1319,16 @@ function PdfViewerInner({
               ref={stageRef}
               className={styles.pagedStage}
               data-paged-stage=""
+              data-spread={spreadOn ? '' : undefined}
               data-zoomed={scale > fitScale * 1.02 ? '' : undefined}
               onPointerDown={onStageDown}
               onPointerUp={onStageUp}
               onPointerCancel={onStageUp}
             >
               <div ref={pagesRef} className={`${styles.pagedPages} ${night ? styles.night : ''}`}>
-                {pagedWindow(currentPage, numPages).map((p) => {
+                {(spreadOn ? spreadWindow(spreadStart(currentPage, numPages), numPages) : pagedWindow(currentPage, numPages)).map((p) => {
                   const size = sizes[p - 1] ?? defaultSize
-                  const isCurrent = p === currentPage
+                  const isCurrent = shownPages.includes(p)
                   return (
                     <div
                       key={p}
@@ -1277,7 +1356,7 @@ function PdfViewerInner({
                 })}
               </div>
               <div className={styles.pageBadge} aria-hidden="true">
-                {currentPage} / {numPages}
+                {spreadOn ? spreadLabel(shownPages, numPages) : `${currentPage} / ${numPages}`}
               </div>
             </div>
           ) : (

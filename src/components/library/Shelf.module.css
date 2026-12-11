@@ -3,7 +3,9 @@
   row-gap: var(--space-6);
 }
 .cell {
-  --pad: var(--space-3);
+  --pad: var(--space-2);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
   display: flex;
   flex-direction: column;
   padding-inline: var(--pad);
@@ -186,7 +188,11 @@ li:first-child > .row::before {
   overflow-x: auto;
   padding: var(--space-2) var(--space-1) var(--space-4);
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.continue::-webkit-scrollbar {
+  display: none;
 }
 .continueItem {
   flex: 0 0 auto;

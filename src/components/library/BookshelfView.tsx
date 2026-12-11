@@ -48,7 +48,7 @@ function ShelfItem({ source }: { source: Source }) {
 /** Bookshelf: covers standing on a wooden/linen plank, details underneath. */
 export function BookshelfView({ sources }: { sources: Source[] }) {
   return (
-    <Grid as="ul" minItemWidth={168} gap="sm" className={styles.shelf}>
+    <Grid as="ul" minItemWidth={144} gap="sm" className={styles.shelf}>
       {sources.map((s) => (
         <ShelfItem key={s.id} source={s} />
       ))}

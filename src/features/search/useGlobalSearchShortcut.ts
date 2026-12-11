@@ -8,7 +8,7 @@ export function useGlobalSearchShortcut(): void {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        navigate('/search')
+        navigate('/search', { state: { focus: true } })
       }
     }
     window.addEventListener('keydown', handler)

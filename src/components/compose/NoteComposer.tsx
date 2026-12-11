@@ -164,7 +164,7 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
         open={!ocrOpen}
         onClose={() => void requestClose()}
         title="Yeni not"
-        size="md"
+        size="lg"
         footer={
           <>
             <Button variant="ghost" onClick={() => void requestClose()}>
@@ -182,7 +182,7 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
           </>
         }
       >
-        <div ref={formRef} onKeyDown={onKeyDown} className={styles.form}>
+        <div ref={formRef} onKeyDown={onKeyDown} className={styles.form} data-composer="">
           <div className={styles.row}>
             <Field label="Kaynak" className={styles.source}>
               <SourcePicker value={sourceId} onChange={setSourceId} />

@@ -113,3 +113,13 @@
 .help dd {
   margin: 0;
 }
+.help dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.then {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}

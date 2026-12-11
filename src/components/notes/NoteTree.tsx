@@ -2,7 +2,7 @@ import { memo, useMemo, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { NOTE_KIND_LABELS, placeNote } from '../../data'
 import { formatPages, snippet } from '../../lib/format'
-import { DragGhost, useCreatePage, useTreeDrag } from '../pages'
+import { DragGhost, useCreatePage, useRowMenu, useTreeDrag } from '../pages'
 import { Button, CheckIcon, ChevronDownIcon, ChevronRightIcon, FileTextIcon, Icon, PlusIcon, cx, useToast } from '../ui'
 import { displayTitle } from './autoTitle'
 import { relativeDay } from './dates'
@@ -66,10 +66,12 @@ export function NoteTree({ notes, sources, hideSource, selectMode, selectedIds, 
     void createPage(id)
   }
 
+  const rowMenu = useRowMenu({ onAddSub: addSub })
   const dnd = useTreeDrag({
     scope: 'notes',
     enabled: !selectMode,
     reorder: false,
+    onLongPress: rowMenu.open,
     onDrop: (id, t) => {
       void (async () => {
         try {
@@ -102,6 +104,7 @@ export function NoteTree({ notes, sources, hideSource, selectMode, selectedIds, 
         </div>
       )}
       <DragGhost drag={dnd.drag} />
+      {rowMenu.element}
     </div>
   )
 }

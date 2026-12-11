@@ -58,7 +58,11 @@ export default defineConfig(({ command, isPreview }) => ({
         lang: 'tr',
         id: '/akademik-not/',
         categories: ['education', 'productivity'],
+        orientation: 'any',
+        display_override: ['standalone', 'minimal-ui'],
         shortcuts: [
+          { name: 'Yeni not', short_name: 'Yeni not', url: './?yeni=1' },
+          { name: 'Kitaplık', short_name: 'Kitaplık', url: './sources' },
           { name: 'Tüm Notlar', short_name: 'Notlar', url: './notes' },
           { name: 'Ara', url: './search' },
         ],

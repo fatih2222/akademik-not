@@ -1,6 +1,7 @@
 .backdrop {
   position: fixed;
   inset: 0;
+  height: 100dvh; /* shrinks with the on-screen keyboard (interactive-widget=resizes-content) */
   z-index: var(--z-dialog);
   display: flex;
   align-items: center;

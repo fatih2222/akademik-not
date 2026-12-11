@@ -17,6 +17,20 @@
   flex: 1;
   min-width: 0;
 }
+.inputWrap input {
+  min-height: 52px;
+  font-size: 1.0625rem;
+  border-radius: var(--radius-card);
+}
+.searchBox {
+  background: var(--material-bg-opaque);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .searchBox {
+    background: var(--material-bg);
+    backdrop-filter: var(--material-blur);
+  }
+}
 .operators {
   display: flex;
   flex-wrap: wrap;
@@ -24,6 +38,10 @@
 }
 .tabs {
   overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .count {
   opacity: 0.75;
@@ -130,7 +148,17 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 0;
+}
+.list {
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+}
+.list > li + li {
+  border-top: 0.5px solid var(--hairline);
 }
 .skeletons {
   display: flex;
@@ -145,24 +173,22 @@
   padding: var(--space-3) var(--space-4);
   color: var(--color-text);
   text-decoration: none;
-  background: var(--color-surface);
-  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-  border-radius: 14px;
-  box-shadow: var(--shadow-xs);
-  transition:
-    background var(--duration-fast) var(--ease),
-    box-shadow var(--duration) var(--ease);
+  background: transparent;
+  transition: background var(--duration-fast) var(--ease);
 }
-.row:active {
-  background: var(--color-surface-alt);
+.row:active,
+.pageRow:active {
+  background: var(--fill-hover);
 }
-.row:hover,
-.pageRow:hover {
-  background: var(--color-surface-alt);
+@media (hover: hover) {
+  .row:hover,
+  .pageRow:hover {
+    background: var(--fill-subtle);
+  }
 }
 .rowActive {
-  border-color: var(--color-primary);
-  box-shadow: var(--focus-ring);
+  background: var(--fill-hover);
+  box-shadow: inset 3px 0 0 var(--color-primary);
 }
 .thumb {
   flex: none;
@@ -210,10 +236,6 @@
 }
 
 .pdfGroup {
-  background: var(--color-surface);
-  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-  border-radius: 14px;
-  box-shadow: var(--shadow-xs);
   padding: var(--space-3) var(--space-4);
   display: flex;
   flex-direction: column;
@@ -231,7 +253,7 @@
   display: flex;
   gap: var(--space-3);
   align-items: baseline;
-  min-height: 40px;
+  min-height: 44px;
   padding: var(--space-2) var(--space-3);
   color: var(--color-text);
   text-decoration: none;

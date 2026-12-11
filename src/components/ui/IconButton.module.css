@@ -17,6 +17,22 @@
 .btn:active:not(:disabled) {
   opacity: 0.6;
 }
+.btn {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Small icon buttons keep their look but get a full finger-sized hit area. */
+@media (pointer: coarse) {
+  .sm {
+    position: relative;
+  }
+  .sm::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+}
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;

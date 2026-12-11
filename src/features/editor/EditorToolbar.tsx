@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useEditorState } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
 import { DropdownMenu, Icon, IconButton, type MenuItem } from '../../components/ui'
@@ -21,6 +22,7 @@ import {
   OrderedListIcon,
   PageQuoteIcon,
   ParagraphIcon,
+  PenIcon,
   QuoteIcon,
   RedoIcon,
   RowIcon,
@@ -32,6 +34,7 @@ import {
   UndoIcon,
   type LucideIcon,
 } from './editorIcons'
+import { useKeyboardInset } from './keyboardInset'
 import { HIGHLIGHT_COLORS, keepSelection, MOD } from './toolbarUtils'
 import styles from './NoteEditor.module.css'
 
@@ -93,9 +96,14 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
       right: e.isActive({ textAlign: 'right' }),
       justify: e.isActive({ textAlign: 'justify' }),
       inTable: e.isActive('table'),
+      focused: e.isFocused,
     }),
   })
   const chain = () => editor.chain().focus()
+  const inset = useKeyboardInset()
+  const [coarse] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)
+  // With the on-screen keyboard open the toolbar docks right above it (like iPadOS's shortcut bar).
+  const docked = coarse && inset > 0 && s.focused
 
   const history: Act[] = [
     { id: 'undo', label: 'Geri al', icon: UndoIcon, run: () => chain().undo().run(), disabled: !s.canUndo, shortcut: `${MOD}+Z` },
@@ -125,6 +133,7 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
   const code: Act = { id: 'code', label: 'Kod bloğu', icon: CodeBlockIcon, run: () => chain().toggleCodeBlock().run(), active: s.code, shortcut: `${MOD}+Alt+C` }
   const hr: Act = { id: 'hr', label: 'Ayırıcı çizgi', icon: DividerIcon, run: () => chain().setHorizontalRule().run() }
   const link: Act = { id: 'link', label: s.link ? 'Bağlantıyı düzenle' : 'Bağlantı ekle', icon: LinkIcon, run: onLink, active: s.link, shortcut: `${MOD}+K` }
+  const drawing: Act = { id: 'drawing', label: 'Çizim ekle', icon: PenIcon, run: () => chain().insertDrawing().run() }
   const align: Act[] = [
     { id: 'left', label: 'Sola hizala', icon: AlignLeftIcon, run: () => chain().setTextAlign('left').run(), active: s.left, shortcut: `${MOD}+Shift+L` },
     { id: 'center', label: 'Ortala', icon: AlignCenterIcon, run: () => chain().setTextAlign('center').run(), active: s.center, shortcut: `${MOD}+Shift+E` },
@@ -206,7 +215,14 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
   const listIcon = s.ordered ? OrderedListIcon : s.task ? TaskListIcon : BulletListIcon
 
   return (
-    <div className={styles.toolbar} role="toolbar" aria-label="Biçimlendirme araç çubuğu">
+    <>
+      {docked && <div className={styles.toolbarSpacer} aria-hidden="true" />}
+      <div
+        className={`${styles.toolbar} ${docked ? styles.toolbarDocked : ''}`}
+        style={docked ? { bottom: inset } : undefined}
+        role="toolbar"
+        aria-label="Biçimlendirme araç çubuğu"
+      >
       <ActButton a={history[0]} />
       <ActButton a={bold} />
       <ActButton a={italic} />
@@ -217,6 +233,7 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
       <ActButton a={quote} />
       <ActButton a={pageQuote} />
       <ActButton a={link} />
+      <ActButton a={drawing} />
       <DropdownMenu
         label="Diğer biçimlendirme araçları"
         items={overflow}
@@ -234,6 +251,7 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
           />
         )}
       />
-    </div>
+      </div>
+    </>
   )
 }

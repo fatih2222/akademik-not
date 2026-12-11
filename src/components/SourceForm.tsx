@@ -376,6 +376,8 @@ export function SourceForm({
         <Input
           value={text[key]}
           inputMode={numeric ? "numeric" : key === "url" ? "url" : undefined}
+          enterKeyHint="next"
+          autoComplete="off"
           placeholder={
             key === "pages"
               ? "12-34"
@@ -419,6 +421,9 @@ export function SourceForm({
           <Field label="Başlık" required error={errors.title}>
             <Input
               value={title}
+              autoCapitalize="words"
+              autoComplete="off"
+              enterKeyHint="next"
               data-autofocus
               onChange={(e) => setTitle(e.target.value)}
             />
@@ -437,6 +442,8 @@ export function SourceForm({
             <Field label="Toplam sayfa" error={errors.totalPages}>
               <Input
                 inputMode="numeric"
+                enterKeyHint="next"
+                autoComplete="off"
                 value={totalPages}
                 onChange={(e) => setTotalPages(e.target.value)}
               />
@@ -493,6 +500,8 @@ export function SourceForm({
                 <Field label="Yayın yılı" error={errors.year}>
                   <Input
                     inputMode="numeric"
+                    enterKeyHint="next"
+                    autoComplete="off"
                     value={year}
                     onChange={(e) => setYear(e.target.value)}
                   />
@@ -500,6 +509,9 @@ export function SourceForm({
               </div>
               <Field label="Alt başlık">
                 <Input
+                  autoCapitalize="words"
+                  autoComplete="off"
+                  enterKeyHint="next"
                   value={subtitle}
                   onChange={(e) => setSubtitle(e.target.value)}
                 />
@@ -523,6 +535,8 @@ export function SourceForm({
                 <Field label="Şu anki sayfa" error={errors.currentPage}>
                   <Input
                     inputMode="numeric"
+                    enterKeyHint="done"
+                    autoComplete="off"
                     value={currentPage}
                     onChange={(e) => setCurrentPage(e.target.value)}
                   />

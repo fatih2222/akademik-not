@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Button,
   Checkbox,
+  ChevronRightIcon,
   Dialog,
   DownloadIcon,
   Field,
@@ -64,6 +65,16 @@ const REMINDER_LABELS: Record<ReminderDays, string> = {
   7: '7 günde bir',
   14: '14 günde bir',
 }
+
+const SECTIONS = [
+  { id: 'yedek', label: 'Yedekleme' },
+  { id: 'okuma', label: 'Okuma' },
+  { id: 'gorunum', label: 'Görünüm' },
+  { id: 'depolama', label: 'Depolama' },
+  { id: 'hakkinda', label: 'Hakkında' },
+  { id: 'tanilama', label: 'Tanılama' },
+] as const
+type SectionId = (typeof SECTIONS)[number]['id']
 
 const fmtDate = (ts: number) => new Date(ts).toLocaleString('tr-TR')
 const fmtTime = (ts: number) => new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -141,6 +152,7 @@ function repairText(r: ReferenceReport): string {
 }
 
 export function SettingsPage() {
+  const [active, setActive] = useState<SectionId>('yedek')
   const [yearlyGoal, setYearlyGoal] = useYearlyGoal()
   const toast = useToast()
   const [includeFiles, setIncludeFiles] = useState(true)
@@ -358,10 +370,25 @@ export function SettingsPage() {
   const meterTotal = stats ? stats.pdfBytes + stats.coverBytes + (restBytes ?? 0) : 0
 
   return (
-    <Page width="narrow">
+    <Page width="wide">
       <PageHeader title="Ayarlar" subtitle="Akademik Not 2.0" />
+      <div className={styles.layout}>
+      <nav className={styles.nav} aria-label="Ayar bölümleri">
+        {SECTIONS.map((sec) => (
+          <button
+            key={sec.id}
+            type="button"
+            className={styles.navItem}
+            aria-current={active === sec.id ? 'true' : undefined}
+            onClick={() => setActive(sec.id)}
+          >
+            <span>{sec.label}</span>
+            <ChevronRightIcon size={16} aria-hidden="true" />
+          </button>
+        ))}
+      </nav>
       <div className={styles.stack}>
-        <section className={`card ${styles.card}`}>
+        <section className={styles.card} data-active={active === 'yedek'}>
           <h2>Yedekleme</h2>
           {reminder.due && (
             <div className={styles.banner} role="status">
@@ -471,21 +498,6 @@ export function SettingsPage() {
           )}
 
           <div className={styles.group}>
-            <h3>Okuma</h3>
-            <Field label="Yıllık kitap hedefi" hint="Bu yıl bitirmek istediğiniz kitap sayısı. 0 ise hedef gösterilmez.">
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={999}
-                value={yearlyGoal || ''}
-                placeholder="0"
-                onChange={(e) => setYearlyGoal(Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0)))}
-              />
-            </Field>
-          </div>
-
-          <div className={styles.group}>
             <h3>Otomatik yedek hatırlatıcısı</h3>
             <Field label="Hatırlatma sıklığı" hint="Son yedekten bu kadar gün geçince uygulama sizi uyarır. Yedek kendiliğinden alınmaz.">
               <Select value={String(reminderDays)} onChange={(e) => onReminderChange(e.target.value)}>
@@ -512,14 +524,35 @@ export function SettingsPage() {
           </div>
         </section>
 
-        <section className={`card ${styles.card}`}>
-          <h2>Görünüm</h2>
-          <ThemeSwitcher icons />
-          <ScaleSwitcher />
+        <section className={styles.card} data-active={active === 'okuma'}>
+          <h2>Okuma</h2>
+          <div className={styles.group}>
+                        <Field label="Yıllık kitap hedefi" hint="Bu yıl bitirmek istediğiniz kitap sayısı. 0 ise hedef gösterilmez.">
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={999}
+                value={yearlyGoal || ''}
+                placeholder="0"
+                onChange={(e) => setYearlyGoal(Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0)))}
+              />
+            </Field>
+          </div>
+
         </section>
 
-        <section className={`card ${styles.card}`}>
+        <section className={styles.card} data-active={active === 'gorunum'}>
+          <h2>Görünüm</h2>
+          <div className={styles.group}>
+            <ThemeSwitcher icons />
+            <ScaleSwitcher />
+          </div>
+        </section>
+
+        <section className={styles.card} data-active={active === 'depolama'}>
           <h2>Depolama</h2>
+          <div className={styles.group}>
           {storage === null ? (
             <p className={styles.help}>Yükleniyor…</p>
           ) : !storage.supported ? (
@@ -568,10 +601,12 @@ export function SettingsPage() {
               </div>
             </>
           )}
+          </div>
         </section>
 
-        <section className={`card ${styles.card}`}>
+        <section className={styles.card} data-active={active === 'hakkinda'}>
           <h2>Hakkında</h2>
+          <div className={styles.group}>
           <p style={{ margin: 0 }}>
             {APP_NAME} · sürüm {APP_VERSION}
           </p>
@@ -583,9 +618,13 @@ export function SettingsPage() {
               : 'yükleniyor…'}
           </p>
           <p className={styles.help}>Notlarınız yalnızca bu cihazın tarayıcı deposunda tutulur; hesap veya sunucu yoktur.</p>
+          </div>
         </section>
 
-        <DiagnosticsCard />
+        <div className={styles.diag} data-active={active === 'tanilama'}>
+          <DiagnosticsCard />
+        </div>
+      </div>
       </div>
 
       <Dialog

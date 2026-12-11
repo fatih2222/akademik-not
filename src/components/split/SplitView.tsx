@@ -3,7 +3,7 @@ import styles from './split.module.css'
 
 const KEY_LANDSCAPE = 'akademik-not:split-width'
 const KEY_PORTRAIT = 'akademik-not:split-height'
-const DEFAULT_WIDE = 0.38
+const DEFAULT_WIDE = 0.4
 const DEFAULT_TALL = 0.45
 const MIN = 0.22
 const MAX = 0.75

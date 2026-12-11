@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { NOTE_KINDS, NOTE_KIND_LABELS, useAllTags, useCollections, useSources } from '../../data'
 import type { NoteKind, Source } from '../../data'
 import { SourceCover } from '../../components/library/SourceCover'
@@ -235,6 +235,11 @@ export function SearchPage() {
   const [active, setActive] = useState(0)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const inputRef = useRef<HTMLInputElement>(null)
+  const location = useLocation()
+  // Focus (and so raise the on-screen keyboard) only for mouse/keyboard users or when opened by the shortcut.
+  const wantsFocus = useRef(
+    (location.state as { focus?: boolean } | null)?.focus === true || window.matchMedia('(pointer: fine)').matches,
+  )
 
   const sources = useSources()
   const tags = useAllTags()
@@ -250,7 +255,7 @@ export function SearchPage() {
 
   // Autofocus on arrival, and Ctrl/Cmd+K while already here.
   useEffect(() => {
-    inputRef.current?.focus()
+    if (wantsFocus.current) inputRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         inputRef.current?.focus()
@@ -477,8 +482,10 @@ export function SearchPage() {
             ref={inputRef}
             className={styles.inputWrap}
             type="search"
-            autoFocus
             autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            enterKeyHint="search"
             spellCheck={false}
             role="combobox"
             aria-expanded={flat.length > 0}

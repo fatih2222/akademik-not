@@ -88,6 +88,9 @@ export function IsbnLookupPanel({ onApply, autoFocus, initialIsbn }: Props) {
             value={query}
             data-autofocus={autoFocus ? '' : undefined}
             inputMode={mode === 'isbn' ? 'numeric' : 'search'}
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCapitalize={mode === 'isbn' ? 'off' : 'words'}
             placeholder={mode === 'isbn' ? 'Örn. 978-975-08-1234-5' : 'Örn. Varlık ve Zaman Heidegger'}
             leading={<SearchIcon size={16} aria-hidden="true" />}
             onChange={(e) => setQuery(e.target.value)}

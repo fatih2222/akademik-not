@@ -242,6 +242,11 @@
   touch-action: pan-x pan-y;
 }
 
+/* A pen behaves like a finger on Android (drag = scroll); while one is in use, drags must select text. */
+.root[data-pen] .page {
+  touch-action: none;
+}
+
 .page {
   position: relative;
   flex: none;
@@ -429,9 +434,13 @@
 
 /* ---- reading-first additions ---- */
 .chrome {
-  transition: transform var(--duration) var(--ease);
+  transition:
+    transform 280ms var(--ease-spring),
+    opacity 200ms var(--ease-standard);
+  will-change: transform;
 }
 .chromeHidden {
+  opacity: 0;
   transform: translateY(-110%);
   pointer-events: none;
   box-shadow: none;
@@ -505,24 +514,34 @@
 }
 .menu {
   position: fixed;
-  top: var(--pdf-chrome-h, 56px);
+  top: calc(var(--pdf-chrome-h, 56px) + var(--space-1));
   right: var(--space-2);
   z-index: 40;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  min-width: 15rem;
+  min-width: 17rem;
+  max-height: calc(var(--pdf-viewport-h, 100dvh) - var(--pdf-chrome-h, 56px) - var(--space-4));
+  overflow-y: auto;
   padding: var(--space-2);
-  background: var(--color-surface);
-  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-  border-radius: var(--radius-lg);
+  background: var(--material-bg-opaque, var(--color-surface));
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-md);
+  transform-origin: top right;
+  animation: menuIn var(--duration) var(--ease-spring);
+}
+@keyframes menuIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .menu {
-    background: color-mix(in srgb, var(--color-surface) 85%, transparent);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    background: var(--material-bg);
+    backdrop-filter: var(--material-blur);
+    -webkit-backdrop-filter: var(--material-blur);
   }
 }
 .menu[hidden] {
@@ -537,18 +556,22 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
-  padding: 0 var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-3);
   font: inherit;
   color: var(--color-text);
   background: none;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   cursor: pointer;
   text-align: left;
 }
+.menuItem:active {
+  background: var(--fill-hover);
+}
 .menuItem[aria-pressed='true'] {
-  background: var(--color-surface-alt);
+  background: var(--fill-subtle);
+  font-weight: 600;
 }
 .legend {
   list-style: none;
@@ -641,6 +664,16 @@
 
 .pagedSlot {
   position: relative;
+}
+
+/* Two-page spread: the visible pages sit side by side like an open book. */
+.pagedStage[data-spread] .pagedPages {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pagedStage[data-spread] .pagedSlot:first-of-type .page {
+  box-shadow: var(--shadow-md), inset -10px 0 14px -12px rgb(0 0 0 / 22%);
 }
 
 /* Prefetched neighbours: rendered but invisible and inert. */

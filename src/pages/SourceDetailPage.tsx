@@ -215,8 +215,14 @@ export function SourceDetailPage() {
 
       {s.pdfFileId && !trashed && <PdfIndexNotice fileId={s.pdfFileId} />}
 
-      <SourceNotesSection source={s} readOnly={trashed} />
-      <BookInfoSection source={s} />
+      <div className={styles.detailGrid}>
+        <div className={styles.detailNotes}>
+          <SourceNotesSection source={s} readOnly={trashed} />
+        </div>
+        <div className={styles.detailInfo}>
+          <BookInfoSection source={s} />
+        </div>
+      </div>
 
       <SourceFormDialog key={`edit-${editing}`} open={editing} source={s} onClose={() => setEditing(false)} />
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} scope={{ kind: 'source', sourceId: s.id }} />

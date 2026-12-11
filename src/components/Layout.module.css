@@ -8,6 +8,20 @@
 .shell[data-collapsed='true'] {
   grid-template-columns: var(--sidebar-width-collapsed) minmax(0, 1fr);
 }
+@media (min-width: 768px) {
+  .shell {
+    transition: grid-template-columns var(--duration) var(--ease-spring);
+  }
+}
+.sidebar,
+.topbar,
+.bottombar {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.shell {
+  overscroll-behavior: none;
+}
 .skip {
   position: absolute;
   left: var(--space-3);

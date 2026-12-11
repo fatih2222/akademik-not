@@ -12,8 +12,10 @@ import { useNavigate } from 'react-router-dom'
 import { Icon, IconButton, usePrompt } from '../../components/ui'
 import { toEditorDoc } from './content'
 import { BoldIcon, FocusIcon, HighlightIcon, ItalicIcon, LinkIcon } from './editorIcons'
+import { Drawing } from './drawingNode'
 import { EditorToolbar } from './EditorToolbar'
 import { normalizeLinkUrl } from './linkUrl'
+import { scrollCaretAboveKeyboard, useKeyboardInset } from './keyboardInset'
 import { NoteLink } from './noteLink'
 import { NoteLinkMenu } from './NoteLinkMenu'
 import { PageQuote, parsePageNumber } from './pageQuote'
@@ -43,6 +45,8 @@ const FOCUS_KEY = 'akademik-not:editor-focus'
 /** Documents larger than this (ProseMirror size) coalesce onChange so typing stays cheap. */
 const LARGE_DOC_SIZE = 20_000
 const LARGE_DOC_DELAY = 200
+/** Space kept between the caret line and the docked toolbar / keyboard (px). */
+const CARET_RESERVE = 84
 const BUBBLE_HIGHLIGHT = '#fff3b0'
 
 function readFocusMode(): boolean {
@@ -66,6 +70,7 @@ export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: ha
   const slashKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false)
   const linkKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false)
   const [focusMode, setFocusMode] = useState(readFocusMode)
+  const lastPointer = useRef('')
 
   useEffect(() => {
     onChangeRef.current = onChange
@@ -158,6 +163,7 @@ export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: ha
       TaskList,
       TaskItem.configure({ nested: true }),
       PageQuote,
+      Drawing,
       NoteLink.configure({
         onNavigate: (id) => navigateRef.current(`/notes/${id}`),
         className: styles.noteLink,
@@ -174,6 +180,16 @@ export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: ha
         keydown: (_view, event) => {
           if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') event.stopPropagation()
           return false
+        },
+        pointerdown: (_view, event) => {
+          lastPointer.current = (event as PointerEvent).pointerType
+          return false
+        },
+        // A stylus on selected text never starts a drag-and-drop move (it would fight text selection).
+        dragstart: (_view, event) => {
+          if (lastPointer.current !== 'pen') return false
+          event.preventDefault()
+          return true
         },
         blur: () => {
           flush()
@@ -227,6 +243,28 @@ export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: ha
     }),
     [],
   )
+
+  // On-screen keyboard: keep the caret line visible above it (and above the docked toolbar).
+  const inset = useKeyboardInset()
+  useEffect(() => {
+    if (!editor || inset === 0) return
+    const reveal = () => {
+      if (editor.isDestroyed || !editor.isFocused) return
+      try {
+        const caret = editor.view.coordsAtPos(editor.state.selection.head)
+        scrollCaretAboveKeyboard(editor.view.dom, caret.bottom, CARET_RESERVE)
+      } catch {
+        /* position not in the document */
+      }
+    }
+    reveal()
+    editor.on('selectionUpdate', reveal)
+    editor.on('update', reveal)
+    return () => {
+      editor.off('selectionUpdate', reveal)
+      editor.off('update', reveal)
+    }
+  }, [editor, inset])
 
   // Never leave unreported edits behind (tab hidden, app switched, page closed, unmount).
   useEffect(() => {
@@ -282,7 +320,8 @@ function BubbleBar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
       editor={editor}
       className={styles.bubble}
       // On touch screens the native callout sits above the selection, so open below it.
-      options={{ placement: coarse ? 'bottom' : 'top', offset: 10 }}
+      // The offset also clears the selection handles that Android draws under the selection.
+      options={{ placement: coarse ? 'bottom' : 'top', offset: coarse ? 40 : 10, shift: { padding: 8 } }}
       shouldShow={({ editor: e, from, to }) =>
         from !== to && e.isEditable && e.isFocused && !e.isActive('codeBlock') && !e.isActive('image')
       }

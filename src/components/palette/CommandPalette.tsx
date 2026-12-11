@@ -200,7 +200,15 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         {SHORTCUTS.map(([k, d]) => (
           <div key={k} style={{ display: 'contents' }}>
             <dt>
-              <Kbd>{k}</Kbd>
+              {k.split(' ').map((part, i) =>
+                part === 'sonra' ? (
+                  <span key={i} className={styles.then}>
+                    sonra
+                  </span>
+                ) : (
+                  <Kbd key={i}>{part}</Kbd>
+                ),
+              )}
             </dt>
             <dd>{d}</dd>
           </div>

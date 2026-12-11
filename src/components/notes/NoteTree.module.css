@@ -93,6 +93,11 @@ button.twist:hover,
   .add {
     opacity: 0.6;
   }
+  .twist,
+  .add {
+    width: 44px;
+    height: 44px;
+  }
 }
 .body {
   display: flex;

@@ -274,7 +274,7 @@ export function SourcesPage() {
           </div>
 
           {shown === undefined ? (
-            <Grid minItemWidth={168} gap="md">
+            <Grid minItemWidth={144} gap="md">
               {Array.from({ length: 6 }, (_, i) => (
                 <Skeleton key={i} height={240} />
               ))}

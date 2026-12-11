@@ -103,8 +103,34 @@ test('PDF paged mode: toggle, keys, swipe, edge taps, persistence', async ({ pag
   await expect(page.locator('[data-paged-stage]').getByText('3 / 5')).toBeVisible()
 
   // Back to continuous scroll keeps the page.
-  await page.getByRole('button', { name: 'Kaydırarak oku' }).click()
+  // The toolbar auto-hides while reading in paged mode: dispatch the click directly.
+  await page.getByRole('button', { name: 'Kaydırarak oku' }).dispatchEvent('click')
   await expect(page.locator('[data-paged-stage]')).toHaveCount(0)
   await expect(page.getByLabel('Sayfa numarası')).toHaveValue('3')
   expect(errors).toEqual([])
+})
+
+test('PDF paged mode: two-page spread on a wide landscape screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openPdf(page)
+  await page.evaluate(() => localStorage.setItem('akademik-not:pdf-paged', '1'))
+  await page.reload()
+  const stage = page.locator('[data-paged-stage]')
+  await expect(stage).toBeVisible({ timeout: 10_000 })
+  await expect(stage).toHaveAttribute('data-spread', '')
+  // The cover is alone, then pages pair up as 2-3, 4-5.
+  await expect(stage.getByText('1 / 5')).toBeVisible()
+  await page.locator('[tabindex="0"]').first().focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(stage.getByText('2–3 / 5')).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(stage.getByText('4–5 / 5')).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await expect(stage.getByText('2–3 / 5')).toBeVisible()
+
+  // Single-page toggle lives in the overflow menu and is remembered.
+  await page.getByRole('button', { name: 'Diğer seçenekler' }).first().click()
+  await page.getByRole('button', { name: /Çift sayfa/ }).click()
+  await expect(stage).not.toHaveAttribute('data-spread', '')
+  expect(await page.evaluate(() => localStorage.getItem('akademik-not:pdf-spread'))).toBe('0')
 })

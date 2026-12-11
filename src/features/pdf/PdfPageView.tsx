@@ -6,11 +6,10 @@ import { foldTurkish } from './fold'
 import { findMatches, matchLength } from './pdfSearch'
 import { locateOffset, type TextSegment } from './searchDom'
 import { renderLimiter } from './renderLimiter'
+import { renderPixelScale } from './renderScale'
 import { observeVisibility } from './visibility'
 import styles from './PdfViewer.module.css'
 
-/** Max canvas pixels per page (iOS Safari allows ~16.7M per canvas and far less in total). */
-const MAX_CANVAS_PIXELS = 12_000_000
 
 export interface PdfPageViewProps {
   doc: PDFDocumentProxy
@@ -195,7 +194,7 @@ function PdfPageViewImpl({
         if (cancelled) return
         const viewport = page.getViewport({ scale })
         const dpr = window.devicePixelRatio || 1
-        const pixelScale = Math.min(dpr, Math.sqrt(MAX_CANVAS_PIXELS / (viewport.width * viewport.height)))
+        const pixelScale = renderPixelScale(dpr, viewport.width, viewport.height)
         const canvas = document.createElement('canvas')
         pending = canvas
         canvas.width = Math.max(1, Math.floor(viewport.width * pixelScale))
