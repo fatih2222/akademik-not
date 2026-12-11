@@ -90,6 +90,8 @@ export function Layout() {
   const title = pageTitle(pathname)
   // Reading/writing screens get the whole height on phones: no bottom bar.
   const focusRoute = /^\/(notes|pdf)\/./.test(pathname)
+  // The PDF reader takes the whole screen on tablets and up; its own toolbar has the way back.
+  const readerRoute = /^\/pdf\/./.test(pathname)
   useEffect(() => {
     document.title = title === 'Akademik Not' ? title : `${title} · Akademik Not`
   }, [title])
@@ -140,7 +142,7 @@ export function Layout() {
   }, [overlay, toggleCollapsed])
 
   return (
-    <div className={styles.shell} data-bottombar={mode === 'narrow' && !focusRoute} data-collapsed={collapsed} data-drawer={drawerOpen} data-mode={mode} data-overlay={overlay}>
+    <div className={styles.shell} data-bottombar={mode === 'narrow' && !focusRoute} data-collapsed={collapsed} data-drawer={drawerOpen} data-mode={mode} data-overlay={overlay} data-reader={readerRoute && mode !== 'narrow'}>
       <a href="#main" className={styles.skip}>
         İçeriğe geç
       </a>

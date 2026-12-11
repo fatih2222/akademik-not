@@ -14,60 +14,10 @@
   min-width: 0;
   min-height: 0;
 }
-.handle {
-  position: relative;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  cursor: col-resize;
-  touch-action: none;
-  background: transparent;
-  border-left: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-  user-select: none;
-}
-.root[data-portrait='true'] .handle {
-  width: auto;
-  height: 24px;
-  cursor: row-resize;
-  border-left: 0;
-  border-top: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-}
-.handle:focus-visible {
-  outline: none;
-  box-shadow: inset var(--focus-ring);
-}
-.grip {
-  width: 4px;
-  height: 40px;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-text) 22%, transparent);
-  transition: background var(--duration) var(--ease);
-}
-.handle:hover .grip,
-.handle:active .grip {
-  background: color-mix(in srgb, var(--color-text) 40%, transparent);
-}
-@media (pointer: coarse) {
-  /* 44px touch handle; the visible grip stays slim. */
-  .handle {
-    width: 44px;
-  }
-  .root[data-portrait='true'] .handle {
-    width: auto;
-    height: 44px;
-  }
-  .grip {
-    height: 48px;
-    width: 5px;
-  }
-}
-.root[data-portrait='true'] .grip {
-  width: 40px;
-  height: 4px;
-}
 .panel {
+  /* Fixed size: about a third of a landscape tablet, never cramped, never dominant. */
+  width: clamp(340px, 36%, 460px);
+  border-left: 0.5px solid var(--hairline);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -77,6 +27,10 @@
   padding-right: var(--safe-right);
 }
 .root[data-portrait='true'] .panel {
+  width: auto;
+  height: 45%;
+  border-left: 0;
+  border-top: 0.5px solid var(--hairline);
   padding-bottom: var(--safe-bottom);
 }
 

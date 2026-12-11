@@ -2,13 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeftIcon,
-  Button,
   ButtonLink,
   EmptyState,
   FileTextIcon,
   Page,
   Skeleton,
-  StickyNoteIcon,
   useToast,
 } from '../components/ui'
 import {
@@ -217,7 +215,6 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
       <SplitView
         open={panelOpen}
         portrait={portrait}
-        storageKey={source.id}
         panel={
           <SideNotePanel
             sourceId={source.id}
@@ -247,17 +244,8 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           leading={
             <ButtonLink to={`/sources/${source.id}`} variant="ghost" size="sm" aria-label="Kaynak sayfası" title="Kaynak sayfası" icon={<ArrowLeftIcon size={16} />} />
           }
-          trailing={
-            <Button
-              variant={panelOpen ? 'primary' : 'secondary'}
-              size="sm"
-              icon={<StickyNoteIcon size={16} />}
-              aria-pressed={panelOpen}
-              onClick={() => setPanelOpen((o) => !o)}
-            >
-              Not paneli
-            </Button>
-          }
+          panelOpen={panelOpen}
+          onTogglePanel={() => setPanelOpen((o) => !o)}
           menuExtra={<ReadingSessionControl source={source} getPage={getPage} />}
         />
       </div>

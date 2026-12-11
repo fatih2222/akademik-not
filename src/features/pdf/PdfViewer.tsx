@@ -38,7 +38,7 @@ import { canSpread, spreadFitDims, spreadLabel, spreadPages, spreadStart, spread
 import { useWakeLock } from './wakeLock'
 import { PdfPageView } from './PdfPageView'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
-import { ChevronUpIcon, CommentHighlightIcon, FillIcon, FocusIcon, HighlightModeIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
+import { ChevronUpIcon, CommentHighlightIcon, FillIcon, FocusIcon, HighlightModeIcon, NotePanelIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
 import { loadSavedView, saveView } from './savedView'
 import { markSelectingLayers, placeEndOfContent, readSelection, type ReadSelection } from './selection'
 import { usePdfSearch } from './usePdfSearch'
@@ -59,6 +59,9 @@ export interface PdfViewerProps {
   /** Fill the screen: the page spans the reading area's width (one page, scroll within it). */
   fillMode?: boolean
   onToggleFill?: () => void
+  /** Note panel toggle, shown in the toolbar when given. */
+  panelOpen?: boolean
+  onTogglePanel?: () => void
   /** Fewer toolbar controls (narrow pane next to the note panel). */
   compact?: boolean
   /** When this turns true the zoom switches to fit-width (e.g. the note panel opened). */
@@ -86,6 +89,8 @@ const SIDEBAR_KEY = 'akademik-not:pdf-sidebar'
 const PAGED_KEY = 'akademik-not:pdf-paged'
 const SPREAD_KEY = 'akademik-not:pdf-spread'
 const CHROME_IDLE_MS = 4000
+/** Widest a page gets in scroll mode at 'fit' (CSS px). */
+const MAX_READ_WIDTH = 900
 const PAGED_PADDING = 12
 const EMPTY_NOTES: Note[] = []
 const COLORS = HIGHLIGHT_COLORS.map((c) => c.color)
@@ -168,6 +173,8 @@ function PdfViewerInner({
   onToggleFocus,
   fillMode,
   onToggleFill,
+  panelOpen,
+  onTogglePanel,
   compact,
   fitKey,
   jumpRequest,
@@ -377,7 +384,9 @@ function PdfViewerInner({
   }, [])
 
   const firstWidth = sizes[0]?.w ?? 595
-  const widthFitScale = containerWidth > 0 ? Math.max(MIN_SCALE, (containerWidth - PAGE_PADDING * 2) / firstWidth) : 1
+  // Scroll mode fits the width, but never wider than a comfortable reading column.
+  const widthFitScale =
+    containerWidth > 0 ? Math.max(MIN_SCALE, Math.min(containerWidth - PAGE_PADDING * 2, MAX_READ_WIDTH) / firstWidth) : 1
   const spreadAvailable = canSpread(containerWidth, stageHeight, sizes[0])
   const spreadOn = paged && !fillMode && spreadPref && spreadAvailable && numPages > 0
   const spreadOnRef = useRef(spreadOn)
@@ -411,12 +420,12 @@ function PdfViewerInner({
     return root ? attachPenSelection(root) : undefined
   }, [])
 
-  // Reading focus (paged): the toolbar fades away after a few idle seconds; a tap at the top brings it back.
+  // Focus mode: the toolbar fades away after a few idle seconds; a tap at the top brings it back.
   useEffect(() => {
-    if (!paged || chromeHidden || menuOpen || searchOpen || pageDraft !== null || pending) return
+    if (!focusMode || chromeHidden || menuOpen || searchOpen || pageDraft !== null || pending) return
     const t = window.setTimeout(() => setChromeHidden(true), CHROME_IDLE_MS)
     return () => window.clearTimeout(t)
-  }, [paged, chromeHidden, menuOpen, searchOpen, pageDraft, pending, currentPage, chromeTick])
+  }, [focusMode, chromeHidden, menuOpen, searchOpen, pageDraft, pending, currentPage, chromeTick])
 
   const chromeHeight = () => chromeRef.current?.offsetHeight ?? 56
 
@@ -535,7 +544,7 @@ function PdfViewerInner({
           if (selActive) {
             /* keep as is */
           } else if (d < 0 || top < 80) setChromeHidden(false)
-          else if (!keepChrome.current) setChromeHidden(true)
+          else if (focusRef.current && !keepChrome.current) setChromeHidden(true)
         }
         if (window.getSelection()?.isCollapsed === false) updateSelection()
       })
@@ -1186,14 +1195,20 @@ function PdfViewerInner({
             onClick={togglePaged}
           />
           {trailing}
+          {onTogglePanel && (
+            <button type="button" className={styles.barBtn} aria-pressed={!!panelOpen} onClick={onTogglePanel} aria-label="Not paneli" title="Not paneli (N)">
+              <Icon icon={NotePanelIcon} size={17} />
+              <span className={styles.barLabel}>Not paneli</span>
+            </button>
+          )}
           {onToggleFill && (
-            <button type="button" className={styles.barBtn} aria-pressed={!!fillMode} onClick={onToggleFill} title={fillMode ? 'Eski haline döndür' : 'Ekranı doldur'}>
-              <Icon icon={FillIcon} size={16} /> Ekranı doldur
+            <button type="button" className={styles.barIcon} aria-pressed={!!fillMode} onClick={onToggleFill} aria-label="Ekranı doldur" title={fillMode ? 'Eski haline döndür' : 'Ekranı doldur'}>
+              <Icon icon={FillIcon} size={18} />
             </button>
           )}
           {onToggleFocus && (
-            <button type="button" className={styles.barBtn} aria-pressed={!!focusMode} onClick={onToggleFocus}>
-              <Icon icon={FocusIcon} size={16} /> Odak
+            <button type="button" className={styles.barIcon} aria-pressed={!!focusMode} onClick={onToggleFocus} aria-label="Odak" title="Odak: yalnızca sayfa (Esc ile çık)">
+              <Icon icon={FocusIcon} size={18} />
             </button>
           )}
           <div className={styles.menuWrap} data-pdf-menu>

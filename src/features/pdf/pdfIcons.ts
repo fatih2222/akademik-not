@@ -11,4 +11,5 @@ export {
   MessageSquarePlus as CommentHighlightIcon,
   Maximize as FocusIcon,
   Expand as FillIcon,
+  StickyNote as NotePanelIcon,
 } from 'lucide-react'

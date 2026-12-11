@@ -745,3 +745,37 @@
 .root[data-focus] .pagedStage {
   height: var(--pdf-viewport-h, 100dvh);
 }
+
+/* Toolbar buttons: the note panel keeps its label while there is room; fill and focus are icons. */
+.chrome {
+  container-type: inline-size;
+}
+.barIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target, 40px);
+  height: var(--touch-target, 40px);
+  padding: 0;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius-control, 10px);
+  cursor: pointer;
+}
+.barIcon:hover {
+  background: var(--fill-hover);
+  color: var(--color-text);
+}
+.barIcon[aria-pressed='true'] {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+@container (max-width: 720px) {
+  .barLabel {
+    display: none;
+  }
+  .barBtn {
+    padding: 0 var(--space-2);
+  }
+}

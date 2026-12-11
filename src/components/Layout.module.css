@@ -254,3 +254,14 @@
 .tabAdd:active {
   transform: scale(0.94);
 }
+
+/* PDF reader (tablet and up): no app sidebar, the page gets the full width. */
+.shell.shell[data-reader='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.shell[data-reader='true'] .sidebar {
+  display: none;
+}
+.shell[data-reader='true'] .column {
+  grid-column: 1;
+}

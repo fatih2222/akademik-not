@@ -100,7 +100,6 @@ test('notes page: folders, filter, select, pin, trash+undo', async ({ page }) =>
   await page.getByRole('navigation', { name: 'Klasörler' }).getByRole('button', { name: /Kitap Bir/ }).click()
   const tree = page.getByRole('tree', { name: 'Notlar' })
   await expect(tree.getByRole('treeitem')).toHaveCount(2)
-  await page.screenshot({ path: 'tmp/n1.png' })
   // page order inside a book
   expect((await tree.locator('[class*=label]').allInnerTexts())[0]).toBe('beta')
   // search
@@ -110,7 +109,6 @@ test('notes page: folders, filter, select, pin, trash+undo', async ({ page }) =>
   // select mode + trash
   await page.getByRole('button', { name: 'Seç', exact: true }).click()
   await tree.getByRole('checkbox', { name: /alfa/i }).click()
-  await page.screenshot({ path: 'tmp/n2.png' })
   await page.getByRole('button', { name: /Çöp/ }).click()
   await expect(tree.getByRole('treeitem')).toHaveCount(1)
   await page.getByRole('button', { name: 'Geri al' }).click()
@@ -129,13 +127,10 @@ test('sub-note inherits source; meta panel; backlinks', async ({ page }) => {
   await expect(page.getByText('Kaynak üst nottan alındı')).toBeVisible()
   await page.locator('.ProseMirror').click()
   await page.keyboard.type('alt içerik [[')
-  await page.screenshot({ path: 'tmp/link.png' })
   await page.keyboard.type('Alf')
   await page.waitForTimeout(300)
-  await page.screenshot({ path: 'tmp/link2.png' })
   await page.keyboard.press('Enter')
   await page.waitForTimeout(1200)
-  await page.screenshot({ path: 'tmp/link3.png' })
   console.log(await page.locator('.ProseMirror').innerHTML())
   expect(errs).toEqual([])
 })
@@ -155,7 +150,6 @@ test('note menu: trash right after typing, undo restores text; meta panel tags/p
   await expect(page.getByRole('textbox', { name: 'Başlık' })).toHaveValue('Silinecek')
   // meta
   await page.getByRole('button', { name: /Serbest/ }).click()
-  await page.screenshot({ path: 'tmp/meta.png' })
   expect(errs).toEqual([])
 })
 
