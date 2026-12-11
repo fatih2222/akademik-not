@@ -22,7 +22,7 @@ export function EmptyState({ icon, title, text, action, compact }: EmptyStatePro
         </span>
       )}
       <h3 className={styles.title}>{title}</h3>
-      {text && <p className={styles.text}>{text}</p>}
+      {text && <div className={styles.text}>{text}</div>}
       {action && <div className={styles.action}>{action}</div>}
     </div>
   )
