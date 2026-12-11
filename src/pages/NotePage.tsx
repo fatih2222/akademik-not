@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { isQuotaError, STORAGE_FULL_MESSAGE } from '../components/shell/storageFull'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { NoteMetaPanel, NoteMetaSummary } from '../components/notes/NoteMetaPanel'
 import { readMetaOpen, writeMetaOpen } from '../components/notes/metaOpen'
@@ -144,7 +145,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         if (error instanceof NoteMissingError) {
           toast.error('Bu not başka bir yerde silinmiş; değişiklikler kaydedilemedi.', { duration: 0 })
         } else if (!errorToast.current) {
-          errorToast.current = toast.error('Not kaydedilemedi — tekrar deneniyor', { duration: 0 })
+          errorToast.current = toast.error(isQuotaError(error) ? STORAGE_FULL_MESSAGE : 'Not kaydedilemedi — tekrar deneniyor', { duration: 0 })
         }
       } else if (status === 'saved' && errorToast.current) {
         toast.dismiss(errorToast.current)

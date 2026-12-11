@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { isQuotaError, STORAGE_FULL_MESSAGE } from './storageFull'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import { cleanupEmptyNotes, db, purgeOldTrash } from '../../data'
 import { useToast } from '../ui'
@@ -13,6 +14,13 @@ export function useStartupTasks() {
   useEffect(() => {
     if (startupDone) return
     startupDone = true
+    // Any write that fails because the device is full (anywhere in the app): tell the user once.
+    let warned = false
+    window.addEventListener('unhandledrejection', (e) => {
+      if (warned || !isQuotaError(e.reason)) return
+      warned = true
+      toast.error(STORAGE_FULL_MESSAGE, { duration: 0 })
+    })
     void purgeOldTrash().catch((e) => console.warn('Çöp kutusu temizlenemedi:', e))
     // Replay edits cut off by an abrupt close first, so the cleanup never deletes a recovered note.
     void recoverNoteDrafts()

@@ -11,8 +11,6 @@ import { SourceCover } from '../components/notes/SourceMini'
 import type { SourceRef } from '../components/notes/NoteGroupList'
 import {
   Button,
-  CloseIcon,
-  IconButton,
   ButtonLink,
   Card,
   EmptyState,
@@ -40,19 +38,16 @@ import { useNoteSummaries } from '../components/notes/noteData'
 import { pickRemembered } from '../components/notes/remember'
 import { formatPages, snippet } from '../lib/format'
 import { useYearlyGoal } from '../components/reading/goal'
-import { useBackupReminder } from '../features/backup'
+import { QuickBackup } from '../features/backup'
 import styles from './HomePage.module.css'
 
-const DISMISS_KEY = 'akademik-not:backupReminderDismissed'
 
 export function HomePage() {
   const [now] = useState(() => new Date())
   const subtitle = now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const sources = useSources()
   const sourceMap = useMemo(() => new Map<string, SourceRef>((sources ?? []).map((s) => [s.id, s])), [sources])
-  const reminder = useBackupReminder()
   const composer = useNoteComposer()
-  const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(DISMISS_KEY) === '1')
 
   return (
     <Page width="wide">
@@ -68,23 +63,7 @@ export function HomePage() {
 
       <ReadingStrip />
 
-      {reminder.due && !dismissed && (
-        <div className={styles.reminder} role="status">
-          <span className={styles.reminderText}>
-            {reminder.daysSince === null ? 'Henüz yedek almadınız.' : `Son yedeğinizin üzerinden ${reminder.daysSince} gün geçti.`}{' '}
-            <Link to="/settings">Yedekle</Link>
-          </span>
-          <IconButton
-            size="sm"
-            label="Hatırlatmayı kapat"
-            icon={<CloseIcon size={14} />}
-            onClick={() => {
-              sessionStorage.setItem(DISMISS_KEY, '1')
-              setDismissed(true)
-            }}
-          />
-        </div>
-      )}
+      <QuickBackup />
 
       <div className={styles.grid}>
         <div className={styles.main}>

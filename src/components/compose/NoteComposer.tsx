@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { isQuotaError, STORAGE_FULL_MESSAGE } from '../shell/storageFull'
 import { useNavigate } from 'react-router-dom'
 import { NOTE_KIND_LABELS, createNote, useAllTags, useSource, type NoteKind } from '../../data'
 import { OcrCaptureDialog } from '../../features/ocr'
@@ -130,8 +131,8 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
       onClose()
       if (openFullscreen) navigate(`/notes/${note.id}`)
       else toast.success('Not kaydedildi', { action: { label: 'Aç', onClick: () => navigate(`/notes/${note.id}`) } })
-    } catch {
-      toast.error('Not kaydedilemedi. Lütfen tekrar deneyin.')
+    } catch (e) {
+      toast.error(isQuotaError(e) ? STORAGE_FULL_MESSAGE : 'Not kaydedilemedi. Lütfen tekrar deneyin.')
       setBusy(false)
     }
   }
