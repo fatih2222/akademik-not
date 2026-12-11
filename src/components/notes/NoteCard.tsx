@@ -35,7 +35,7 @@ export const NoteCard = memo(function NoteCard({ note, source, hideSource, selec
       <span className={cx(styles.bar, styles[note.kind as NoteKind])} aria-hidden="true" />
       <div className={styles.main}>
         <div className={styles.top}>
-          <span className={styles.kind}>{NOTE_KIND_LABELS[note.kind]}</span>
+          <span className={styles.kind}>{note.kind === 'free' ? '' : NOTE_KIND_LABELS[note.kind]}</span>
           {note.pinned && <Icon icon={PinIcon} size={14} className={styles.pin} label="Sabitlenmiş" />}
           <span className={styles.date}>{relativeDay(note.updatedAt)}</span>
         </div>

@@ -1,0 +1,21 @@
+import { expect, test } from '@playwright/test'
+
+test('page tree: create a page, add a sub-page, breadcrumb and tree show it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('./')
+  const tree = page.getByRole('tree', { name: 'Sayfalar' })
+  await page.getByRole('button', { name: /İlk sayfanı oluştur|Yeni sayfa/ }).first().click()
+  await expect(page).toHaveURL(/notes\/./)
+  await page.getByRole('textbox', { name: 'Başlık' }).fill('Tez')
+  await page.locator('.ProseMirror').click()
+  await page.keyboard.type('Ana sayfa metni')
+  const parentUrl = page.url()
+  await page.getByRole('main').getByRole('button', { name: 'Alt sayfa ekle', exact: true }).click()
+  await expect(page).not.toHaveURL(parentUrl)
+  await expect(page.getByRole('textbox', { name: 'Başlık' })).toHaveValue('')
+  await page.getByRole('textbox', { name: 'Başlık' }).fill('Bölüm 1')
+  await page.locator('.ProseMirror').click()
+  await page.keyboard.type('Bölüm metni')
+  await expect(page.getByRole('navigation', { name: 'Konum' }).getByRole('link', { name: 'Tez' })).toBeVisible()
+  await expect(tree.getByRole('link', { name: 'Bölüm 1' })).toBeVisible({ timeout: 10_000 })
+})

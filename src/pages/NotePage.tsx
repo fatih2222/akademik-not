@@ -10,6 +10,7 @@ import { journalEdit, settleJournal } from '../components/notes/draftJournal'
 import { validatePageRange } from '../components/notes/pageRange'
 import { PinIcon, PinOffIcon, RestoreIcon } from '../components/notes/icons'
 import { QuoteCardDialog } from '../components/share/QuoteCardDialog'
+import { MovePageDialog, Subpages } from '../components/pages'
 import {
   Breadcrumbs,
   Button,
@@ -29,6 +30,7 @@ import {
   useToast,
   type BreadcrumbItem,
   type MenuItem,
+  PlusIcon,
 } from '../components/ui'
 import { Backlinks, NoteEditor, type NoteEditorHandle } from '../features/editor'
 import {
@@ -47,6 +49,7 @@ import {
   type NoteKind,
 } from '../data'
 import { formatPages } from '../lib/format'
+import { pageLabel, useAncestors } from '../data'
 import styles from './NotePage.module.css'
 
 type Patch = Partial<Omit<Note, 'id' | 'createdAt'>>
@@ -61,7 +64,8 @@ class NoteMissingError extends Error {
 export function NotePage() {
   const { id } = useParams()
   const note = useNote(id)
-  if (note === undefined) {
+  // The live query keeps the previous note until the new one loads: never show (and edit) it under the new URL.
+  if (note === undefined || (note && note.id !== id)) {
     return (
       <div className={styles.page}>
         <Skeleton height={28} width="40%" />
@@ -113,6 +117,10 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
 
   // Local draft: the source of truth while editing. DB is written via the autosave hook.
   const [title, setTitle] = useState(initial.title)
+  // Browser tab / task switcher shows the page's own name.
+  useEffect(() => {
+    document.title = `${pageLabel({ title, plainText: initial.plainText })} · Akademik Not`
+  }, [title, initial.plainText])
   const [kind, setKind] = useState<NoteKind>(initial.kind)
   const [sourceId, setSourceId] = useState<string | null>(initial.sourceId)
   const [pageStart, setPageStart] = useState(initial.pageStart?.toString() ?? '')
@@ -121,6 +129,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const [collectionIds, setCollectionIds] = useState(initial.collectionIds)
   const [metaOpen, setMetaOpen] = useState(readMetaOpen)
   const [quoteOpen, setQuoteOpen] = useState(false)
+  const [moveOpen, setMoveOpen] = useState(false)
+  const ancestors = useAncestors(noteId)
   const [quoteText, setQuoteText] = useState('')
   const editorHandle = useRef<NoteEditorHandle | null>(null)
   const knownUpdatedAt = useRef(initial.updatedAt)
@@ -284,7 +294,9 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   }, [siblings, noteId])
 
   const sourceLink = sourceId && source ? `/sources/${sourceId}` : null
-  const crumbs: BreadcrumbItem[] = sourceLink
+  const crumbs: BreadcrumbItem[] = ancestors && ancestors.length > 0
+    ? [...ancestors.map((a) => ({ label: pageLabel(a), to: `/notes/${a.id}` })), { label: title.trim() || 'Başlıksız sayfa' }]
+    : sourceLink
     ? [
         { label: 'Kitaplık', to: '/sources' },
         { label: source!.title, to: sourceLink },
@@ -294,6 +306,12 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
 
   const pdfPage = initial.pdfAnchor?.page ?? (source?.pdfFileId ? range.start.value : undefined)
   const pdfLink = source?.pdfFileId && pdfPage ? `/pdf/${source.pdfFileId}?page=${pdfPage}` : null
+
+  async function addSubpage() {
+    await flush()
+    const n = await createNote({ kind: 'free', parentId: noteId, position: Date.now() })
+    navigate(`/notes/${n.id}`)
+  }
 
   async function duplicate() {
     await flush()
@@ -358,6 +376,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   }
 
   const menu: MenuItem[] = [
+    { label: 'Taşı…', icon: <FileTextIcon size={16} />, onSelect: () => setMoveOpen(true) },
+    { label: 'Alt sayfa ekle', icon: <PlusIcon size={16} />, onSelect: () => void addSubpage() },
     { label: 'Çoğalt', icon: <CopyIcon size={16} />, onSelect: () => void duplicate() },
     { label: 'Markdown olarak kopyala', icon: <FileTextIcon size={16} />, onSelect: () => void copyMarkdown() },
     { label: 'Alıntı kartı oluştur', icon: <FileTextIcon size={16} />, onSelect: openQuoteCard },
@@ -406,6 +426,12 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         </div>
       </div>
 
+      <MovePageDialog
+        noteId={noteId}
+        currentParentId={ancestors?.at(-1)?.id ?? null}
+        open={moveOpen}
+        onClose={() => setMoveOpen(false)}
+      />
       <QuoteCardDialog
         open={quoteOpen}
         onClose={() => setQuoteOpen(false)}
@@ -501,6 +527,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
               save({ content, plainText, linkedNoteIds: extractLinkedNoteIds(content) })
             }}
           />
+
+          <Subpages noteId={noteId} />
 
           <Backlinks noteId={noteId} />
 

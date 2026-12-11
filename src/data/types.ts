@@ -127,6 +127,12 @@ export interface Note {
   trashedWithSourceId?: string
   /** Set when the note was detached (sourceId -> null) because this source was trashed; restoring the source relinks. */
   detachedFromSourceId?: string
+  /** v5 page tree: the note this note is nested under (Notion-like sub-pages). null/undefined = top level. */
+  parentId?: string | null
+  /** v5: sort key among siblings (defaults to createdAt). */
+  position?: number
+  /** Set when the note was trashed because this ancestor page was trashed (restored with it). */
+  trashedWithParentId?: string
 }
 
 export interface Collection {

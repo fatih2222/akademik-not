@@ -1,0 +1,159 @@
+import { useCallback, useEffect, useState } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { createNote, pageLabel, usePageTree, type PageNode, type PageTree as Tree } from '../../data'
+import { ChevronRightIcon, FileTextIcon, PlusIcon, cx, useToast } from '../ui'
+import styles from './PageTree.module.css'
+
+const OPEN_KEY = 'akademik-not:page-tree-open'
+
+function readOpen(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) ?? '[]') as string[])
+  } catch {
+    return new Set()
+  }
+}
+
+function writeOpen(ids: Set<string>) {
+  try {
+    localStorage.setItem(OPEN_KEY, JSON.stringify([...ids].slice(-300)))
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** Creates an empty page (optionally under a parent) and opens it. Untouched empty pages are discarded on leave. */
+export function useCreatePage() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  return useCallback(
+    async (parentId: string | null) => {
+      try {
+        const n = await createNote({ kind: 'free', parentId, position: Date.now() })
+        navigate(`/notes/${n.id}`)
+      } catch {
+        toast.error('Sayfa oluşturulamadı.')
+      }
+    },
+    [navigate, toast],
+  )
+}
+
+/** Sidebar "Sayfalar": the Notion-like tree of notes and their sub-pages. */
+export function PageTree() {
+  const tree = usePageTree()
+  const [open, setOpen] = useState(readOpen)
+  const createPage = useCreatePage()
+  const { pathname } = useLocation()
+  const currentId = /^\/notes\/([^/]+)$/.exec(pathname)?.[1]
+
+  // Reveal the open page: expand its ancestors.
+  useEffect(() => {
+    if (!tree || !currentId) return
+    const chain: string[] = []
+    let node = tree.byId.get(decodeURIComponent(currentId))
+    while (node?.parentId && tree.byId.has(node.parentId) && chain.length < 50) {
+      chain.push(node.parentId)
+      node = tree.byId.get(node.parentId)
+    }
+    if (chain.some((id) => !open.has(id))) {
+      const next = new Set(open)
+      chain.forEach((id) => next.add(id))
+      writeOpen(next)
+      setOpen(next) // eslint-disable-line react-hooks/set-state-in-effect -- reveal follows navigation
+    }
+  }, [tree, currentId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggle = (id: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      writeOpen(next)
+      return next
+    })
+
+  const addChild = (id: string) => {
+    setOpen((prev) => {
+      const next = new Set(prev).add(id)
+      writeOpen(next)
+      return next
+    })
+    void createPage(id)
+  }
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.head}>
+        <span className={styles.heading}>Sayfalar</span>
+        <button type="button" data-quick="" className={styles.headAdd} onClick={() => void createPage(null)} aria-label="Yeni sayfa" title="Yeni sayfa">
+          <PlusIcon size={16} aria-hidden="true" />
+        </button>
+      </div>
+      {tree === undefined ? null : tree.roots.length === 0 ? (
+        <button type="button" data-quick="" className={styles.emptyBtn} onClick={() => void createPage(null)}>
+          <PlusIcon size={15} aria-hidden="true" /> İlk sayfanı oluştur
+        </button>
+      ) : (
+        <ul className={styles.list} role="tree" aria-label="Sayfalar">
+          {tree.roots.map((n) => (
+            <TreeRow key={n.id} node={n} tree={tree} depth={0} open={open} onToggle={toggle} onAdd={addChild} />
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function TreeRow({
+  node,
+  tree,
+  depth,
+  open,
+  onToggle,
+  onAdd,
+}: {
+  node: PageNode
+  tree: Tree
+  depth: number
+  open: Set<string>
+  onToggle: (id: string) => void
+  onAdd: (id: string) => void
+}) {
+  const kids = tree.children.get(node.id) ?? []
+  const expanded = kids.length > 0 && open.has(node.id)
+  return (
+    <li role="treeitem" aria-expanded={kids.length ? expanded : undefined} aria-selected={false}>
+      <div className={styles.row} style={{ paddingLeft: `calc(${depth} * 14px)` }}>
+        {kids.length > 0 ? (
+          <button
+            type="button"
+            className={styles.twist}
+            onClick={() => onToggle(node.id)}
+            aria-label={expanded ? 'Daralt' : 'Genişlet'}
+          >
+            <ChevronRightIcon size={15} className={cx(styles.chev, expanded && styles.chevOpen)} aria-hidden="true" />
+          </button>
+        ) : (
+          <span className={styles.twist} aria-hidden="true">
+            <FileTextIcon size={14} className={styles.leafIcon} />
+          </span>
+        )}
+        <NavLink to={`/notes/${node.id}`} className={({ isActive }) => cx(styles.link, isActive && styles.active)}>
+          <span className={styles.label}>{pageLabel(node)}</span>
+          {kids.length > 0 && !expanded && <span className={styles.count}>{kids.length}</span>}
+        </NavLink>
+        <button type="button" data-quick="" className={styles.add} onClick={() => onAdd(node.id)} aria-label={`“${pageLabel(node)}” içine alt sayfa ekle`} title="Alt sayfa ekle">
+          <PlusIcon size={15} aria-hidden="true" />
+        </button>
+      </div>
+      {expanded && (
+        <ul role="group" className={styles.list}>
+          {kids.map((k) => (
+            <TreeRow key={k.id} node={k} tree={tree} depth={depth + 1} open={open} onToggle={onToggle} onAdd={onAdd} />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}

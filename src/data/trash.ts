@@ -15,13 +15,38 @@ export const isTrashed = (r: { deletedAt?: number | null }): boolean => !!r.dele
 
 /* --------------------------------- trash ---------------------------------- */
 
-export async function trashNote(id: string): Promise<void> {
-  const now = Date.now()
-  await db.notes.where('id').equals(id).modify((n: Note) => {
-    if (n.deletedAt) return
-    n.deletedAt = now
-    n.updatedAt = now
+/**
+ * Moves notes to the trash together with their sub-pages (marked `trashedWithParentId`, restored
+ * with the page). Returns the ids the caller asked for that were actually trashed.
+ */
+export async function trashNotesWithSubpages(ids: string[], now = Date.now()): Promise<string[]> {
+  return db.transaction('rw', db.notes, async () => {
+    const done: string[] = []
+    for (const id of ids) {
+      const n = await db.notes.get(id)
+      if (!n || n.deletedAt) continue
+      await db.notes.update(id, { deletedAt: now, updatedAt: now })
+      done.push(id)
+      // Breadth-first walk of the alive descendants.
+      let level = [id]
+      const seen = new Set(level)
+      while (level.length) {
+        const kids = await db.notes.where('parentId').anyOf(level).toArray()
+        level = []
+        for (const k of kids) {
+          if (seen.has(k.id)) continue
+          seen.add(k.id)
+          level.push(k.id)
+          if (!k.deletedAt) await db.notes.update(k.id, { deletedAt: now, trashedWithParentId: id, updatedAt: now })
+        }
+      }
+    }
+    return done
   })
+}
+
+export async function trashNote(id: string): Promise<void> {
+  await trashNotesWithSubpages([id])
 }
 
 export async function restoreNote(id: string): Promise<void> {
@@ -31,13 +56,21 @@ export async function restoreNote(id: string): Promise<void> {
     const now = Date.now()
     const src = n.sourceId ? await db.sources.get(n.sourceId) : undefined
     const sourceGone = n.sourceId !== null && (!src || !!src.deletedAt)
+    // Parent page still in the trash (or gone): the restored page moves to the top level.
+    const parent = n.parentId ? await db.notes.get(n.parentId) : undefined
+    const parentGone = !!n.parentId && (!parent || !!parent.deletedAt)
     await db.notes.update(id, {
       deletedAt: null,
       trashedWithSourceId: undefined,
+      trashedWithParentId: undefined,
       updatedAt: now,
       // Source is still in the trash (or gone): restore the note detached, remember the link.
       ...(sourceGone ? { sourceId: null, detachedFromSourceId: src ? n.sourceId! : undefined } : {}),
+      ...(parentGone ? { parentId: null } : {}),
     })
+    // Sub-pages that went to the trash with this page come back with it.
+    const subs = await db.notes.filter((x) => x.trashedWithParentId === id).toArray()
+    for (const x of subs) await db.notes.update(x.id, { deletedAt: null, trashedWithParentId: undefined, updatedAt: now })
   })
 }
 
@@ -109,7 +142,24 @@ const PURGE_TABLES = () => [db.sources, db.notes, db.pdfFiles, db.pdfPageTexts, 
 
 /** Permanent delete of a note + tombstone. Must run inside a transaction covering notes+deletions (or standalone). */
 function purgeNoteRow(id: string): Promise<void> {
-  return db.notes.delete(id).then(() => writeTombstone('notes', id))
+  // Sub-pages trashed with it are purged too; other children move to the top level.
+  return db.notes
+    .where('parentId')
+    .equals(id)
+    .toArray()
+    .then((kids) =>
+      Promise.all(
+        kids.map((k) =>
+          k.deletedAt && k.trashedWithParentId === id
+            ? db.notes.delete(k.id).then(() => writeTombstone('notes', k.id))
+            : db.notes.update(k.id, { parentId: null, updatedAt: Date.now() }).then(() => undefined),
+        ),
+      ),
+    )
+    .then(() => db.notes.filter((x) => x.trashedWithParentId === id && !!x.deletedAt).toArray())
+    .then((deep) => Promise.all(deep.map((k) => db.notes.delete(k.id).then(() => writeTombstone('notes', k.id)))))
+    .then(() => db.notes.delete(id))
+    .then(() => writeTombstone('notes', id))
 }
 
 export async function purgeNote(id: string): Promise<void> {

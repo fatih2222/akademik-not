@@ -302,3 +302,10 @@
   font-size: var(--font-size-xs);
   color: var(--color-text-subtle);
 }
+.linkBtn {
+  width: 100%;
+  font-family: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}

@@ -429,7 +429,7 @@ export function SettingsPage() {
               değişmez.
             </p>
             <div className={styles.actions}>
-              <Button variant="danger" icon={<UploadIcon size={18} />} onClick={() => restoreInput.current?.click()} disabled={busy}>
+              <Button variant="secondary" icon={<UploadIcon size={18} />} onClick={() => restoreInput.current?.click()} disabled={busy}>
                 Geri yükle…
               </Button>
             </div>

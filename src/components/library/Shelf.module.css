@@ -18,18 +18,7 @@
   min-height: 190px;
 }
 .slot::after {
-  content: '';
-  position: absolute;
-  inset: auto calc(-1 * var(--pad)) 0;
-  height: 12px;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--color-accent) 38%, var(--color-surface-sunken)),
-    color-mix(in srgb, var(--color-accent) 20%, var(--color-surface-sunken))
-  );
-  border-top: 1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
-  box-shadow: 0 3px 5px -2px rgb(30 20 5 / 22%);
-  border-radius: 1px;
+  content: none;
 }
 .coverLink {
   position: relative;

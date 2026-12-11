@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Collection, type Note, type Source } from '../../data'
+import { db, trashNotesWithSubpages, type Collection, type Note, type Source } from '../../data'
 import type { NoteLike } from './noteListing'
 import { dedupeTags, sameTag, tagKey } from './tags'
 
@@ -88,18 +88,7 @@ export function useShelfCounts(collections: Collection[] | undefined): Map<strin
 
 /** Moves notes to the trash in one transaction (same fields as trashNote). Returns the ids actually trashed. */
 export async function trashNotes(ids: string[]): Promise<string[]> {
-  const now = Date.now()
-  const done: string[] = []
-  await db.notes
-    .where('id')
-    .anyOf(ids)
-    .modify((n: Note) => {
-      if (n.deletedAt) return
-      n.deletedAt = now
-      n.updatedAt = now
-      done.push(n.id)
-    })
-  return done
+  return trashNotesWithSubpages(ids)
 }
 
 /** Adds a shelf to many notes. */

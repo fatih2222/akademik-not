@@ -220,7 +220,9 @@ function checkNote(r: Rec, bad: (m: string) => void) {
   if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
   if (r.pinned !== undefined && typeof r.pinned !== 'boolean') bad('pinned true/false olmalı')
   if (r.deletedAt !== undefined && r.deletedAt !== null && !isNum(r.deletedAt)) bad('deletedAt sayı veya null olmalı')
-  for (const k of ['trashedWithSourceId', 'detachedFromSourceId'])
+  if (r.parentId !== undefined && r.parentId !== null && !isStr(r.parentId)) bad('parentId metin veya null olmalı')
+  if (r.position !== undefined && !isNum(r.position)) bad('position sayı olmalı')
+  for (const k of ['trashedWithSourceId', 'detachedFromSourceId', 'trashedWithParentId'])
     if (r[k] !== undefined && !isStr(r[k])) bad(`${k} metin olmalı`)
 }
 

@@ -3,14 +3,16 @@
   margin: 0 auto;
   padding: var(--space-6) max(var(--space-5), var(--safe-left)) var(--space-8) max(var(--space-5), var(--safe-right));
 }
-.w-narrow {
-  max-width: 720px;
+/* Every page shares one left edge (the wide container); narrower pages only limit their content. */
+.page {
+  max-width: calc(var(--content-wide-width) + 2 * var(--space-6));
+  padding-inline: max(var(--space-6), var(--safe-left)) max(var(--space-6), var(--safe-right));
 }
-.w-default {
+.w-narrow > * {
+  max-width: 760px;
+}
+.w-default > * {
   max-width: var(--content-max-width);
-}
-.w-wide {
-  max-width: var(--content-wide-width);
 }
 .w-full {
   max-width: none;
@@ -82,4 +84,9 @@
 }
 .gap-lg {
   gap: var(--space-6);
+}
+@media (max-width: 600px) {
+  .page {
+    padding-inline: max(var(--space-4), var(--safe-left)) max(var(--space-4), var(--safe-right));
+  }
 }

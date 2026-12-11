@@ -283,6 +283,7 @@ function ReadingStrip({ sources }: { sources: readonly Source[] | undefined }) {
       <span className={styles.stripItem}>
         Bu hafta <strong>{weekMin}</strong> dk
       </span>
+      {stats.last7Days.some((d) => d.ms > 0) && (
       <svg className={styles.bars} viewBox="0 0 70 24" role="img" aria-label="Son 7 günün okuma süresi">
         {stats.last7Days.map((d, i) => {
           const h = d.ms > 0 ? Math.max(2, (d.ms / max) * 22) : 1
@@ -293,6 +294,7 @@ function ReadingStrip({ sources }: { sources: readonly Source[] | undefined }) {
           )
         })}
       </svg>
+      )}
       {goal > 0 && (
         <span className={styles.stripItem}>
           {stats.last7Days[6].date.slice(0, 4)} hedefi: <strong>{stats.booksFinishedThisYear}</strong> / {goal} kitap

@@ -51,6 +51,7 @@ function safeDecode(value: string): string {
 function pageTitle(pathname: string): string {
   if (pathname === '/') return 'Ana Sayfa'
   if (pathname.startsWith('/tags/')) return `#${safeDecode(pathname.slice(6))}`
+  if (/^\/notes\/./.test(pathname)) return 'Not'
   return TITLES.find(([p]) => pathname === p || pathname.startsWith(`${p}/`))?.[1] ?? 'Akademik Not'
 }
 

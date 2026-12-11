@@ -1,0 +1,126 @@
+.root {
+  margin-bottom: var(--space-5);
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  min-height: 32px;
+}
+.heading {
+  font-size: var(--font-size-2xs);
+  font-weight: 650;
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+.headAdd,
+.add,
+.twist {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--color-text-subtle);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.headAdd:hover,
+.add:hover,
+button.twist:hover {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  border-radius: var(--radius-md);
+}
+.row:hover {
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+.chev {
+  transition: transform var(--duration) var(--ease);
+}
+.chevOpen {
+  transform: rotate(90deg);
+}
+.leafIcon {
+  opacity: 0.8;
+}
+.link {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 36px;
+  padding-right: var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.active {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.row:has(.active) {
+  background: var(--color-primary-soft);
+}
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.count {
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+/* The "+" appears on hover with a mouse; always visible on touch screens. */
+.add {
+  opacity: 0;
+}
+.row:hover .add,
+.add:focus-visible {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .add {
+    opacity: 0.7;
+  }
+  .row,
+  .link {
+    min-height: 42px;
+  }
+}
+.emptyBtn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  background: none;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}

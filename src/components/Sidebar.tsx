@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   ChevronDownIcon,
+  FileTextIcon,
   HomeIcon,
   CloseIcon,
   Icon,
@@ -25,6 +26,7 @@ import {
 } from './ui'
 import { BookOpenIcon } from './ui/icons'
 import { useLibraryCounts, useTagGroups } from './useCounts'
+import { PageTree } from './pages'
 import styles from './Sidebar.module.css'
 
 interface SidebarProps {
@@ -146,7 +148,15 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
           <NavItem to="/notes" icon={NotesIcon} label="Notlar" count={counts.notes} collapsed={collapsed} />
           <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<span className={styles.kbdHint}><Kbd>{IS_APPLE ? '⌘ K' : 'Ctrl K'}</Kbd></span>} collapsed={collapsed} />
           <NavItem to="/settings" icon={SettingsIcon} label="Ayarlar" collapsed={collapsed} />
+          {collapsed && !onCloseDrawer && (
+            <button type="button" className={cx(styles.link, styles.linkBtn)} onClick={onToggleCollapsed} title="Sayfalar">
+              <Icon icon={FileTextIcon} size={19} className={styles.linkIcon} />
+              <span className={styles.label}>Sayfalar</span>
+            </button>
+          )}
         </div>
+
+        {!collapsed && <PageTree />}
 
         <div className={cx(styles.group, styles.tagGroup)}>
           <button

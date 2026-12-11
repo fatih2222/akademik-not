@@ -304,9 +304,12 @@ hr {
 
 /* ---- Legacy shared primitives (kept for existing pages; prefer the ui kit) ---- */
 .page {
-  max-width: var(--content-max-width);
+  max-width: calc(var(--content-wide-width) + 2 * var(--space-6));
   margin: 0 auto;
-  padding: var(--space-6) var(--space-5) var(--space-7);
+  padding: var(--space-6) var(--space-6) var(--space-7);
+}
+.page > * {
+  max-width: var(--content-max-width);
 }
 .page-header {
   display: flex;
@@ -455,5 +458,10 @@ hr {
   :root {
     --touch-target: 44px;
     --control-height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .page {
+    padding-inline: var(--space-4);
   }
 }

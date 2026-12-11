@@ -68,6 +68,10 @@ export class AkademikNotDB extends Dexie {
     this.version(4).stores({
       readingSessions: 'id, sourceId, startedAt',
     })
+    // v5: page tree (notes nested under notes). Existing notes stay top level (no parentId).
+    this.version(5).stores({
+      notes: 'id, sourceId, kind, *tags, *collectionIds, createdAt, updatedAt, deletedAt, *linkedNoteIds, parentId',
+    })
   }
 }
 

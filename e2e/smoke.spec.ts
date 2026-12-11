@@ -16,7 +16,7 @@ test('text typed right before an abrupt reload is not lost', async ({ page }) =>
   await page.locator('.ProseMirror').click()
   await page.keyboard.type('Tablet testi')
   await page.goto('./notes') // no wait: the debounced write has not run yet
-  await expect(page.getByText('Tablet testi').first()).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('main').getByText('Tablet testi').first()).toBeVisible({ timeout: 10_000 })
 })
 
 test('library, search, settings and trash pages load', async ({ page }) => {
