@@ -108,9 +108,10 @@
   flex: 1 1 8rem;
 }
 
-/* Main area sized to its content (a two-page spread): the panel fills the rest, never below 340px. */
+/* Main area keeps the spread at its normal size; the panel takes whatever is left (it shrinks
+   first, down to 260px, before the spread does). */
 .root[data-fit-main] .panel {
   flex: 1 1 0;
   width: auto;
-  min-width: 340px;
+  min-width: 260px;
 }

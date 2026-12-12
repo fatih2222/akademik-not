@@ -33,11 +33,11 @@ test('reader fits the screen; landscape keeps the spread beside the note panel, 
   const before = (await page.locator('[data-page-number="1"]').boundingBox())!
   await page.getByRole('button', { name: 'Not paneli', exact: true }).click()
   await expect(page.getByRole('complementary', { name: 'Not paneli' })).toBeVisible()
-  // Landscape: the spread stays, pushed left; the panel fills the remaining width (>= 340px).
+  // Landscape: the spread stays, pushed left; the panel fills the remaining width.
   if (landscape) {
     await expect(stage).toHaveAttribute('data-spread', '')
     const panel = (await page.getByRole('complementary', { name: 'Not paneli' }).boundingBox())!
-    expect(panel.width).toBeGreaterThanOrEqual(339)
+    expect(panel.width).toBeGreaterThanOrEqual(259)
     expect(panel.x + panel.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1)
   }
   await expectTopBarVisible(page)
@@ -50,6 +50,8 @@ test('reader fits the screen; landscape keeps the spread beside the note panel, 
   expect(after.y + after.height).toBeLessThanOrEqual(area.y + area.height + 1)
   expect(after.x + after.width).toBeLessThanOrEqual(area.x + area.width + 1)
   if (!landscape) expect(after.height).toBeLessThan(before.height)
+  // Landscape: the spread keeps its normal size beside the panel.
+  if (landscape) expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(2)
   expect(errors).toEqual([])
 })
 
