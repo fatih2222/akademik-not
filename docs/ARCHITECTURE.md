@@ -125,6 +125,19 @@ JSON file `{ app:'akademik-not', formatVersion: 2, exportedAt, dbVersion: 2, inc
 - **Restore** replaces everything (all 7 tables incl. tombstones) in one transaction; blob-less pdf/cover records keep the local blob of the same id.
 - **Merge** (`planMerge`, pure): by id, newer `updatedAt` wins (so trashed state propagates); covers: newer `updatedAt` wins. Tombstones: an incoming record is not added if a (local or incoming) tombstone has `deletedAt >= updatedAt`; a local record is deleted if the file has such a tombstone (with its pdf file/page texts/cover; notes of a deleted source are detached; deleted collections are stripped from notes/sources). A local edit newer than the tombstone survives. Tombstones are unioned (max `deletedAt`). Records deleted before v2 have no tombstone and may come back from old backups.
 
+## Google Drive backup (`src/features/drive`)
+
+Browser-only: Google Identity Services token model + Drive REST v3 via `fetch`; scope `drive.file` (only files this app creates).
+- `config.ts`: `GOOGLE_CLIENT_ID` (or `VITE_GOOGLE_CLIENT_ID`). Empty = the Ayarlar card says "Drive bağlantısı henüz yapılandırılmadı" and nothing else changes.
+- `auth.ts`: lazy-loads `accounts.google.com/gsi/client`; the access token (~1 h) lives in memory only. A token is requested only from a tap (`requestToken`/`ensureToken`); `disconnect()` revokes it and clears local state.
+- `state.ts`: localStorage `akademik-not:drive` (connected flag, last backup time, last data signature, folder ids; never tokens) plus an in-memory run status for the UI.
+- `helpers.ts` (pure, tested): naming, retention (newest 10 kept, only files named `akademik-not-*.zip` are ever deleted), missing-binary detection, query/multipart builders. `driveApi.ts`: `DriveClient` (list, folders, multipart/resumable upload, delete, download; fetch injectable).
+- Layout on Drive: visible folder "Akademik Not Yedekleri" (data ZIPs, created with `includePdfs:false`) and subfolder "dosyalar" (one file per PDF / cover, `appProperties {kind,id[,v]}`; covers are versioned by `updatedAt`). Binaries are uploaded first, then the data ZIP.
+- `sync.ts`: `backupToDrive`, `listDriveBackups`, `downloadDriveBackup`, `attachMissingBinaries` (restore downloads only blobs missing locally, then the normal `mergeBackup` / `restoreBackupWithReport` run). `dataSignature` = counts + newest `updatedAt` of notes/sources.
+- `controller.ts`: `runDriveBackup(interactive)`, single-flight; failures go to the diagnostics error log and a quiet status line. A success also calls `setLastExportAt`, so the home reminder stops nagging.
+- `useDriveAutoBackup.ts`: mounted once as `<DriveAutoBackup />` in `AppProviders`. Backs up 2 min after the last change and on `visibilitychange` hidden, only while a valid token exists (never opens a popup). `useDriveBackupNudge` drives the "Drive'a yedekle" button in `QuickBackup` (connected, changed, last Drive backup > 24 h).
+- UI: `DriveCard` at the top of Ayarlar → Yedekleme (connect, back up now, restore dialog with Birleştir / Tümünü değiştir, disconnect).
+
 ## Feature contracts (verbatim)
 
 ### 1. `src/features/editor/index.ts`

@@ -31,6 +31,7 @@ import {
   useBackupReminder,
   type ReminderDays,
 } from './reminder'
+import { DriveCard } from '../drive'
 import { dbFingerprint, readDataStats, type DataStats } from './stats'
 import {
   formatBytes,
@@ -398,6 +399,8 @@ export function SettingsPage() {
             </div>
           )}
           <p className={styles.help}>Son yedek: {lastExport ? fmtDate(lastExport) : 'yok'}</p>
+
+          <DriveCard groupClassName={styles.group} helpClassName={styles.help} actionsClassName={styles.actions} />
 
           <div className={styles.group}>
             <h3>Yedekle</h3>

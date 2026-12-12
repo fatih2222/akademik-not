@@ -4,6 +4,7 @@ import { createBackup } from './backup'
 import { backupFileName } from './format'
 import { useBackupReminder } from './reminder'
 import { setLastExportAt } from './storage'
+import { useDriveBackupNudge } from '../drive/useDriveBackupNudge'
 import styles from './QuickBackup.module.css'
 
 function download(file: File) {
@@ -33,6 +34,8 @@ export function QuickBackup() {
   const toast = useToast()
   const { due, daysSince } = useBackupReminder()
   const [busy, setBusy] = useState(false)
+  const [driveBusy, setDriveBusy] = useState(false)
+  const nudge = useDriveBackupNudge()
   // Empty library and never backed up: nothing to protect yet.
   const hidden = !due && daysSince === null
 
@@ -66,16 +69,31 @@ export function QuickBackup() {
     }
   }
 
-  if (hidden) return null
+  if (hidden && !nudge.offer) return null
   return (
     <div className={`${styles.line} ${due ? styles.due : ''}`} role={due ? 'status' : undefined}>
       <span className={styles.text}>
         {describeAge(daysSince)}
         {due && <span className={styles.hint}> · Notlarınız yalnızca bu cihazda; bir yedek alın.</span>}
       </span>
-      <Button size="sm" variant={due ? 'primary' : 'secondary'} loading={busy} onClick={() => void run()}>
-        Şimdi yedekle
-      </Button>
+      <span className={styles.actions}>
+        {nudge.offer && (
+          <Button
+            size="sm"
+            variant="primary"
+            loading={driveBusy}
+            onClick={() => {
+              setDriveBusy(true)
+              void nudge.run().finally(() => setDriveBusy(false))
+            }}
+          >
+            Drive’a yedekle
+          </Button>
+        )}
+        <Button size="sm" variant={due && !nudge.offer ? 'primary' : 'secondary'} loading={busy} onClick={() => void run()}>
+          Şimdi yedekle
+        </Button>
+      </span>
     </div>
   )
 }
