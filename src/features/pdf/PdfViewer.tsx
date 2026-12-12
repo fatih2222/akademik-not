@@ -12,7 +12,7 @@ import { getPdfIndexStatus, indexPdfText, subscribePdfIndexProgress } from './in
 import type { PdfIndexStatus } from './indexStatus'
 import { clampPage, classifySwipe, edgeZone, pagedFitScale, pagedWindow } from './paged'
 import { attachPenSelection } from './penSelect'
-import { canSpread, spreadFitDims, spreadLabel, spreadPages, spreadStart, spreadWindow, turnSpread } from './spread'
+import { SPREAD_GAP, canSpread, spreadFitDims, spreadLabel, spreadPages, spreadStart, spreadWindow, turnSpread } from './spread'
 import { useWakeLock } from './wakeLock'
 import { PdfPageView } from './PdfPageView'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
@@ -40,6 +40,12 @@ export interface PdfViewerProps {
   onPageChange?: (page: number, pageCount: number) => void
   /** Note panel toggle in the top bar, shown when given. */
   panelOpen?: boolean
+  /**
+   * Landscape with the note panel open: keep the two-page spread, sized to the full height, and
+   * report its width so the panel can take the rest of the screen.
+   */
+  spreadBesidePanel?: boolean
+  onSpreadWidth?: (width: number | null) => void
   onTogglePanel?: () => void
   /** Full screen: top and bottom bars hide; a tap in the middle of the page shows them. */
   fullscreen?: boolean
@@ -127,6 +133,8 @@ function PdfViewerInner({
   onHighlightClick,
   onPageChange,
   panelOpen,
+  spreadBesidePanel,
+  onSpreadWidth,
   onTogglePanel,
   fullscreen = false,
   onToggleFullscreen,
@@ -297,7 +305,18 @@ function PdfViewerInner({
   const pagedH = area.h - PAGE_PAD * 2
   const firstSize = sizes[0]
   const spreadAvailable = canSpread(pagedW, pagedH, firstSize)
-  const spreadOn = paged && spreadPref && spreadAvailable && numPages > 0
+  const portraitPages = !!firstSize && firstSize.h >= firstSize.w
+  const besideSpread = paged && spreadPref && !!spreadBesidePanel && portraitPages && numPages > 1
+  const spreadOn = paged && spreadPref && numPages > 0 && (spreadAvailable || (besideSpread && pagedW >= 400))
+  // Width of a height-fitted spread (depends on the height only, so no feedback with the panel width).
+  const besideWidth =
+    besideSpread && firstSize && pagedH > 0
+      ? Math.ceil((pagedH / firstSize.h) * (firstSize.w * 2 + SPREAD_GAP) + PAGE_PAD * 2 + 2)
+      : null
+  useEffect(() => {
+    onSpreadWidth?.(besideWidth)
+  }, [besideWidth, onSpreadWidth])
+  useEffect(() => () => onSpreadWidth?.(null), [onSpreadWidth])
   const shownPages = useMemo(
     () => (spreadOn ? spreadPages(spreadStart(currentPage, numPages), numPages) : [currentPage]),
     [spreadOn, currentPage, numPages],

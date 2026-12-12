@@ -42,6 +42,8 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   const toast = useToast()
   const highlights = usePdfHighlights(source.id)
   const portrait = usePortrait()
+  // Width of the two-page spread beside the open note panel; the panel takes the rest.
+  const [spreadWidth, setSpreadWidth] = useState<number | null>(null)
   const panelKey = `akademik-not:pdf-panel:${source.id}`
   const [panelOpen, setPanelOpenState] = useState(() => {
     try {
@@ -203,6 +205,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
       <SplitView
         open={panelOpen}
         portrait={portrait}
+        mainWidth={panelOpen && !portrait ? spreadWidth : null}
         panel={
           <SideNotePanel
             sourceId={source.id}
@@ -230,6 +233,8 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
             <ButtonLink to={`/sources/${source.id}`} variant="ghost" size="sm" className={styles.back} aria-label="Kaynak sayfası" title="Kaynak sayfası" icon={<ArrowLeftIcon size={20} />} />
           }
           panelOpen={panelOpen}
+          spreadBesidePanel={panelOpen && !portrait}
+          onSpreadWidth={setSpreadWidth}
           onTogglePanel={() => setPanelOpen((o) => !o)}
           menuExtra={<ReadingSessionControl source={source} getPage={getPage} />}
         />

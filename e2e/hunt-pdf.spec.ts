@@ -16,7 +16,7 @@ async function expectTopBarVisible(page: Page) {
   }
 }
 
-test('reader fits the screen; landscape shows a spread that becomes one page beside the note panel', async ({ page }, info) => {
+test('reader fits the screen; landscape keeps the spread beside the note panel, which takes the rest', async ({ page }, info) => {
   const errors = trackErrors(page)
   await openPdf(page, makePdf(6, true), 'deneme-a4.pdf')
   const stage = page.locator('[data-paged-stage]')
@@ -33,8 +33,13 @@ test('reader fits the screen; landscape shows a spread that becomes one page bes
   const before = (await page.locator('[data-page-number="1"]').boundingBox())!
   await page.getByRole('button', { name: 'Not paneli', exact: true }).click()
   await expect(page.getByRole('complementary', { name: 'Not paneli' })).toBeVisible()
-  // Landscape: too narrow beside the panel for two pages. Portrait: the panel is a bottom sheet.
-  if (landscape) await expect(stage).not.toHaveAttribute('data-spread', '')
+  // Landscape: the spread stays, pushed left; the panel fills the remaining width (>= 340px).
+  if (landscape) {
+    await expect(stage).toHaveAttribute('data-spread', '')
+    const panel = (await page.getByRole('complementary', { name: 'Not paneli' }).boundingBox())!
+    expect(panel.width).toBeGreaterThanOrEqual(339)
+    expect(panel.x + panel.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1)
+  }
   await expectTopBarVisible(page)
   expect(await noOverflow(page)).toBe(true)
   // Re-fitted to the smaller area, still entirely visible.
