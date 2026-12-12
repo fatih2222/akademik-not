@@ -19,7 +19,7 @@ async function pageFor(noteId: string, numbering: boolean): Promise<{ input: Not
   )
   const note = doc.sections[0]?.notes[0] ?? doc.sections[0]?.sub?.[0]?.notes[0]
   if (!note) throw new Error('Not bulunamadı.')
-  const citation = data.sources.length > 0 ? doc.sections[0].heading : undefined
+  const citation = data.sources.length > 0 ? doc.sections[0].citation : undefined
   return { input: { note, title: data.title, citation }, docTitle: data.title, sourceId: data.sources[0]?.id }
 }
 
@@ -42,6 +42,7 @@ export async function printNote(noteId: string, opts: PrintNoteOptions = {}): Pr
   first.input.tree = info ?? undefined
   first.input.showNumbers = numbering
   first.input.depth = 0
+  first.input.number = numbering ? info?.current.number : undefined
   if (info) first.input.breadcrumb = breadcrumbOf(info.ancestors)
   const items: NotePageInput[] = [first.input]
 

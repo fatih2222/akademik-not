@@ -121,3 +121,36 @@ describe('note links', () => {
     expect(page).not.toContain('href="#n-t1"')
   })
 })
+
+describe('export consistency', () => {
+  const hl = { page: 3, rects: [], selectedText: 'v' } as never
+  const notes = [
+    mk('n1', 'Bölüm', { pageStart: 1 }),
+    mk('n2', '1.1 Alt', { parentId: 'n1' }),
+    mk('n3', 'Vurgu', { kind: 'quote', parentId: 'n2', pdfAnchor: hl }),
+    mk('n4', '1.2 Diğer', { parentId: 'n1' }),
+  ]
+  it('numbers a highlight child below its parent and leaves the top note unnumbered', () => {
+    const d = buildDocument({ title: 'K', exportedAt: new Date(2026, 0, 1), sources: [{ ...book, notes }], looseNotes: [] }, OPTS)
+    expect(d.sections[0].notes.map((n) => [n.title, n.number])).toEqual([
+      ['Bölüm', undefined],
+      ['1.1 Alt', undefined],
+      ['Vurgu', '1.1.1'],
+      ['1.2 Diğer', undefined],
+    ])
+  })
+  it('uses "Title — Author (year)" as section heading and keeps the citation separately', () => {
+    const d = buildDocument({ title: 'K', exportedAt: new Date(2026, 0, 1), sources: [{ ...book, notes }], looseNotes: [] }, OPTS)
+    expect(d.sections[0].heading).toBe('Kitap — A B (1964)')
+    expect(d.sections[0].citation).toContain('1964')
+    const noYear = buildDocument({ title: 'K', exportedAt: new Date(2026, 0, 1), sources: [{ ...book, citable: { ...book.citable, year: undefined }, notes }], looseNotes: [] }, OPTS)
+    expect(noYear.sections[0].heading).toBe('Kitap — A B')
+  })
+  it('starts long sub-notes on a new page and keeps short ones inline', () => {
+    const long = { type: 'doc', content: Array.from({ length: 9 }, (_, i) => para(text(`satır ${i}`))) }
+    const input = { title: 'K', exportedAt: new Date(2026, 0, 1), sources: [{ ...book, notes: [mk('n1', 'Üst'), mk('n2', 'Uzun alt', { parentId: 'n1', content: long }), mk('n3', 'Kısa alt', { parentId: 'n1' })] }], looseNotes: [] }
+    const html = renderHtml(buildDocument(input, OPTS))
+    expect(html).toMatch(/<article class="note brk" id="n-n2">/)
+    expect(html).toMatch(/<article class="note short" id="n-n3">/)
+  })
+})

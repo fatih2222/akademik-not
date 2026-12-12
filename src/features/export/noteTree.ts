@@ -3,7 +3,7 @@
  * Ordering and labels come from the page tree of `data/pages` (same as the sidebar). No I/O.
  */
 import { NOTE_KIND_LABELS, buildPageTree, pageLabel, type Note } from '../../data'
-import { hasOwnNumber, pageRange } from './model'
+import { hasOwnNumber, pageRange, placeTree } from './model'
 
 export interface TreeAncestor {
   id: string
@@ -15,7 +15,7 @@ export interface TreeAncestor {
 
 export interface TreeEntry {
   id: string
-  /** Hierarchical number relative to the printed note: "1", "1.1", "1.1.2". */
+  /** Hierarchical number with the printed note as "1": "1.1", "1.1.2". */
   number: string
   /** The title already starts with its own number, so `number` is not printed. */
   ownNumbered: boolean
@@ -31,7 +31,8 @@ export interface TreeEntry {
 
 export interface NoteTreeInfo {
   ancestors: TreeAncestor[]
-  current: { id: string; title: string; kindLabel: string }
+  /** `number` is "1" unless some title in the tree carries its own number (then the top note stays unnumbered). */
+  current: { id: string; title: string; kindLabel: string; number?: string }
   /** Every living descendant in sidebar order (pre-order). */
   entries: TreeEntry[]
 }
@@ -73,32 +74,44 @@ export function buildNoteTreeInfo(
     })
   }
 
-  const entries: TreeEntry[] = []
-  const walk = (parentId: string, prefix: string, depth: number) => {
-    const visited = new Set<string>()
-    ;(full.children.get(parentId) ?? []).forEach((c, i) => {
-      if (visited.has(c.id) || seen.has(c.id)) return
-      visited.add(c.id)
-      const number = prefix ? `${prefix}.${i + 1}` : `${i + 1}`
+  // The living subtree of the note (cycle-safe), numbered by the same function the book and shelf exports use.
+  const subtree: Note[] = []
+  const inTree = new Set([noteId])
+  const queue = [noteId]
+  while (queue.length > 0) {
+    for (const c of full.children.get(queue.shift()!) ?? []) {
       const n = raw.get(c.id)
-      entries.push({
-        id: c.id,
-        number,
-        ownNumbered: hasOwnNumber(c.title),
-        depth,
-        title: pageLabel(c),
-        kindLabel: NOTE_KIND_LABELS[c.kind],
-        pages: pageRange(n?.pageStart, n?.pageEnd),
-        edited: formatDateDmy(n?.updatedAt ?? 0),
-      })
-      seen.add(c.id)
-      walk(c.id, number, depth + 1)
-    })
+      if (!n || inTree.has(c.id) || seen.has(c.id)) continue
+      inTree.add(c.id)
+      subtree.push(n as Note)
+      queue.push(c.id)
+    }
   }
-  walk(noteId, '', 1)
+  const root = raw.get(noteId) as Note
+  const entries: TreeEntry[] = placeTree([root, ...subtree])
+    .filter((p) => p.note !== root)
+    .map((p) => {
+      const n = p.note
+      return {
+        id: n.id,
+        // The printed note is "1", exactly as in the book and shelf exports.
+        number: p.number,
+        ownNumbered: hasOwnNumber(n.title),
+        depth: p.depth,
+        title: pageLabel(n),
+        kindLabel: NOTE_KIND_LABELS[n.kind],
+        pages: pageRange(n.pageStart, n.pageEnd),
+        edited: formatDateDmy(n.updatedAt),
+      }
+    })
 
   if (ancestors.length === 0 && entries.length === 0) return null
-  return { ancestors, current: { id: me.id, title: pageLabel(me), kindLabel: NOTE_KIND_LABELS[me.kind] }, entries }
+  const anyOwn = hasOwnNumber(root.title) || entries.some((e) => e.ownNumbered)
+  return {
+    ancestors,
+    current: { id: me.id, title: pageLabel(me), kindLabel: NOTE_KIND_LABELS[me.kind], number: anyOwn ? undefined : '1' },
+    entries,
+  }
 }
 
 /** "Üst not: A › B" or undefined for a top-level note. */

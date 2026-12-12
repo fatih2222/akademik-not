@@ -54,8 +54,10 @@ export interface ExportSection {
   notes: ExportNote[]
   /** Sections nested below this one (the "Vurgular" part of a book). */
   sub?: ExportSection[]
-  /** Short label for the table of contents when `heading` is a long citation. */
+  /** Short label for the table of contents when `heading` is long. */
   tocLabel?: string
+  /** Full formatted citation of a source section (shown under the title of a single-note export). */
+  citation?: string
   /** Source sections may be empty; the renderers show an empty-state line. */
 }
 
@@ -315,7 +317,10 @@ export function pageRange(start?: number | null, end?: number | null): string | 
 }
 
 /** Notes ordered by page (pageless last), then creation date. */
-export function sortNotes<T extends NoteLike>(notes: T[]): T[] {
+/** What ordering and numbering need from a note. */
+export type Orderable = Pick<NoteLike, 'createdAt' | 'pageStart' | 'id' | 'parentId' | 'position'>
+
+export function sortNotes<T extends Orderable>(notes: T[]): T[] {
   return [...notes].sort((a, b) => {
     const pa = a.pageStart ?? Number.POSITIVE_INFINITY
     const pb = b.pageStart ?? Number.POSITIVE_INFINITY
@@ -343,7 +348,7 @@ interface Placed<T> {
  * Orders notes as a tree: roots (notes whose parent is not in the list) by page, children by position.
  * Notes without ids form a flat list. Cycles never loop; stranded notes are appended as roots.
  */
-export function placeTree<T extends NoteLike>(notes: T[]): Placed<T>[] {
+export function placeTree<T extends Orderable>(notes: T[]): Placed<T>[] {
   const ids = new Set(notes.map((n) => n.id).filter((id): id is string => !!id))
   const kids = new Map<string, T[]>()
   const roots: T[] = []
@@ -404,14 +409,18 @@ const isLooseHighlight = (n: NoteLike, ids: Set<string>) => !!n.pdfAnchor && !(n
  * Notes of one source or shelf group as tree sections: topic notes with their sub-notes (numbered),
  * then a "Vurgular" subsection with the highlights in page order.
  */
-function treeSection(heading: string, notes: NoteLike[], opts: ExportOptions, tocLabel?: string): ExportSection {
+function treeSection(heading: string, notes: NoteLike[], opts: ExportOptions, tocLabel?: string, citation?: string): ExportSection {
   const ids = new Set(notes.map((n) => n.id).filter((id): id is string => !!id))
   const highlights = notes.filter((n) => isLooseHighlight(n, ids))
   const topics = notes.filter((n) => !isLooseHighlight(n, ids))
+  const placed = placeTree(topics)
+  // When any title carries its own number, the top notes stay unnumbered (their children's numbers hang off them).
+  const topNumbered = !placed.some((p) => hasOwnNumber(p.note.title.trim()))
   const section: ExportSection = {
     heading,
     tocLabel,
-    notes: placeTree(topics).map((p) => toExportNote(p.note, opts, { depth: p.depth, number: p.number })),
+    citation,
+    notes: placed.map((p) => toExportNote(p.note, opts, { depth: p.depth, number: p.depth === 0 && !topNumbered ? undefined : p.number })),
   }
   if (highlights.length > 0) {
     section.sub = [
@@ -422,6 +431,14 @@ function treeSection(heading: string, notes: NoteLike[], opts: ExportOptions, to
     ]
   }
   return section
+}
+
+/** Section heading of a source: "Title — Author (year)"; missing parts are left out (never "t.y."). */
+export function sourceHeading(s: ExportSourceInput): string {
+  const c = s.citable
+  const authors = (c.authors ?? []).map((a) => a.trim()).filter(Boolean).join(', ')
+  const who = [authors, c.year ? `(${c.year})` : ''].filter(Boolean).join(' ')
+  return [s.title.trim(), who].filter(Boolean).join(' — ')
 }
 
 /** Builds the format-neutral document. Sections: one per source (by source) or one per month (by date). */
@@ -452,7 +469,7 @@ export function buildDocument(input: ExportInput, opts: ExportOptions): ExportDo
     }
   } else {
     input.sources.forEach((s, i) => {
-      sections.push(treeSection(citations[i], s.notes, withLinks, s.title))
+      sections.push(treeSection(sourceHeading(s), s.notes, withLinks, s.title, citations[i]))
     })
     if (input.looseNotes.length > 0) {
       sections.push(treeSection(input.sources.length > 0 ? 'Kaynaksız notlar' : '', input.looseNotes, withLinks))

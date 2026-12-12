@@ -94,8 +94,9 @@ function blocksHtml(blocks: Block[]): string {
     .join('')
 }
 
-/** Roughly short enough to keep on one page. */
+/** Roughly short enough to keep on one page (about six lines). */
 const SHORT_BLOCKS = 6
+const isShort = (note: ExportNote) => note.blocks.length <= SHORT_BLOCKS && !note.blocks.some((b) => b.type === 'drawing')
 
 /** "Kind: Title" (free notes: just the title), with the tree number in front. */
 function noteHead(note: ExportNote): string {
@@ -114,8 +115,9 @@ function noteHtml(note: ExportNote): string {
     .filter(Boolean)
     .map((m) => escapeHtml(m!))
     .join(' · ')
-  const hasDrawing = note.blocks.some((b) => b.type === 'drawing')
-  const cls = note.blocks.length <= SHORT_BLOCKS && !hasDrawing ? 'note short' : 'note'
+  const short = isShort(note)
+  // Sub-notes start on a new page unless they are very short.
+  const cls = ['note', short ? 'short' : '', (note.depth ?? 0) > 0 && !short ? 'brk' : ''].filter(Boolean).join(' ')
   return (
     `<article class="${cls}"${note.id ? ` id="${escapeHtml(anchorOf(note.id))}"` : ''}><h${level}${level > 3 ? ' class="nh"' : ''}>${head}</h${level}>` +
     (meta ? `<p class="meta">${meta}</p>` : '') +
@@ -139,6 +141,7 @@ p { margin: 0 0 0.6em; orphans: 3; widows: 3; }
 .meta { margin: -0.2em 0 0.6em; break-after: avoid; page-break-after: avoid; }
 .empty { font-style: italic; }
 .note { margin-bottom: 1.2em; }
+.note.brk { break-before: page; page-break-before: always; }
 .note.short { break-inside: avoid; page-break-inside: avoid; }
 blockquote { margin: 0.6em 0 0.8em 0.4em; padding: 0.1em 0 0.1em 1em; border-left: 2.5pt solid #999; font-style: italic; font-size: 11.5pt; color: #222; break-inside: avoid; page-break-inside: avoid; }
 blockquote p { margin-bottom: 0.4em; }
@@ -156,8 +159,10 @@ h4.nh, h5.nh, h6.nh { font-size: 11.5pt; margin-top: 1em; }
 .body h4, .body h5, .body h6 { font-size: 11pt; }
 a.nl { color: #000; text-decoration: none; border-bottom: 0.5pt solid #888; font-style: italic; }
 em.gone { color: #777; }
-.notepage h2 { font-size: 17pt; margin-top: 0; border-bottom: 0; padding-bottom: 0; }
-.notepage h3 { font-size: 14pt; margin-top: 0; }
+.notepage h2 { font-size: 15pt; margin-top: 0; border-bottom: 0; padding-bottom: 0; }
+.notepage h3 { font-size: 13pt; margin-top: 0; }
+.notepage h4 { font-size: 11.5pt; margin-top: 0; }
+.notepage h5, .notepage h6 { font-size: 11pt; margin-top: 0; }
 .tree.toc { margin-bottom: 1.8em; }
 .tree.toc a { color: inherit; text-decoration: none; }
 .tree.toc .num { margin-right: 0.1em; }
@@ -224,7 +229,7 @@ export function treeBlockHtml(info: NoteTreeInfo, showNumbers = true): string {
   if (depth > 0) sub += '</li>' + '</ul></li>'.repeat(depth - 1) + '</ul>'
 
   let html =
-    `<li class="me">` + node(`<span class="t">${escapeHtml(info.current.title)}</span>${muted([info.current.kindLabel])}`) + sub + '</li>'
+    `<li class="me">` + node(`${showNumbers && info.current.number ? `<span class="num">${escapeHtml(info.current.number)}</span>` : ''}<span class="t">${escapeHtml(info.current.title)}</span>${muted([info.current.kindLabel])}`) + sub + '</li>'
   for (let i = info.ancestors.length - 1; i >= 0; i--) {
     const a = info.ancestors[i]
     html = `<li class="up">` + node(`<span class="t">${escapeHtml(a.title)}</span>${muted([a.kindLabel, a.source])}`) + `<ul>${html}</ul></li>`
@@ -275,7 +280,7 @@ export function renderNoteHtml(note: ExportNote, title: string, citation?: strin
 /** Several notes in one document, each starting on a new page. */
 export function renderNotesHtml(items: NotePageInput[], docTitle: string): string {
   printedIds = new Set(items.map((it) => it.note.id).filter((id): id is string => !!id))
-  return page(docTitle, items.map((it, i) => notePageHtml(it, i > 0)).join(''))
+  return page(docTitle, items.map((it, i) => notePageHtml(it, i > 0 && !isShort(it.note))).join(''))
 }
 
 interface TocNode {

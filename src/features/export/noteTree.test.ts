@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { placeTree } from './model'
 import { ancestorTitlesOf, breadcrumbOf, buildNoteTreeInfo, formatDateDmy } from './noteTree'
 
 let seq = 0
@@ -35,7 +36,7 @@ describe('buildNoteTreeInfo', () => {
   })
   it('numbers the whole subtree and skips trashed notes', () => {
     const info = buildNoteTreeInfo(notes, 'root')!
-    expect(info.entries.map((e) => `${e.number} ${e.title}`)).toEqual(['1 A', '1.1 B', '1.1.1 C', '1.2 D'])
+    expect(info.entries.map((e) => `${e.number} ${e.title}`)).toEqual(['1.1 A', '1.1.1 B', '1.1.1.1 C', '1.1.2 D'])
     expect(info.entries[1]).toMatchObject({ depth: 2, pages: 's. 3–5', kindLabel: 'Alıntı', edited: '05.03.2026' })
   })
   it('is null without parent and children', () => {
@@ -62,4 +63,21 @@ describe('breadcrumb', () => {
 
 it('formats dates', () => {
   expect(formatDateDmy(new Date(2026, 0, 9).getTime())).toBe('09.01.2026')
+})
+
+describe('numbering is shared with the book export', () => {
+  it('numbers a highlight child under its own parent, not as a sibling', () => {
+    const tree = [
+      n('top', null, { title: '1. Bölüm' }),
+      n('s1', 'top', { title: '1.1 Birinci' }),
+      n('h1', 's1', { kind: 'quote', pdfAnchor: { page: 2, rects: [], selectedText: 'x' } }),
+      n('s2', 'top', { title: '1.2 İkinci' }),
+    ]
+    const info = buildNoteTreeInfo(tree, 'top')!
+    expect(info.entries.map((e) => `${e.number} ${e.title}`)).toEqual(['1.1 1.1 Birinci', '1.1.1 H1', '1.2 1.2 İkinci'])
+    expect(info.current.number).toBeUndefined()
+    // Same numbers as the book export gives the same tree.
+    const placed = placeTree(tree.map((t) => ({ ...t, content: null, tags: [] })) as never[]).map((p) => p.number)
+    expect(placed).toEqual(['1', '1.1', '1.1.1', '1.2'])
+  })
 })
