@@ -131,16 +131,29 @@ figure.drawing svg { display: block; width: 100%; height: auto; }
 .bib ol, .bib ul { list-style: none; padding: 0; }
 .bib li { padding-left: 2em; text-indent: -2em; margin-bottom: 0.5em; }
 .notepage.brk { break-before: page; page-break-before: always; }
-.tree { margin: 0.9em 0 1.4em; padding: 0.6em 0.9em 0.5em; border: 0.5pt solid #999; font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 9.5pt; line-height: 1.4; }
+.tree { margin: 1em 0 1.6em; padding: 0.9em 1.1em 0.8em; border-radius: 6pt; background: #f7f7f5; font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 9.5pt; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .tree.short { break-inside: avoid; page-break-inside: avoid; }
-.tree h2 { font-size: 10.5pt; margin: 0 0 0.4em; padding: 0; border: 0; text-transform: uppercase; letter-spacing: 0.04em; }
-.tree h3 { font-size: 8.5pt; margin: 0.7em 0 0.2em; color: #555; text-transform: uppercase; letter-spacing: 0.04em; }
-.tree ul { list-style: none; margin: 0; padding: 0; }
-.tree li { margin: 0; padding-top: 0.1em; padding-bottom: 0.1em; border-left: 0.5pt solid #bbb; break-inside: avoid; page-break-inside: avoid; }
-.tree li.me { font-weight: 700; border-left-color: #000; }
-.tree .tm { color: #666; font-weight: 400; }
-.tree .num { font-variant-numeric: tabular-nums; color: #444; margin-right: 0.3em; }
-.tree .dt { float: right; color: #666; font-variant-numeric: tabular-nums; margin-left: 1em; }
+.tree h2 { font-size: 8pt; margin: 0 0 0.7em; padding: 0; border: 0; color: #777; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+.tree ul { list-style: none; margin: 0; padding: 0 0 0 2.6pt; }
+.tree > ul { padding-left: 0; }
+.tree li { position: relative; margin: 0; padding: 0.22em 0 0.22em 16pt; break-inside: avoid; page-break-inside: avoid; }
+.tree > ul > li { padding-left: 0; }
+/* Branches: an elbow into each node, and the trunk continuing past every node but the last. */
+.tree ul ul > li::before { content: ''; position: absolute; left: 0; top: 0; width: 11pt; height: 0.95em; border-left: 0.9pt solid #b8b8b2; border-bottom: 0.9pt solid #b8b8b2; border-bottom-left-radius: 5pt; }
+.tree ul ul > li:not(:last-child)::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 0.9pt solid #b8b8b2; }
+.tree .n { display: flex; align-items: baseline; gap: 0.45em; }
+.tree .dot { flex: none; width: 5pt; height: 5pt; border-radius: 50%; background: #b8b8b2; transform: translateY(-0.05em); }
+.tree .t { font-weight: 500; }
+.tree .tm { color: #888; font-weight: 400; font-size: 8.5pt; }
+.tree .num { color: #999; font-variant-numeric: tabular-nums; font-size: 8.5pt; }
+.tree .dt { margin-left: auto; padding-left: 1em; color: #999; font-size: 8.5pt; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tree .up .t { color: #555; }
+.tree .up > .n .dot { background: #fff; border: 0.9pt solid #999; }
+.tree .me > .n .t { font-weight: 700; color: #000; }
+.tree .me > .n .dot { width: 7pt; height: 7pt; background: #111; }
+.tree .me > .n .t::after { content: 'bu not'; margin-left: 0.5em; padding: 0.05em 0.45em; border-radius: 3pt; background: #111; color: #fff; font-size: 7pt; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
+.tree .d1 > .n .t { font-weight: 650; }
+.tree .d1:not(:last-child) { padding-bottom: 0.6em; }
 @media screen { body { padding: 12mm 10mm; } }
 `
 
@@ -152,10 +165,8 @@ function page(title: string, body: string): string {
   )
 }
 
-/** The "Not ağacı" block: ancestors, the note itself (marked) and its numbered subtree. */
+/** The "Not ağacı" block: one branching diagram from the top ancestor down through this note to its subtree. */
 export function treeBlockHtml(info: NoteTreeInfo): string {
-  const row = (depth: number, inner: string, cls = '') =>
-    `<li class="${cls}" style="padding-left:${(depth * 1.1).toFixed(1)}em">${inner}</li>`
   const muted = (parts: (string | undefined)[]) => {
     const t = parts
       .filter(Boolean)
@@ -163,30 +174,31 @@ export function treeBlockHtml(info: NoteTreeInfo): string {
       .join(' · ')
     return t ? ` <span class="tm">${t}</span>` : ''
   }
-  const up = info.ancestors.length
-  const parts: string[] = []
-  if (up > 0) {
-    parts.push('<h3>Üst notlar</h3><ul>')
-    info.ancestors.forEach((a, i) => parts.push(row(i, `${escapeHtml(a.title)}${muted([a.kindLabel, a.source])}`)))
-    parts.push('</ul>')
-  }
-  parts.push(
-    `<ul class="cur">${row(up, `<span class="mark">◆ Bu not</span> ${escapeHtml(info.current.title)}${muted([info.current.kindLabel])}`, 'me')}</ul>`,
-  )
-  if (info.entries.length > 0) {
-    parts.push('<h3>Alt notlar</h3><ul>')
-    for (const e of info.entries) {
-      parts.push(
-        row(
-          up + e.depth,
-          `<span class="dt">${escapeHtml(e.edited)}</span><span class="num">${escapeHtml(e.number)}</span> ${escapeHtml(e.title)}${muted([e.kindLabel, e.pages])}`,
-        ),
+  const node = (inner: string) => `<div class="n"><span class="dot"></span>${inner}</div>`
+
+  // Subtree (pre-order with depths) -> nested lists.
+  let sub = ''
+  let depth = 0
+  for (const e of info.entries) {
+    if (e.depth > depth) sub += '<ul>'.repeat(e.depth - depth)
+    else sub += '</li>' + '</ul></li>'.repeat(depth - e.depth)
+    depth = e.depth
+    sub +=
+      `<li class="d${e.depth}">` +
+      node(
+        `<span class="num">${escapeHtml(e.number)}</span><span class="t">${escapeHtml(e.title)}</span>${muted([e.kindLabel, e.pages])}<span class="dt">${escapeHtml(e.edited)}</span>`,
       )
-    }
-    parts.push('</ul>')
   }
-  const cls = info.ancestors.length + info.entries.length <= 12 ? 'tree short' : 'tree'
-  return `<section class="${cls}" aria-label="Not ağacı"><h2>Not ağacı</h2>${parts.join('')}</section>`
+  if (depth > 0) sub += '</li>' + '</ul></li>'.repeat(depth - 1) + '</ul>'
+
+  let html =
+    `<li class="me">` + node(`<span class="t">${escapeHtml(info.current.title)}</span>${muted([info.current.kindLabel])}`) + sub + '</li>'
+  for (let i = info.ancestors.length - 1; i >= 0; i--) {
+    const a = info.ancestors[i]
+    html = `<li class="up">` + node(`<span class="t">${escapeHtml(a.title)}</span>${muted([a.kindLabel, a.source])}`) + `<ul>${html}</ul></li>`
+  }
+  const cls = info.ancestors.length + info.entries.length <= 14 ? 'tree short' : 'tree'
+  return `<section class="${cls}" aria-label="Not ağacı"><h2>Not ağacı</h2><ul>${html}</ul></section>`
 }
 
 export interface NotePageInput {

@@ -164,10 +164,10 @@ test('note tree block and sub-note choice in the PDF', async ({ page }) => {
 
   const withKids = await run(true)
   expect(withKids).toContain('Not ağacı')
-  expect(withKids).toContain('Üst notlar')
+  expect(withKids).toContain('<li class="up">')
   expect(withKids).toContain('Kant çalışması')
-  expect(withKids).toContain('◆ Bu not')
-  expect(withKids).toContain('Alt notlar')
+  expect(withKids).toContain('<li class="me">')
+  expect(withKids).toContain('<li class="d1">')
   expect(withKids).toContain('1.1')
   expect(withKids).toContain('Zaman')
   expect(withKids).toContain('s. 4–6')
