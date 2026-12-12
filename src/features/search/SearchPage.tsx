@@ -282,8 +282,11 @@ export function SearchPage() {
   // Debounce typing (~150ms) and mirror the query to the URL (replace: no history spam).
   useEffect(() => {
     const t = setTimeout(() => {
-      lastWrittenQ.current = input
       setDebounced(input)
+      // Nothing typed since the URL was last in sync: never write back over a newer URL
+      // (e.g. a navigation that landed while this timer was pending).
+      if (input === lastWrittenQ.current) return
+      lastWrittenQ.current = input
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev)
