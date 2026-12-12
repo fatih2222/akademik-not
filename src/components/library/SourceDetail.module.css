@@ -214,7 +214,7 @@
 }
 @media (min-width: 1000px) {
   .detailGrid {
-    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
     align-items: start;
   }
   .detailInfo {

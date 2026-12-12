@@ -545,6 +545,17 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         aria-label="Başlık"
         value={title}
         enterKeyHint="next"
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return
+          const atEnd = e.currentTarget.selectionStart === e.currentTarget.value.length && e.currentTarget.selectionEnd === e.currentTarget.value.length
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            if (!e.shiftKey) editorHandle.current?.focusStart()
+          } else if (e.key === 'ArrowDown' && atEnd && !e.shiftKey) {
+            e.preventDefault()
+            editorHandle.current?.focusStart()
+          }
+        }}
         onChange={(e) => {
           setTitle(e.target.value)
           save({ title: e.target.value })

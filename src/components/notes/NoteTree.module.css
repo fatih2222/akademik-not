@@ -141,13 +141,18 @@ button.twist:hover,
   flex-direction: column;
   min-width: 0;
 }
-.label,
 .sub {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Titles wrap onto two lines before they are cut. */
 .label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   font-weight: 600;
   line-height: 1.35;
 }

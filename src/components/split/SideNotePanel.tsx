@@ -139,9 +139,15 @@ function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onO
           save({ title: v })
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+          if (e.nativeEvent.isComposing) return
+          const el = e.currentTarget
+          const atEnd = el.selectionStart === el.value.length && el.selectionEnd === el.value.length
+          if (e.key === 'Enter') {
             e.preventDefault()
-            document.querySelector<HTMLElement>('[data-note-panel] .ProseMirror')?.focus()
+            if (!e.shiftKey) editorHandle.current?.focusStart()
+          } else if (e.key === 'ArrowDown' && atEnd && !e.shiftKey) {
+            e.preventDefault()
+            editorHandle.current?.focusStart()
           }
         }}
       />

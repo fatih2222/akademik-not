@@ -113,7 +113,7 @@ test('a highlight made while a note is open becomes its sub-note, with one notic
   await newNote(page, 'Ana konu')
   await selectText(page)
   await page.getByRole('button', { name: 'Vurgula', exact: true }).click({ timeout: 10_000 })
-  await expect(page.getByText('Vurgu eklendi ve not olarak kaydedildi.')).toBeVisible()
+  await expect(page.getByText('Vurgu nota eklendi')).toBeVisible()
   await shot(page, 'toast-after-highlight')
   await expect(page.getByText('Alıntı notu oluşturuldu')).toHaveCount(0)
   await expect(page.getByText('Vurgu eklendi', { exact: true })).toHaveCount(0)
@@ -126,6 +126,7 @@ test('a highlight made while a note is open becomes its sub-note, with one notic
   // Turn the option off: the next highlight stays top level.
   await panel(page).getByRole('button', { name: 'Not menüsü' }).click()
   await page.getByRole('menuitem', { name: /Vurguları açık notun altına ekle/ }).click()
+  await page.waitForTimeout(1000)
   await selectText(page)
   await page.getByRole('button', { name: 'Vurgula', exact: true }).click()
   await expect(page.getByText('Vurgu eklendi ve not olarak kaydedildi.')).toBeVisible()

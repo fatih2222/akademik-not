@@ -228,10 +228,16 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
       const now = Date.now()
       const burst = lastToast.current && now - lastToast.current.at < 800 ? lastToast.current.count + 1 : 1
       if (lastToast.current) toast.dismiss(lastToast.current.id)
-      const id = toast.success(
-        burst > 1 ? `Seçim ${burst} sayfaya yayıldı; her sayfa için vurgu ve not oluşturuldu.` : 'Vurgu eklendi ve not olarak kaydedildi.',
-        { action: { label: 'Nota ekle', onClick: () => addQuote(anchor.page, text) } },
-      )
+      // Already filed under the open note: one short notice, nothing left to add.
+      const message =
+        burst > 1
+          ? `Seçim ${burst} sayfaya yayıldı; her sayfa için vurgu ve not oluşturuldu.`
+          : under
+            ? 'Vurgu nota eklendi'
+            : 'Vurgu eklendi ve not olarak kaydedildi.'
+      const id = under
+        ? toast.success(message)
+        : toast.success(message, { action: { label: 'Nota ekle', onClick: () => addQuote(anchor.page, text) } })
       lastToast.current = { id, at: now, count: burst }
     } catch {
       toast.error('Alıntı notu kaydedilemedi. Depolama alanını kontrol edip yeniden deneyin.')

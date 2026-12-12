@@ -1,3 +1,4 @@
+import { formatPageRange } from '../../components/notes/pageRange'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -55,7 +56,7 @@ function Marked({ segments }: { segments: Segment[] }) {
 
 function pageLabel(h: SearchHit): string | null {
   if (h.page == null) return null
-  return h.pageEnd != null && h.pageEnd !== h.page ? `s. ${h.page}-${h.pageEnd}` : `s. ${h.page}`
+  return `s. ${formatPageRange(h.page, h.pageEnd)}`
 }
 
 /** Scrolls the active row into view (keyboard navigation). */

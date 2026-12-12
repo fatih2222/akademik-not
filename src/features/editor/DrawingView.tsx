@@ -70,7 +70,7 @@ function capture(el: Element, id: number) {
   }
 }
 
-export function DrawingView({ node, updateAttributes, editor, deleteNode }: NodeViewProps) {
+export function DrawingView({ node, updateAttributes, editor, deleteNode, getPos }: NodeViewProps) {
   const id = useId()
   const confirm = useConfirm()
   const ds = useDrawingState()
@@ -128,6 +128,19 @@ export function DrawingView({ node, updateAttributes, editor, deleteNode }: Node
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [editing, id])
+
+  /** Leaves drawing mode and puts the caret in the paragraph after the block (making one if needed). */
+  const finish = () => {
+    drawingStore.deactivate(id)
+    const pos = getPos()
+    if (typeof pos !== 'number' || editor.isDestroyed) return
+    const after = pos + node.nodeSize
+    const next = editor.state.doc.nodeAt(after)
+    const chain = editor.chain()
+    if (!next || !next.isTextblock) chain.insertContentAt(after, { type: 'paragraph' })
+    // Focus synchronously, inside the tap on "Bitti": a deferred focus loses the first keystroke.
+    chain.setTextSelection(after + 1).focus().scrollIntoView().run()
+  }
 
   const enter = () => {
     if (!editable || editing) return
@@ -349,7 +362,7 @@ export function DrawingView({ node, updateAttributes, editor, deleteNode }: Node
           onColor={drawingStore.setColor}
           onUndo={undo}
           onDelete={() => void remove()}
-          onDone={() => drawingStore.deactivate(id)}
+          onDone={finish}
         />
       )}
     </NodeViewWrapper>

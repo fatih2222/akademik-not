@@ -33,6 +33,7 @@ const ICONS: Record<string, LucideIcon> = {
   pageQuote: PageQuoteIcon,
   code: CodeBlockIcon,
   table: TableIcon,
+  table2: TableIcon,
   divider: DividerIcon,
   drawing: PenIcon,
 }
@@ -48,6 +49,7 @@ const DESCRIPTIONS: Record<string, string> = {
   pageQuote: 'Sayfa numaralı alıntı (— s. 42)',
   code: 'Kod bloğu',
   table: '3×3 tablo',
+  table2: '2 sütunlu tablo (terim / açıklama)',
   divider: 'Yatay çizgi',
   drawing: 'El yazısı ve çizim alanı',
 }
@@ -152,6 +154,9 @@ export function SlashMenu({ editor, onPageQuote, keyHandlerRef }: SlashMenuProps
         break
       case 'table':
         base.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+        break
+      case 'table2':
+        base.insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()
         break
       case 'drawing':
         base.insertDrawing().run()

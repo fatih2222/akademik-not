@@ -18,6 +18,7 @@ export const SLASH_ITEMS: SlashItemDef[] = [
   { id: 'pageQuote', label: 'Sayfa alıntısı', keywords: ['sayfa', 'alinti', 'kaynak', 'page'] },
   { id: 'code', label: 'Kod', keywords: ['kod', 'code', 'blok'] },
   { id: 'table', label: 'Tablo', keywords: ['tablo', 'table'] },
+  { id: 'table2', label: 'Tablo (2 sütun)', keywords: ['tablo', 'table', 'sutun', 'iki'] },
   { id: 'drawing', label: 'Çizim', keywords: ['cizim', 'el yazisi', 'kalem', 'draw', 'pen', 'handwriting', 'sketch'] },
   { id: 'divider', label: 'Ayırıcı', keywords: ['ayirici', 'cizgi', 'yatay', 'divider', 'hr'] },
 ]

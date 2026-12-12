@@ -29,7 +29,7 @@ function writeOpen(ids: Set<string>) {
 
 /**
  * Creates an empty page (optionally under a parent) and opens it. A sub-page inherits the parent's
- * book (the toast says so). Untouched empty pages are discarded on leave.
+ * book (visible in its meta line). Untouched empty pages are discarded on leave.
  */
 export function useCreatePage() {
   const navigate = useNavigate()
@@ -37,11 +37,9 @@ export function useCreatePage() {
   return useCallback(
     async (parentId: string | null, init?: { title?: string }) => {
       try {
-        const { note, inheritedSourceId } = await createPage(parentId, init)
+        // The inherited book shows in the note's meta line, so no extra notice is needed.
+        const { note } = await createPage(parentId, init)
         navigate(`/notes/${note.id}`)
-        if (inheritedSourceId) {
-          toast.info('Kaynak üst nottan alındı. Başlığın altındaki kaynak alanından değiştirebilirsin.')
-        }
       } catch {
         toast.error('Sayfa oluşturulamadı.')
       }

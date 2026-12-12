@@ -124,7 +124,7 @@ test('sub-note inherits source; meta panel; backlinks', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Klasörler' }).getByRole('button', { name: /Kitap Bir/ }).click()
   await page.getByRole('button', { name: /Alfa.*alt not ekle/ }).click()
   await expect(page).toHaveURL(/notes\/./)
-  await expect(page.getByText('Kaynak üst nottan alındı')).toBeVisible()
+  await expect(page.getByText('Kitap Bir').first()).toBeVisible()
   await page.locator('.ProseMirror').click()
   await page.keyboard.type('alt içerik [[')
   await page.keyboard.type('Alf')

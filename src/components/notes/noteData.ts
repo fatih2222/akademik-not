@@ -103,12 +103,12 @@ export async function withSubnoteIds(ids: readonly string[]): Promise<string[]> 
   return [...all]
 }
 
-/** Adds a shelf to many notes (and, with `withSubnotes`, to everything nested under them). */
+/** Adds a shelf to many notes (and, with `withSubnotes`, to everything nested under them). Returns how many notes are now on the shelf selection. */
 export async function addNotesToCollection(
   ids: string[],
   collectionId: string,
   { withSubnotes = false }: { withSubnotes?: boolean } = {},
-): Promise<void> {
+): Promise<number> {
   const now = Date.now()
   const targets = withSubnotes ? await withSubnoteIds(ids) : ids
   await db.notes
@@ -119,6 +119,7 @@ export async function addNotesToCollection(
       n.collectionIds = [...n.collectionIds, collectionId]
       n.updatedAt = now
     })
+  return targets.length
 }
 
 /** Adds tags (case-insensitively deduplicated) to many notes. */

@@ -39,6 +39,8 @@ export interface NoteEditorHandle {
   /** Replaces the whole document (used to load an external change). Does not emit onChange. */
   setContent: (value: unknown) => void
   focus: () => void
+  /** Puts the caret at the very start of the body (Enter / ArrowDown in the title). */
+  focusStart: () => void
 }
 
 const FOCUS_KEY = 'akademik-not:editor-focus'
@@ -240,6 +242,10 @@ export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: ha
         e.commands.setContent(toEditorDoc(v), { emitUpdate: false })
       },
       focus: () => tipRef.current?.commands.focus(),
+      focusStart: () => {
+        const e = tipRef.current
+        if (e && !e.isDestroyed) e.chain().focus('start').scrollIntoView().run()
+      },
     }),
     [],
   )

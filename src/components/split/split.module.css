@@ -230,3 +230,19 @@
 .editorWrap {
   display: contents;
 }
+
+/* Tables in the narrow panel: whole words only; a table wider than the column scrolls sideways. */
+:global([data-note-panel] .tableWrapper) {
+  overflow-x: auto;
+}
+:global([data-note-panel] .ProseMirror table) {
+  width: max(100%, 20em);
+  table-layout: auto;
+}
+:global([data-note-panel] .ProseMirror th),
+:global([data-note-panel] .ProseMirror td) {
+  min-width: 6em;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}

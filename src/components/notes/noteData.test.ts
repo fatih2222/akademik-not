@@ -26,7 +26,7 @@ describe('bulk note edits', () => {
     const c = await createNote({ parentId: b.id })
     await addNotesToCollection([a.id], 's1')
     expect((await getNote(b.id))!.collectionIds).toEqual([])
-    await addNotesToCollection([a.id], 's2', { withSubnotes: true })
+    expect(await addNotesToCollection([a.id], 's2', { withSubnotes: true })).toBe(3)
     expect((await getNote(b.id))!.collectionIds).toEqual(['s2'])
     expect((await getNote(c.id))!.collectionIds).toEqual(['s2'])
   })
