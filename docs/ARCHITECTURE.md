@@ -261,3 +261,9 @@ Data-layer tests: `src/data/repo.test.ts` (Vitest + `fake-indexeddb/auto`, node 
 ## Book highlights
 `src/features/highlights/BookHighlights.tsx` on the book page lists the source's `pdfAnchor` notes by
 page, with colour filters, search and "Markdown olarak kopyala".
+
+## Print/PDF export
+
+- src/features/export/html.ts renders the export model (ExportDocument, or one ExportNote via enderNoteHtml) to a standalone, escaped HTML page with an A4 print stylesheet (light theme, page numbers via @page). Tables are real <table>s; drawings are inline SVG built from editor/drawing.strokePath. Word and Markdown render tables as `a | b` rows and drawings as `[Çizim]`.
+- print.ts (printHtml) prints through a hidden same-origin iframe (srcdoc), falling back to a new window; the user picks `PDF olarak kaydet` in the system print dialog. printNote.ts prints one note (scope `{ kind: 'note' }` in load.ts). Both are lazy-imported from ExportDialog and the NotePage menu.
+- Notes cannot hold images today, so none are exported.

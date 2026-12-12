@@ -1,4 +1,4 @@
-import type { Block, ExportDocument, ExportNote, Run } from './model'
+import { tableRowText, type Block, type ExportDocument, type ExportNote, type Run } from './model'
 
 const escapeMd = (s: string) => s.replace(/[\\`*_[\]<>~]/g, '\\$&')
 
@@ -41,6 +41,14 @@ function blocksToMd(blocks: Block[]): string[] {
           .split('\n')
           .map((l) => (l ? `> ${l}` : '>'))
           .join('\n')
+      case 'table':
+        return b.rows
+          .map((row) => tableRowText(row.cells))
+          .filter(Boolean)
+          .map(escapeMd)
+          .join('\n\n')
+      case 'drawing':
+        return '_[Çizim]_'
       case 'list':
         return b.items
           .map((item, i) => {

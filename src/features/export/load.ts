@@ -1,5 +1,6 @@
 import {
   getCollection,
+  getNote,
   getSource,
   listNotesByCollection,
   listNotesBySource,
@@ -8,7 +9,10 @@ import {
 } from '../../data'
 import type { ExportSourceInput } from './model'
 
-export type ExportScope = { kind: 'source'; sourceId: string } | { kind: 'collection'; collectionId: string }
+export type ExportScope =
+  | { kind: 'source'; sourceId: string }
+  | { kind: 'collection'; collectionId: string }
+  | { kind: 'note'; noteId: string }
 
 export interface LoadedExportData {
   title: string
@@ -26,6 +30,17 @@ export async function loadExportData(scope: ExportScope): Promise<LoadedExportDa
       sources: [{ id: source.id, title: source.title, citable: source, notes: await listNotesBySource(source.id) }],
       looseNotes: [],
     }
+  }
+
+  if (scope.kind === 'note') {
+    const note = await getNote(scope.noteId)
+    if (!note) throw new Error('Not bulunamadı.')
+    const source = note.sourceId ? await getSource(note.sourceId) : undefined
+    const title = note.title.trim() || 'Başlıksız not'
+    if (source && !source.deletedAt) {
+      return { title, sources: [{ id: source.id, title: source.title, citable: source, notes: [note] }], looseNotes: [] }
+    }
+    return { title, sources: [], looseNotes: [note] }
   }
 
   const collection = await getCollection(scope.collectionId)

@@ -4,6 +4,7 @@
  */
 import { formatCitation, type CitableSource, type CitationStyle } from '../citation'
 import type { Note, NoteKind } from '../../data'
+import { clampHeight, sanitizeStrokes, type StoredStroke } from '../editor/drawing'
 
 /* ------------------------------- document model ------------------------------ */
 
@@ -20,6 +21,10 @@ export type Block =
   | { type: 'paragraph'; runs: Run[] }
   | { type: 'list'; ordered: boolean; start: number; items: Block[][] }
   | { type: 'quote'; blocks: Block[] }
+  /** Rows of cells; each cell is the inline content of that table cell. header marks a row of header cells. */
+  | { type: 'table'; rows: { header: boolean; cells: Run[][] }[] }
+  /** Handwriting; strokes live in the 1000-wide logical space of editor/drawing. */
+  | { type: 'drawing'; strokes: StoredStroke[]; height: number }
 
 export interface ExportNote {
   title: string
@@ -173,6 +178,35 @@ function listOf(node: JsonNode, ordered: boolean, opts: ConvertOptions): Block[]
   return [{ type: 'list', ordered, start: Number.isFinite(start) && start > 0 ? start : 1, items }]
 }
 
+function tableOf(node: JsonNode): Block[] {
+  const rows: { header: boolean; cells: Run[][] }[] = []
+  for (const row of childNodes(node)) {
+    const cellNodes = childNodes(row)
+    const cells = cellNodes.map((cell) => {
+      // A cell holds paragraphs; flatten them into one run list, separated by line breaks.
+      const runs: Run[] = []
+      for (const para of childNodes(cell)) {
+        const r = inline(childNodes(para))
+        if (r.length === 0) continue
+        if (runs.length > 0) runs.push({ text: '\n' })
+        runs.push(...r)
+      }
+      return runs
+    })
+    if (cells.every((c) => c.length === 0)) continue
+    rows.push({ header: cellNodes.length > 0 && cellNodes.every((c) => c.type === 'tableHeader'), cells })
+  }
+  return rows.length > 0 ? [{ type: 'table', rows }] : []
+}
+
+/** One-line text of a table row for formats without tables: non-empty cells joined by " | ". */
+export function tableRowText(cells: Run[][]): string {
+  return cells
+    .map((c) => c.map((r) => (r.text === '\n' ? ' ' : r.text)).join(''))
+    .filter((t) => t.trim() !== '')
+    .join(' | ')
+}
+
 function nodeBlocks(node: JsonNode, opts: ConvertOptions): Block[] {
   switch (node.type) {
     case 'paragraph':
@@ -203,10 +237,11 @@ function nodeBlocks(node: JsonNode, opts: ConvertOptions): Block[] {
     case 'horizontalRule':
       return []
     case 'table':
-      return childNodes(node).flatMap((row) => {
-        const cells = childNodes(row).map(textOf).filter((t) => t.trim() !== '')
-        return cells.length > 0 ? [{ type: 'paragraph' as const, runs: [{ text: cells.join(' | ') }] }] : []
-      })
+      return tableOf(node)
+    case 'drawing': {
+      const strokes = sanitizeStrokes(node.attrs?.strokes)
+      return strokes.length > 0 ? [{ type: 'drawing', strokes, height: clampHeight(node.attrs?.height) }] : []
+    }
     default: {
       // Unknown node: recurse when it wraps block content, otherwise keep its text.
       const kids = childNodes(node)
@@ -321,7 +356,7 @@ export function buildDocument(input: ExportInput, opts: ExportOptions): ExportDo
 }
 
 /** Safe download name: keeps letters (incl. Turkish), digits, spaces and a few punctuation marks. */
-export function exportFileName(title: string, ext: 'docx' | 'md'): string {
+export function exportFileName(title: string, ext: 'docx' | 'md' | 'pdf'): string {
   const base = title
     .replace(/[^\p{L}\p{N}\s._()-]+/gu, ' ')
     .replace(/\s+/g, ' ')

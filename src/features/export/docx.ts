@@ -3,7 +3,7 @@
  * never enters the main bundle.
  */
 import { BorderStyle, Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx'
-import type { Block, ExportDocument, ExportNote, Run } from './model'
+import { tableRowText, type Block, type ExportDocument, type ExportNote, type Run } from './model'
 
 const HEADINGS = [
   HeadingLevel.HEADING_1,
@@ -70,6 +70,16 @@ function blocksToParagraphs(blocks: Block[], ctx: Ctx): Paragraph[] {
         break
       case 'quote':
         out.push(...blocksToParagraphs(b.blocks, { ...ctx, quote: true }))
+        break
+      case 'table':
+        // Simple fallback: one paragraph per row, cells joined by |.
+        for (const row of b.rows) {
+          const text = tableRowText(row.cells)
+          if (text) out.push(...blocksToParagraphs([{ type: 'paragraph', runs: [{ text }] }], ctx))
+        }
+        break
+      case 'drawing':
+        out.push(...blocksToParagraphs([{ type: 'paragraph', runs: [{ text: '[Çizim]', italic: true }] }], ctx))
         break
       case 'list':
         b.items.forEach((item, i) => {

@@ -21,7 +21,7 @@ export interface ExportDialogProps {
   scope: ExportScope
 }
 
-type Format = 'docx' | 'md'
+type Format = 'pdf' | 'docx' | 'md'
 type Grouping = 'source' | 'date'
 
 function downloadBlob(blob: Blob, fileName: string) {
@@ -36,6 +36,7 @@ function downloadBlob(blob: Blob, fileName: string) {
 }
 
 const FORMAT_OPTIONS = [
+  { value: 'pdf' as const, label: 'PDF (yazdır)' },
   { value: 'docx' as const, label: 'Word (.docx)' },
   { value: 'md' as const, label: 'Markdown (.md)' },
 ]
@@ -47,7 +48,7 @@ const GROUPING_OPTIONS = [
 
 export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
   const toast = useToast()
-  const [format, setFormat] = useState<Format>('docx')
+  const [format, setFormat] = useState<Format>('pdf')
   const [style, setStyle] = useState<CitationStyle>('apa')
   const [grouping, setGrouping] = useState<Grouping>('source')
   const [includePages, setIncludePages] = useState(true)
@@ -63,6 +64,13 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
         { title: data.title, exportedAt: new Date(), sources: data.sources, looseNotes: data.looseNotes },
         { style, grouping: isShelf ? grouping : 'source', includePages, includeTags },
       )
+      if (format === 'pdf') {
+        // Lazy: the HTML renderer and print helper stay out of the main bundle.
+        const [{ renderHtml }, { printHtml }] = await Promise.all([import('./html'), import('./print')])
+        await printHtml(renderHtml(doc), data.title)
+        onClose()
+        return
+      }
       const fileName = exportFileName(data.title, format)
       if (format === 'docx') {
         // Lazy: keeps the docx package out of the main bundle.
@@ -74,7 +82,7 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
       toast.success('Dosya hazırlandı.')
       onClose()
     } catch {
-      toast.error('Dışa aktarılamadı. Lütfen tekrar deneyin.')
+      toast.error(format === 'pdf' ? 'Yazdırma ekranı açılamadı. Lütfen tekrar deneyin.' : 'Dışa aktarılamadı. Lütfen tekrar deneyin.')
     } finally {
       setBusy(false)
     }
@@ -92,7 +100,7 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
             İptal
           </Button>
           <Button variant="primary" icon={<DownloadIcon size={18} />} loading={busy} onClick={() => void exportNow()}>
-            Dışa aktar
+            {format === 'pdf' ? 'PDF olarak kaydet' : 'Dışa aktar'}
           </Button>
         </>
       }
@@ -101,6 +109,8 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
         <Field label="Biçim">
           <SegmentedControl aria-label="Biçim" options={FORMAT_OPTIONS} value={format} onChange={setFormat} />
         </Field>
+
+        {format === 'pdf' && <p className={styles.hint}>Yazdırma ekranında yazıcı olarak “PDF olarak kaydet”i seçin.</p>}
 
         <Field label="Atıf biçimi">
           <Select value={style} onChange={(e) => setStyle(e.target.value as CitationStyle)}>

@@ -389,6 +389,21 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
     navigate(sourceLink ?? '/notes', { replace: true })
   }
 
+  async function printAsPdf() {
+    const ok = await flush()
+    if (!ok) {
+      toast.error('Not kaydedilemediği için yazdırılamadı. Biraz sonra yeniden deneyin.')
+      return
+    }
+    try {
+      // Lazy: keeps the print renderer out of the main bundle.
+      const { printNote } = await import('../features/export/printNote')
+      await printNote(noteId)
+    } catch {
+      toast.error('Yazdırma ekranı açılamadı. Lütfen tekrar deneyin.')
+    }
+  }
+
   function openQuoteCard() {
     const plain = latest.current.plainText.trim()
     if (!plain) {
@@ -405,6 +420,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
     { label: 'Çoğalt', icon: <CopyIcon size={16} />, onSelect: () => void duplicate() },
     { label: 'Markdown olarak kopyala', icon: <FileTextIcon size={16} />, onSelect: () => void copyMarkdown() },
     { label: 'Alıntı kartı oluştur', icon: <FileTextIcon size={16} />, onSelect: openQuoteCard },
+    { label: 'PDF olarak kaydet', icon: <FileTextIcon size={16} />, onSelect: () => void printAsPdf() },
     { type: 'separator' },
     { label: 'Çöp kutusuna taşı', icon: <TrashIcon size={16} />, danger: true, onSelect: () => void moveToTrash() },
   ]
