@@ -14,6 +14,10 @@ export interface Run {
   italic?: boolean
   underline?: boolean
   strike?: boolean
+  /** Set on a note link: the id of the linked note. `text` is that note's title. */
+  noteLink?: string
+  /** The linked note no longer exists (text is "(silinmiş not)"). */
+  missing?: boolean
 }
 
 export type Block =
@@ -36,11 +40,22 @@ export interface ExportNote {
   /** Set in date grouping, where notes from several sources share one list. */
   sourceTitle?: string
   blocks: Block[]
+  /** Note id (target of in-document note links). */
+  id?: string
+  /** Nesting level in the note tree (0 = top level); drives the heading size. */
+  depth?: number
+  /** Tree number ("1", "1.2"); absent when numbering is off or the title carries its own number. */
+  number?: string
 }
 
 export interface ExportSection {
+  /** Empty for a shelf without sources (the document title already names it). */
   heading: string
   notes: ExportNote[]
+  /** Sections nested below this one (the "Vurgular" part of a book). */
+  sub?: ExportSection[]
+  /** Short label for the table of contents when `heading` is a long citation. */
+  tocLabel?: string
   /** Source sections may be empty; the renderers show an empty-state line. */
 }
 
@@ -57,7 +72,8 @@ export interface ExportDocument {
 export type NoteLike = Pick<
   Note,
   'title' | 'kind' | 'content' | 'plainText' | 'pageStart' | 'pageEnd' | 'createdAt' | 'tags'
->
+> &
+  Partial<Pick<Note, 'id' | 'parentId' | 'position' | 'pdfAnchor'>>
 
 export interface ExportSourceInput {
   id: string
@@ -72,6 +88,8 @@ export interface ExportInput {
   sources: ExportSourceInput[]
   /** Notes of a shelf that belong to no source. */
   looseNotes: NoteLike[]
+  /** Titles of linked notes by id; an id missing here is a deleted note. Absent = fall back to the link label. */
+  linkTitles?: ReadonlyMap<string, string>
 }
 
 export interface ExportOptions {
@@ -79,19 +97,25 @@ export interface ExportOptions {
   grouping: 'source' | 'date'
   includePages: boolean
   includeTags: boolean
+  /** Add tree numbers to note titles (default true). Titles that already start with a number never get one. */
+  numbering?: boolean
+  /** Filled by buildDocument from ExportInput.linkTitles. */
+  linkTitles?: ReadonlyMap<string, string>
 }
 
 /* --------------------------------- content ------------------------------------ */
 
 const KIND_LABELS: Record<NoteKind, string> = {
   quote: 'Alıntı',
-  thought: 'Düşünce',
+  thought: '',
   summary: 'Özet',
-  free: 'Serbest',
+  free: '',
 }
 
 export interface ConvertOptions {
   includePages: boolean
+  /** See ExportInput.linkTitles. */
+  linkTitles?: ReadonlyMap<string, string>
 }
 
 interface JsonNode {
@@ -134,11 +158,19 @@ function plainLines(text: string): Block[] {
 }
 
 /** Inline content -> runs, carrying bold/italic/underline/strike marks. Unknown inline nodes keep their text. */
-function inline(nodes: JsonNode[], inherited: Omit<Run, 'text'> = {}): Run[] {
+function inline(nodes: JsonNode[], opts: ConvertOptions, inherited: Omit<Run, 'text'> = {}): Run[] {
   const runs: Run[] = []
   for (const node of nodes) {
     if (node.type === 'hardBreak') {
       runs.push({ text: '\n' })
+      continue
+    }
+    if (node.type === 'noteLink') {
+      const id = typeof node.attrs?.noteId === 'string' ? node.attrs.noteId : ''
+      const label = typeof node.attrs?.label === 'string' ? node.attrs.label : ''
+      const title = opts.linkTitles ? opts.linkTitles.get(id) : label
+      if (title === undefined) runs.push({ text: '(silinmiş not)', italic: true, missing: true })
+      else if (title.trim()) runs.push({ text: title, italic: true, noteLink: id })
       continue
     }
     if (typeof node.text === 'string') {
@@ -153,7 +185,7 @@ function inline(nodes: JsonNode[], inherited: Omit<Run, 'text'> = {}): Run[] {
       runs.push({ text: node.text, ...flags })
       continue
     }
-    runs.push(...inline(childNodes(node), inherited))
+    runs.push(...inline(childNodes(node), opts, inherited))
   }
   return runs
 }
@@ -178,7 +210,7 @@ function listOf(node: JsonNode, ordered: boolean, opts: ConvertOptions): Block[]
   return [{ type: 'list', ordered, start: Number.isFinite(start) && start > 0 ? start : 1, items }]
 }
 
-function tableOf(node: JsonNode): Block[] {
+function tableOf(node: JsonNode, opts: ConvertOptions): Block[] {
   const rows: { header: boolean; cells: Run[][] }[] = []
   for (const row of childNodes(node)) {
     const cellNodes = childNodes(row)
@@ -186,7 +218,7 @@ function tableOf(node: JsonNode): Block[] {
       // A cell holds paragraphs; flatten them into one run list, separated by line breaks.
       const runs: Run[] = []
       for (const para of childNodes(cell)) {
-        const r = inline(childNodes(para))
+        const r = inline(childNodes(para), opts)
         if (r.length === 0) continue
         if (runs.length > 0) runs.push({ text: '\n' })
         runs.push(...r)
@@ -210,11 +242,11 @@ export function tableRowText(cells: Run[][]): string {
 function nodeBlocks(node: JsonNode, opts: ConvertOptions): Block[] {
   switch (node.type) {
     case 'paragraph':
-      return paragraphOf(inline(childNodes(node)))
+      return paragraphOf(inline(childNodes(node), opts))
     case 'heading': {
       const raw = Number(node.attrs?.level)
       const level = Math.min(6, (Number.isFinite(raw) && raw >= 1 ? Math.min(6, raw) : 1) + 2)
-      const runs = inline(childNodes(node))
+      const runs = inline(childNodes(node), opts)
       return runs.length > 0 ? [{ type: 'heading', level, runs }] : []
     }
     case 'blockquote': {
@@ -222,7 +254,7 @@ function nodeBlocks(node: JsonNode, opts: ConvertOptions): Block[] {
       return blocks.length > 0 ? [{ type: 'quote', blocks }] : []
     }
     case 'pageQuote': {
-      const runs = inline(childNodes(node))
+      const runs = inline(childNodes(node), opts)
       const page = node.attrs?.page
       if (opts.includePages && typeof page === 'number' && page > 0) runs.push({ text: ` (s. ${page})` })
       return runs.length > 0 ? [{ type: 'quote', blocks: [{ type: 'paragraph', runs }] }] : []
@@ -237,7 +269,7 @@ function nodeBlocks(node: JsonNode, opts: ConvertOptions): Block[] {
     case 'horizontalRule':
       return []
     case 'table':
-      return tableOf(node)
+      return tableOf(node, opts)
     case 'drawing': {
       const strokes = sanitizeStrokes(node.attrs?.strokes)
       return strokes.length > 0 ? [{ type: 'drawing', strokes, height: clampHeight(node.attrs?.height) }] : []
@@ -246,7 +278,7 @@ function nodeBlocks(node: JsonNode, opts: ConvertOptions): Block[] {
       // Unknown node: recurse when it wraps block content, otherwise keep its text.
       const kids = childNodes(node)
       if (kids.some((k) => typeof k.type === 'string' && BLOCK_TYPES.has(k.type))) return convertChildren(kids, opts)
-      return paragraphOf(inline([node]))
+      return paragraphOf(inline([node], opts))
     }
   }
 }
@@ -292,14 +324,72 @@ export function sortNotes<T extends NoteLike>(notes: T[]): T[] {
   })
 }
 
-function toExportNote(n: NoteLike, opts: ExportOptions, sourceTitle?: string): ExportNote {
+/** True when a title already starts with its own number ("1. Bölüm", "2.3 Alt başlık", "I. Kısım"). */
+export function hasOwnNumber(title: string): boolean {
+  const m = /^\s*(\d+(?:\.\d+)*|[IVXLC]+)([.)]?)\s/.exec(title)
+  if (!m) return false
+  // A bare four-digit number ("1856 Islahat Fermanı") is a year, not a chapter number.
+  return !(/^\d{4,}$/.test(m[1]) && m[2] === '')
+}
+
+interface Placed<T> {
+  note: T
+  depth: number
+  /** Tree number among the placed notes ("1", "1.2"). */
+  number: string
+}
+
+/**
+ * Orders notes as a tree: roots (notes whose parent is not in the list) by page, children by position.
+ * Notes without ids form a flat list. Cycles never loop; stranded notes are appended as roots.
+ */
+export function placeTree<T extends NoteLike>(notes: T[]): Placed<T>[] {
+  const ids = new Set(notes.map((n) => n.id).filter((id): id is string => !!id))
+  const kids = new Map<string, T[]>()
+  const roots: T[] = []
+  for (const n of notes) {
+    if (n.parentId && n.parentId !== n.id && ids.has(n.parentId)) {
+      const list = kids.get(n.parentId)
+      if (list) list.push(n)
+      else kids.set(n.parentId, [n])
+    } else roots.push(n)
+  }
+  const byPosition = (a: T, b: T) => (a.position ?? a.createdAt) - (b.position ?? b.createdAt) || a.createdAt - b.createdAt
+  const out: Placed<T>[] = []
+  const seen = new Set<T>()
+  const walk = (list: T[], depth: number, prefix: string) => {
+    list.forEach((n, i) => {
+      if (seen.has(n)) return
+      seen.add(n)
+      const number = prefix ? `${prefix}.${i + 1}` : `${i + 1}`
+      out.push({ note: n, depth, number })
+      walk([...(n.id ? (kids.get(n.id) ?? []) : [])].sort(byPosition), depth + 1, number)
+    })
+  }
+  walk(sortNotes(roots), 0, '')
+  const stranded = notes.filter((n) => !seen.has(n))
+  if (stranded.length > 0) walk(sortNotes(stranded), 0, '')
+  return out
+}
+
+interface PlaceExtra {
+  depth?: number
+  number?: string
+  sourceTitle?: string
+}
+
+function toExportNote(n: NoteLike, opts: ExportOptions, extra: PlaceExtra = {}): ExportNote {
+  const title = n.title.trim()
   return {
-    title: n.title.trim(),
+    id: n.id,
+    title,
     kindLabel: KIND_LABELS[n.kind],
     pages: opts.includePages ? pageRange(n.pageStart, n.pageEnd) : undefined,
     tags: opts.includeTags ? [...n.tags] : [],
-    sourceTitle,
-    blocks: noteBlocks(n.content, n.plainText, { includePages: opts.includePages }),
+    sourceTitle: extra.sourceTitle,
+    blocks: noteBlocks(n.content, n.plainText, { includePages: opts.includePages, linkTitles: opts.linkTitles }),
+    depth: extra.depth ?? 0,
+    number: opts.numbering !== false && extra.number && !hasOwnNumber(title) ? extra.number : undefined,
   }
 }
 
@@ -307,8 +397,36 @@ function monthLabel(ms: number): string {
   return new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(new Date(ms))
 }
 
+/** A highlight (PDF selection) that is not nested under another exported note. */
+const isLooseHighlight = (n: NoteLike, ids: Set<string>) => !!n.pdfAnchor && !(n.parentId && ids.has(n.parentId))
+
+/**
+ * Notes of one source or shelf group as tree sections: topic notes with their sub-notes (numbered),
+ * then a "Vurgular" subsection with the highlights in page order.
+ */
+function treeSection(heading: string, notes: NoteLike[], opts: ExportOptions, tocLabel?: string): ExportSection {
+  const ids = new Set(notes.map((n) => n.id).filter((id): id is string => !!id))
+  const highlights = notes.filter((n) => isLooseHighlight(n, ids))
+  const topics = notes.filter((n) => !isLooseHighlight(n, ids))
+  const section: ExportSection = {
+    heading,
+    tocLabel,
+    notes: placeTree(topics).map((p) => toExportNote(p.note, opts, { depth: p.depth, number: p.number })),
+  }
+  if (highlights.length > 0) {
+    section.sub = [
+      {
+        heading: 'Vurgular',
+        notes: sortNotes(highlights).map((n) => toExportNote(n, opts, { depth: 1 })),
+      },
+    ]
+  }
+  return section
+}
+
 /** Builds the format-neutral document. Sections: one per source (by source) or one per month (by date). */
 export function buildDocument(input: ExportInput, opts: ExportOptions): ExportDocument {
+  const withLinks: ExportOptions = { ...opts, linkTitles: input.linkTitles }
   const citations = input.sources.map((s) => {
     const text = formatCitation(s.citable, opts.style).text.trim()
     return text || s.title
@@ -330,20 +448,14 @@ export function buildDocument(input: ExportInput, opts: ExportOptions): ExportDo
         byMonth.set(key, section)
         sections.push(section)
       }
-      section.notes.push(toExportNote(note, opts, sourceTitle))
+      section.notes.push(toExportNote(note, withLinks, { sourceTitle }))
     }
   } else {
     input.sources.forEach((s, i) => {
-      sections.push({
-        heading: citations[i],
-        notes: sortNotes(s.notes).map((n) => toExportNote(n, opts)),
-      })
+      sections.push(treeSection(citations[i], s.notes, withLinks, s.title))
     })
     if (input.looseNotes.length > 0) {
-      sections.push({
-        heading: 'Kaynaksız notlar',
-        notes: sortNotes(input.looseNotes).map((n) => toExportNote(n, opts)),
-      })
+      sections.push(treeSection(input.sources.length > 0 ? 'Kaynaksız notlar' : '', input.looseNotes, withLinks))
     }
   }
 

@@ -3,7 +3,7 @@
  * never enters the main bundle.
  */
 import { BorderStyle, Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx'
-import { tableRowText, type Block, type ExportDocument, type ExportNote, type Run } from './model'
+import { tableRowText, type Block, type ExportDocument, type ExportNote, type ExportSection, type Run } from './model'
 
 const HEADINGS = [
   HeadingLevel.HEADING_1,
@@ -108,11 +108,13 @@ function blocksToParagraphs(blocks: Block[], ctx: Ctx): Paragraph[] {
 }
 
 function noteParagraphs(note: ExportNote): Paragraph[] {
-  const head = `${note.kindLabel}${note.title ? `: ${note.title}` : ''}`
+  const title = note.title || (note.kindLabel ? '' : 'Başlıksız not')
+  const text = note.kindLabel ? `${note.kindLabel}${title ? `: ${title}` : ''}` : title
+  const head = `${note.number ? `${note.number} ` : ''}${text}`
   const meta = [note.pages, note.sourceTitle, note.tags.length ? `Etiketler: ${note.tags.join(', ')}` : undefined]
     .filter(Boolean)
     .join(' · ')
-  const out = [new Paragraph({ heading: HeadingLevel.HEADING_3, children: [new TextRun({ text: head })] })]
+  const out = [new Paragraph({ heading: HEADINGS[Math.min(5, 2 + (note.depth ?? 0))], children: [new TextRun({ text: head })] })]
   if (meta) {
     out.push(
       new Paragraph({ children: [new TextRun({ text: meta, color: GREY, size: 18 })], spacing: { after: 120 } }),
@@ -132,15 +134,18 @@ export async function renderDocx(doc: ExportDocument): Promise<Blob> {
     }),
   ]
 
-  for (const section of doc.sections) {
-    children.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: section.heading })] }))
-    if (section.notes.length === 0) {
+  const emit = (section: ExportSection, heading: (typeof HEADINGS)[number]) => {
+    const hasSub = (section.sub ?? []).some((s) => s.notes.length > 0)
+    if (section.heading) children.push(new Paragraph({ heading, children: [new TextRun({ text: section.heading })] }))
+    if (section.notes.length === 0 && !hasSub) {
       children.push(
         new Paragraph({ children: [new TextRun({ text: 'Bu kaynak için henüz not yok.', color: GREY, italics: true })] }),
       )
     }
     for (const note of section.notes) children.push(...noteParagraphs(note))
+    for (const sub of section.sub ?? []) if (sub.notes.length > 0) emit(sub, HeadingLevel.HEADING_3)
   }
+  for (const section of doc.sections) emit(section, HeadingLevel.HEADING_2)
 
   if (doc.bibliography.length > 0) {
     children.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: 'Kaynakça' })] }))

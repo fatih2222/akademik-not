@@ -4,7 +4,7 @@
  * text stays real text. Pure: no DOM access, so it is unit-testable.
  */
 import { DRAWING_WIDTH, strokePath, type InkColor, type StoredStroke } from '../editor/drawing'
-import type { Block, ExportDocument, ExportNote, Run } from './model'
+import type { Block, ExportDocument, ExportNote, ExportSection, Run } from './model'
 import type { NoteTreeInfo } from './noteTree'
 
 export function escapeHtml(s: string): string {
@@ -19,8 +19,19 @@ const INK_FILL: Record<InkColor, string> = {
 }
 const HIGHLIGHT_FILL = '#ffd60a'
 
+/** Ids of the notes printed in the document being rendered: links to them become in-document anchors. */
+let printedIds: ReadonlySet<string> = new Set()
+const anchorOf = (id: string) => `n-${id}`
+
 function runHtml(run: Run): string {
   if (run.text === '\n') return '<br>'
+  if (run.missing) return `<em class="gone">${escapeHtml(run.text)}</em>`
+  if (run.noteLink) {
+    const title = escapeHtml(run.text)
+    return printedIds.has(run.noteLink)
+      ? `<a class="nl" href="#${escapeHtml(anchorOf(run.noteLink))}">→ ${title}</a>`
+      : `<em>${title}</em>`
+  }
   let t = escapeHtml(run.text)
   if (run.bold) t = `<strong>${t}</strong>`
   if (run.italic) t = `<em>${t}</em>`
@@ -86,8 +97,19 @@ function blocksHtml(blocks: Block[]): string {
 /** Roughly short enough to keep on one page. */
 const SHORT_BLOCKS = 6
 
+/** "Kind: Title" (free notes: just the title), with the tree number in front. */
+function noteHead(note: ExportNote): string {
+  const title = note.title || (note.kindLabel ? '' : 'Başlıksız not')
+  const text = note.kindLabel ? `${note.kindLabel}${title ? `: ${title}` : ''}` : title
+  return `${note.number ? `${escapeHtml(note.number)} ` : ''}${escapeHtml(text)}`
+}
+
+/** Note title level by tree depth: depth 0 = base, one smaller step per level, never below h6. */
+const levelFor = (base: number, depth: number | undefined) => Math.min(6, base + (depth ?? 0))
+
 function noteHtml(note: ExportNote): string {
-  const head = `${escapeHtml(note.kindLabel)}${note.title ? `: ${escapeHtml(note.title)}` : ''}`
+  const level = levelFor(3, note.depth)
+  const head = noteHead(note)
   const meta = [note.pages, note.sourceTitle, note.tags.length ? `Etiketler: ${note.tags.join(', ')}` : undefined]
     .filter(Boolean)
     .map((m) => escapeHtml(m!))
@@ -95,7 +117,7 @@ function noteHtml(note: ExportNote): string {
   const hasDrawing = note.blocks.some((b) => b.type === 'drawing')
   const cls = note.blocks.length <= SHORT_BLOCKS && !hasDrawing ? 'note short' : 'note'
   return (
-    `<article class="${cls}"><h3>${head}</h3>` +
+    `<article class="${cls}"${note.id ? ` id="${escapeHtml(anchorOf(note.id))}"` : ''}><h${level}${level > 3 ? ' class="nh"' : ''}>${head}</h${level}>` +
     (meta ? `<p class="meta">${meta}</p>` : '') +
     `<div class="body">${blocksHtml(note.blocks)}</div></article>`
   )
@@ -130,6 +152,16 @@ figure.drawing { margin: 0.6em 0 0.9em; break-inside: avoid; page-break-inside: 
 figure.drawing svg { display: block; width: 100%; height: auto; }
 .bib ol, .bib ul { list-style: none; padding: 0; }
 .bib li { padding-left: 2em; text-indent: -2em; margin-bottom: 0.5em; }
+h4.nh, h5.nh, h6.nh { font-size: 11.5pt; margin-top: 1em; }
+.body h4, .body h5, .body h6 { font-size: 11pt; }
+a.nl { color: #000; text-decoration: none; border-bottom: 0.5pt solid #888; font-style: italic; }
+em.gone { color: #777; }
+.notepage h2 { font-size: 17pt; margin-top: 0; border-bottom: 0; padding-bottom: 0; }
+.notepage h3 { font-size: 14pt; margin-top: 0; }
+.tree.toc { margin-bottom: 1.8em; }
+.tree.toc a { color: inherit; text-decoration: none; }
+.tree.toc .num { margin-right: 0.1em; }
+.toc .up > .n .t { color: #444; font-weight: 650; }
 .notepage.brk { break-before: page; page-break-before: always; }
 .tree { margin: 1em 0 1.6em; padding: 0.9em 1.1em 0.8em; border-radius: 6pt; background: #f7f7f5; font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 9.5pt; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .tree.short { break-inside: avoid; page-break-inside: avoid; }
@@ -166,7 +198,7 @@ function page(title: string, body: string): string {
 }
 
 /** The "Not ağacı" block: one branching diagram from the top ancestor down through this note to its subtree. */
-export function treeBlockHtml(info: NoteTreeInfo): string {
+export function treeBlockHtml(info: NoteTreeInfo, showNumbers = true): string {
   const muted = (parts: (string | undefined)[]) => {
     const t = parts
       .filter(Boolean)
@@ -186,7 +218,7 @@ export function treeBlockHtml(info: NoteTreeInfo): string {
     sub +=
       `<li class="d${e.depth}">` +
       node(
-        `<span class="num">${escapeHtml(e.number)}</span><span class="t">${escapeHtml(e.title)}</span>${muted([e.kindLabel, e.pages])}<span class="dt">${escapeHtml(e.edited)}</span>`,
+        `${showNumbers && !e.ownNumbered ? `<span class="num">${escapeHtml(e.number)}</span>` : ''}<span class="t">${escapeHtml(e.title)}</span>${muted([e.kindLabel, e.pages])}<span class="dt">${escapeHtml(e.edited)}</span>`,
       )
   }
   if (depth > 0) sub += '</li>' + '</ul></li>'.repeat(depth - 1) + '</ul>'
@@ -210,6 +242,10 @@ export interface NotePageInput {
   tree?: NoteTreeInfo
   /** One-line "Üst not: A › B". */
   breadcrumb?: string
+  /** Level in the printed tree (0 = the note printed first); smaller headings further down. */
+  depth?: number
+  /** Print tree numbers in the "Not ağacı" block (default true). */
+  showNumbers?: boolean
 }
 
 function notePageHtml(item: NotePageInput, pageBreak: boolean): string {
@@ -219,37 +255,113 @@ function notePageHtml(item: NotePageInput, pageBreak: boolean): string {
     .map((m) => escapeHtml(m!))
     .join(' · ')
   const heading = `${item.number ? `${escapeHtml(item.number)} ` : ''}${escapeHtml(item.title)}`
+  const level = levelFor(1, item.depth)
   return (
-    `<section class="notepage${pageBreak ? ' brk' : ''}"><header><h1>${heading}</h1>` +
+    `<section class="notepage${pageBreak ? ' brk' : ''}"${note.id ? ` id="${escapeHtml(anchorOf(note.id))}"` : ''}><header><h${level}>${heading}</h${level}>` +
     (item.breadcrumb ? `<p class="meta">${escapeHtml(item.breadcrumb)}</p>` : '') +
     (item.citation ? `<p class="meta">${escapeHtml(item.citation)}</p>` : '') +
     (meta ? `<p class="meta">${meta}</p>` : '') +
-    (item.tree ? treeBlockHtml(item.tree) : '') +
+    (item.tree ? treeBlockHtml(item.tree, item.showNumbers ?? true) : '') +
     `</header><div class="body">${blocksHtml(note.blocks)}</div></section>`
   )
 }
 
 /** A single note as its own page: note title as h1, optional citation line, pages/tags, tree, body. */
 export function renderNoteHtml(note: ExportNote, title: string, citation?: string, tree?: NoteTreeInfo): string {
+  printedIds = new Set(note.id ? [note.id] : [])
   return page(title, notePageHtml({ note, title, citation, tree }, false))
 }
 
 /** Several notes in one document, each starting on a new page. */
 export function renderNotesHtml(items: NotePageInput[], docTitle: string): string {
+  printedIds = new Set(items.map((it) => it.note.id).filter((id): id is string => !!id))
   return page(docTitle, items.map((it, i) => notePageHtml(it, i > 0)).join(''))
+}
+
+interface TocNode {
+  id?: string
+  label: string
+  number?: string
+  meta?: string
+  children: TocNode[]
+}
+
+/** Nested contents nodes from a flat, depth-tagged note list. */
+function tocNodes(notes: ExportNote[]): TocNode[] {
+  const roots: TocNode[] = []
+  const stack: { depth: number; node: TocNode }[] = []
+  for (const n of notes) {
+    const node: TocNode = {
+      id: n.id,
+      label: n.title || (n.kindLabel ? n.kindLabel : 'Başlıksız not'),
+      number: n.number,
+      meta: n.pages,
+      children: [],
+    }
+    const depth = n.depth ?? 0
+    while (stack.length > 0 && stack[stack.length - 1].depth >= depth) stack.pop()
+    const parent = stack[stack.length - 1]
+    if (parent) parent.node.children.push(node)
+    else roots.push(node)
+    stack.push({ depth, node })
+  }
+  return roots
+}
+
+function sectionToc(section: ExportSection): TocNode[] {
+  const own = tocNodes(section.notes)
+  const subs = (section.sub ?? []).filter((s) => s.notes.length > 0).map((s) => ({ label: s.heading, children: tocNodes(s.notes) }))
+  const label = section.tocLabel ?? section.heading
+  // A shelf without sources has no heading of its own: its notes are the roots.
+  return label ? [{ label, children: [...own, ...subs] }] : [...own, ...subs]
+}
+
+function tocHtml(doc: ExportDocument): string {
+  const count = doc.sections.reduce((n, s) => n + s.notes.length + (s.sub ?? []).reduce((m, x) => m + x.notes.length, 0), 0)
+  if (count < 2) return ''
+  const list = (nodes: TocNode[]): string =>
+    `<ul>${nodes
+      .map((n) => {
+        const label = n.id ? `<a href="#${escapeHtml(anchorOf(n.id))}">${escapeHtml(n.label)}</a>` : escapeHtml(n.label)
+        const num = n.number ? `<span class="num">${escapeHtml(n.number)}</span>` : ''
+        const meta = n.meta ? ` <span class="tm">${escapeHtml(n.meta)}</span>` : ''
+        const cls = !n.id && n.children.length > 0 ? ' class="up"' : ''
+        return `<li${cls}><div class="n"><span class="dot"></span>${num}<span class="t">${label}</span>${meta}</div>${n.children.length > 0 ? list(n.children) : ''}</li>`
+      })
+      .join('')}</ul>`
+  // With a single section the document title already is the root of the contents.
+  const roots = doc.sections.length === 1 ? (doc.sections[0].tocLabel ?? doc.sections[0].heading ? (sectionToc(doc.sections[0])[0]?.children ?? []) : sectionToc(doc.sections[0])) : doc.sections.flatMap(sectionToc)
+  return `<section class="tree toc" aria-label="İçindekiler"><h2>İçindekiler</h2>${list(roots)}</section>`
+}
+
+function sectionHtml(section: ExportSection, level: 2 | 3, parts: string[]): void {
+  const hasSub = (section.sub ?? []).some((s) => s.notes.length > 0)
+  parts.push(`<section>`)
+  if (section.heading) parts.push(`<h${level}>${escapeHtml(section.heading)}</h${level}>`)
+  if (section.notes.length === 0 && !hasSub) parts.push('<p class="empty">Bu kaynak için henüz not yok.</p>')
+  for (const note of section.notes) parts.push(noteHtml(note))
+  for (const sub of section.sub ?? []) if (sub.notes.length > 0) sectionHtml(sub, 3, parts)
+  parts.push('</section>')
+}
+
+function allNoteIds(doc: ExportDocument): Set<string> {
+  const ids = new Set<string>()
+  const visit = (s: ExportSection) => {
+    for (const n of s.notes) if (n.id) ids.add(n.id)
+    s.sub?.forEach(visit)
+  }
+  doc.sections.forEach(visit)
+  return ids
 }
 
 /** Renders the whole document as a standalone HTML page (all text escaped). */
 export function renderHtml(doc: ExportDocument): string {
+  printedIds = allNoteIds(doc)
   const parts: string[] = [
     `<header><h1>${escapeHtml(doc.title)}</h1><p class="date">Dışa aktarma tarihi: ${escapeHtml(doc.dateLabel)}</p></header>`,
+    tocHtml(doc),
   ]
-  for (const section of doc.sections) {
-    parts.push(`<section><h2>${escapeHtml(section.heading)}</h2>`)
-    if (section.notes.length === 0) parts.push('<p class="empty">Bu kaynak için henüz not yok.</p>')
-    for (const note of section.notes) parts.push(noteHtml(note))
-    parts.push('</section>')
-  }
+  for (const section of doc.sections) sectionHtml(section, 2, parts)
   if (doc.bibliography.length > 0) {
     parts.push(
       `<section class="bib"><h2>Kaynakça</h2><ul>${doc.bibliography.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul></section>`,

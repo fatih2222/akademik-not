@@ -3,7 +3,7 @@
  * Ordering and labels come from the page tree of `data/pages` (same as the sidebar). No I/O.
  */
 import { NOTE_KIND_LABELS, buildPageTree, pageLabel, type Note } from '../../data'
-import { pageRange } from './model'
+import { hasOwnNumber, pageRange } from './model'
 
 export interface TreeAncestor {
   id: string
@@ -17,6 +17,8 @@ export interface TreeEntry {
   id: string
   /** Hierarchical number relative to the printed note: "1", "1.1", "1.1.2". */
   number: string
+  /** The title already starts with its own number, so `number` is not printed. */
+  ownNumbered: boolean
   /** 1 = direct child. */
   depth: number
   title: string
@@ -82,6 +84,7 @@ export function buildNoteTreeInfo(
       entries.push({
         id: c.id,
         number,
+        ownNumbered: hasOwnNumber(c.title),
         depth,
         title: pageLabel(c),
         kindLabel: NOTE_KIND_LABELS[c.kind],

@@ -166,7 +166,7 @@ describe('buildDocument and markdown', () => {
   it('renders Markdown with blockquote, page range and bibliography', () => {
     const md = renderMarkdown(exported)
     expect(md).toContain('# Saf Aklın Eleştirisi')
-    expect(md).toContain('### Düşünce: İlk')
+    expect(md).toContain('### 1 İlk')
     expect(md).toContain('_s. 12–14 · Etiketler: felsefe_')
     expect(md).toContain('> Kant (s. 12)')
     expect(md).toContain('## Kaynakça')

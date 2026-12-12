@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import styles from './ExportDialog.module.css'
 import { Button, Checkbox, DownloadIcon, Dialog, useToast } from '../../components/ui'
 
 export interface PrintNoteDialogProps {
@@ -11,6 +12,7 @@ export interface PrintNoteDialogProps {
 export function PrintNoteDialog({ open, onClose, noteId }: PrintNoteDialogProps) {
   const toast = useToast()
   const [includeChildren, setIncludeChildren] = useState(true)
+  const [numbering, setNumbering] = useState(true)
   const [busy, setBusy] = useState(false)
 
   async function go() {
@@ -18,7 +20,7 @@ export function PrintNoteDialog({ open, onClose, noteId }: PrintNoteDialogProps)
     try {
       // Lazy: keeps the print renderer out of the main bundle.
       const { printNote } = await import('./printNote')
-      await printNote(noteId, { includeChildren })
+      await printNote(noteId, { includeChildren, numbering })
       onClose()
     } catch {
       toast.error('Yazdırma ekranı açılamadı. Lütfen tekrar deneyin.')
@@ -44,7 +46,10 @@ export function PrintNoteDialog({ open, onClose, noteId }: PrintNoteDialogProps)
         </>
       }
     >
-      <Checkbox label="Alt notları da ekle" checked={includeChildren} onChange={(e) => setIncludeChildren(e.target.checked)} />
+      <div className={styles.form}>
+        <Checkbox label="Alt notları da ekle" checked={includeChildren} onChange={(e) => setIncludeChildren(e.target.checked)} />
+        <Checkbox label="Başlıkları numaralandır" checked={numbering} onChange={(e) => setNumbering(e.target.checked)} />
+      </div>
     </Dialog>
   )
 }

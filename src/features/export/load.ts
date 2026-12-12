@@ -1,10 +1,13 @@
 import {
+  db,
+  extractLinkedNoteIds,
   getCollection,
   getNote,
   getSource,
   listNotesByCollection,
   listNotesBySource,
   listSourcesFiltered,
+  pageLabel,
   type Note,
 } from '../../data'
 import type { ExportSourceInput } from './model'
@@ -18,17 +21,61 @@ export interface LoadedExportData {
   title: string
   sources: ExportSourceInput[]
   looseNotes: Note[]
+  /** Titles of every living note the exported notes link to (one query); deleted targets are absent. */
+  linkTitles: Map<string, string>
+}
+
+export interface LoadOptions {
+  /** Shelves: also export the sub-notes of the notes on the shelf (default true). */
+  includeChildren?: boolean
+}
+
+/** Titles of the notes linked from `notes`, collected with a single bulk read. */
+async function loadLinkTitles(notes: readonly Pick<Note, 'content'>[]): Promise<Map<string, string>> {
+  const ids = new Set<string>()
+  for (const n of notes) for (const id of extractLinkedNoteIds(n.content)) ids.add(id)
+  const titles = new Map<string, string>()
+  if (ids.size === 0) return titles
+  const found = await db.notes.bulkGet([...ids])
+  for (const n of found) if (n && !n.deletedAt) titles.set(n.id, pageLabel(n))
+  return titles
+}
+
+/** Living descendants (by parentId) of `roots` that are not already in `roots`. */
+async function descendantsOf(roots: readonly Note[]): Promise<Note[]> {
+  const all = (await db.notes.toArray()).filter((n) => !n.deletedAt)
+  const kids = new Map<string, Note[]>()
+  for (const n of all) {
+    if (!n.parentId) continue
+    const list = kids.get(n.parentId)
+    if (list) list.push(n)
+    else kids.set(n.parentId, [n])
+  }
+  const seen = new Set(roots.map((n) => n.id))
+  const out: Note[] = []
+  const stack = roots.map((n) => n.id)
+  while (stack.length > 0) {
+    for (const c of kids.get(stack.pop()!) ?? []) {
+      if (seen.has(c.id)) continue
+      seen.add(c.id)
+      out.push(c)
+      stack.push(c.id)
+    }
+  }
+  return out
 }
 
 /** Reads the book or shelf with its non-trashed notes (data layer already hides trashed rows). */
-export async function loadExportData(scope: ExportScope): Promise<LoadedExportData> {
+export async function loadExportData(scope: ExportScope, options: LoadOptions = {}): Promise<LoadedExportData> {
   if (scope.kind === 'source') {
     const source = await getSource(scope.sourceId)
     if (!source || source.deletedAt) throw new Error('Kaynak bulunamadı.')
+    const notes = await listNotesBySource(source.id)
     return {
       title: source.title,
-      sources: [{ id: source.id, title: source.title, citable: source, notes: await listNotesBySource(source.id) }],
+      sources: [{ id: source.id, title: source.title, citable: source, notes }],
       looseNotes: [],
+      linkTitles: await loadLinkTitles(notes),
     }
   }
 
@@ -37,23 +84,30 @@ export async function loadExportData(scope: ExportScope): Promise<LoadedExportDa
     if (!note) throw new Error('Not bulunamadı.')
     const source = note.sourceId ? await getSource(note.sourceId) : undefined
     const title = note.title.trim() || 'Başlıksız not'
+    const linkTitles = await loadLinkTitles([note])
     if (source && !source.deletedAt) {
-      return { title, sources: [{ id: source.id, title: source.title, citable: source, notes: [note] }], looseNotes: [] }
+      return { title, sources: [{ id: source.id, title: source.title, citable: source, notes: [note] }], looseNotes: [], linkTitles }
     }
-    return { title, sources: [], looseNotes: [note] }
+    return { title, sources: [], looseNotes: [note], linkTitles }
   }
 
   const collection = await getCollection(scope.collectionId)
   if (!collection) throw new Error('Raf bulunamadı.')
   const shelfSources = await listSourcesFiltered({ collectionId: scope.collectionId, sort: 'title' })
   const sources: ExportSourceInput[] = []
+  const inSources = new Set<string>()
   for (const s of shelfSources) {
-    sources.push({ id: s.id, title: s.title, citable: s, notes: await listNotesBySource(s.id) })
+    const notes = await listNotesBySource(s.id)
+    notes.forEach((n) => inSources.add(n.id))
+    sources.push({ id: s.id, title: s.title, citable: s, notes })
   }
   const shelfNotes = await listNotesByCollection(scope.collectionId)
+  const withKids = options.includeChildren === false ? shelfNotes : [...shelfNotes, ...(await descendantsOf(shelfNotes))]
+  const looseNotes = withKids.filter((n) => !inSources.has(n.id) && (!n.sourceId || options.includeChildren !== false))
   return {
     title: collection.name,
     sources,
-    looseNotes: shelfNotes.filter((n) => !n.sourceId),
+    looseNotes,
+    linkTitles: await loadLinkTitles([...sources.flatMap((s) => s.notes), ...looseNotes]),
   }
 }

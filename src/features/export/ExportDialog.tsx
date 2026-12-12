@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { listSourcesFiltered } from '../../data'
 import { CITATION_STYLES, type CitationStyle } from '../citation'
 import {
   Button,
@@ -53,16 +54,32 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
   const [grouping, setGrouping] = useState<Grouping>('source')
   const [includePages, setIncludePages] = useState(true)
   const [includeTags, setIncludeTags] = useState(true)
+  const [numbering, setNumbering] = useState(true)
+  const [includeChildren, setIncludeChildren] = useState(true)
   const [busy, setBusy] = useState(false)
+  /** Shelves without books have no citations: the citation and grouping options are hidden. */
+  const [hasSources, setHasSources] = useState(true)
   const isShelf = scope.kind === 'collection'
+
+  const shelfId = scope.kind === 'collection' ? scope.collectionId : null
+  useEffect(() => {
+    if (!open || !shelfId) return
+    let alive = true
+    void listSourcesFiltered({ collectionId: shelfId, sort: 'title' }).then((s) => {
+      if (alive) setHasSources(s.length > 0)
+    })
+    return () => {
+      alive = false
+    }
+  }, [open, shelfId])
 
   async function exportNow() {
     setBusy(true)
     try {
-      const data = await loadExportData(scope)
+      const data = await loadExportData(scope, { includeChildren })
       const doc = buildDocument(
-        { title: data.title, exportedAt: new Date(), sources: data.sources, looseNotes: data.looseNotes },
-        { style, grouping: isShelf ? grouping : 'source', includePages, includeTags },
+        { title: data.title, exportedAt: new Date(), sources: data.sources, looseNotes: data.looseNotes, linkTitles: data.linkTitles },
+        { style, grouping: isShelf && hasSources ? grouping : 'source', includePages, includeTags, numbering },
       )
       if (format === 'pdf') {
         // Lazy: the HTML renderer and print helper stay out of the main bundle.
@@ -112,17 +129,19 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
 
         {format === 'pdf' && <p className={styles.hint}>Yazdırma ekranında yazıcı olarak “PDF olarak kaydet”i seçin.</p>}
 
-        <Field label="Atıf biçimi">
-          <Select value={style} onChange={(e) => setStyle(e.target.value as CitationStyle)}>
-            {CITATION_STYLES.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {hasSources && (
+          <Field label="Atıf biçimi">
+            <Select value={style} onChange={(e) => setStyle(e.target.value as CitationStyle)}>
+              {CITATION_STYLES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
 
-        {isShelf && (
+        {isShelf && hasSources && (
           <Field label="Gruplama">
             <SegmentedControl aria-label="Gruplama" options={GROUPING_OPTIONS} value={grouping} onChange={setGrouping} />
           </Field>
@@ -130,6 +149,8 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
 
         <Checkbox label="Sayfa numaralarını ekle" checked={includePages} onChange={(e) => setIncludePages(e.target.checked)} />
         <Checkbox label="Etiketleri ekle" checked={includeTags} onChange={(e) => setIncludeTags(e.target.checked)} />
+        <Checkbox label="Başlıkları numaralandır" checked={numbering} onChange={(e) => setNumbering(e.target.checked)} />
+        {isShelf && <Checkbox label="Alt notları da ekle" checked={includeChildren} onChange={(e) => setIncludeChildren(e.target.checked)} />}
       </div>
     </Dialog>
   )

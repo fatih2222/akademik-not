@@ -155,6 +155,7 @@ test('note tree block and sub-note choice in the PDF', async ({ page }) => {
     const dialog = page.getByRole('dialog', { name: 'PDF olarak kaydet' })
     const box = dialog.getByLabel('Alt notları da ekle')
     await expect(box).toBeChecked()
+    await expect(dialog.getByLabel('Başlıkları numaralandır')).toBeChecked()
     if (!include) await box.uncheck()
     const before = (await printed(page)).length
     await dialog.getByRole('button', { name: 'PDF olarak kaydet' }).click()

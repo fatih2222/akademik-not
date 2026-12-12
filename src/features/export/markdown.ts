@@ -1,4 +1,4 @@
-import { tableRowText, type Block, type ExportDocument, type ExportNote, type Run } from './model'
+import { tableRowText, type Block, type ExportDocument, type ExportNote, type ExportSection, type Run } from './model'
 
 const escapeMd = (s: string) => s.replace(/[\\`*_[\]<>~]/g, '\\$&')
 
@@ -11,6 +11,8 @@ function wrap(text: string, mark: string): string {
 
 function runToMd(run: Run): string {
   if (run.text === '\n') return '  \n'
+  if (run.missing) return escapeMd(run.text)
+  if (run.noteLink) return `[[${escapeMd(run.text)}]]`
   let t = escapeMd(run.text)
   if (run.bold) t = wrap(t, '**')
   if (run.italic) t = wrap(t, '*')
@@ -64,9 +66,11 @@ function blocksToMd(blocks: Block[]): string[] {
   })
 }
 
-function noteToMd(note: ExportNote, depth: number): string {
-  const hashes = '#'.repeat(depth)
-  const head = `${note.kindLabel}${note.title ? `: ${escapeMd(note.title)}` : ''}`
+function noteToMd(note: ExportNote, base: number): string {
+  const hashes = '#'.repeat(Math.min(6, base + (note.depth ?? 0)))
+  const title = note.title || (note.kindLabel ? '' : 'Başlıksız not')
+  const text = note.kindLabel ? `${note.kindLabel}${title ? `: ${escapeMd(title)}` : ''}` : escapeMd(title)
+  const head = `${note.number ? `${note.number} ` : ''}${text}`
   const meta = [note.pages, note.sourceTitle && escapeMd(note.sourceTitle), note.tags.length && `Etiketler: ${note.tags.map(escapeMd).join(', ')}`]
     .filter(Boolean)
     .join(' · ')
@@ -79,11 +83,14 @@ function noteToMd(note: ExportNote, depth: number): string {
 /** Full Markdown document: title, one `##` section per source (or month), notes as `###`, then Kaynakça. */
 export function renderMarkdown(doc: ExportDocument): string {
   const out: string[] = [`# ${escapeMd(doc.title)}`, `_Dışa aktarma tarihi: ${doc.dateLabel}_`]
-  for (const section of doc.sections) {
-    out.push(`## ${escapeMd(section.heading)}`)
-    if (section.notes.length === 0) out.push('_Bu kaynak için henüz not yok._')
+  const emit = (section: ExportSection, level: number) => {
+    const hasSub = (section.sub ?? []).some((s) => s.notes.length > 0)
+    if (section.heading) out.push(`${'#'.repeat(level)} ${escapeMd(section.heading)}`)
+    if (section.notes.length === 0 && !hasSub) out.push('_Bu kaynak için henüz not yok._')
     for (const note of section.notes) out.push(noteToMd(note, 3))
+    for (const sub of section.sub ?? []) if (sub.notes.length > 0) emit(sub, 3)
   }
+  for (const section of doc.sections) emit(section, 2)
   if (doc.bibliography.length > 0) {
     out.push('## Kaynakça')
     out.push(doc.bibliography.map((c) => `- ${escapeMd(c)}`).join('\n'))
