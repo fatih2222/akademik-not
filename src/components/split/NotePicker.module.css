@@ -1,0 +1,121 @@
+.root {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  text-align: left;
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.triggerText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  width: max(100%, min(300px, calc(100cqw - 16px)));
+  max-width: calc(100cqw - 16px);
+  display: flex;
+  flex-direction: column;
+  max-height: min(60vh, 24rem);
+  background: var(--color-surface);
+  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  min-height: 36px;
+  color: var(--color-text-subtle);
+  border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.list {
+  overflow-y: auto;
+  padding: var(--space-1);
+  overscroll-behavior: contain;
+}
+.option {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.option:hover,
+.option:focus-visible {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+.option[aria-selected='true'] {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.optionTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.optionHint {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+.group {
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+  border-top: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+}
+.none {
+  padding: var(--space-3);
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

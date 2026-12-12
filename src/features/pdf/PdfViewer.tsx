@@ -825,13 +825,9 @@ function PdfViewerInner({
       }
       window.getSelection()?.removeAllRanges()
       setPending(null)
-      if (sel.parts.length > 1) {
-        toast.info(`Seçim ${sel.parts.length} sayfaya yayıldı; her sayfa için ayrı vurgu oluşturuldu.`)
-      } else {
-        toast.success('Vurgu eklendi')
-      }
+      // The page reports the result with a single notice (see PdfPage.onCreateHighlight).
     },
-    [onCreateHighlight, toast],
+    [onCreateHighlight],
   )
 
   const createHighlight = (c: string) => {

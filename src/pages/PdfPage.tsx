@@ -17,10 +17,11 @@ import {
   updateSource,
   usePdfHighlights,
   useSourceByPdfFileId,
+  type NoteKind,
   type PdfAnchor,
   type Source,
 } from '../data'
-import { SideNotePanel, SplitView, type QuoteRequest } from '../components/split'
+import { SideNotePanel, SplitView, readPanelWidth, writePanelWidth, type QuoteRequest } from '../components/split'
 import { usePortrait } from '../components/shell/useViewportMode'
 import { ReadingSessionControl } from '../components/reading'
 import { PdfViewer } from '../features/pdf'
@@ -44,6 +45,31 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   const portrait = usePortrait()
   // Width of the two-page spread beside the open note panel; the panel takes the rest.
   const [spreadWidth, setSpreadWidth] = useState<number | null>(null)
+  // Landscape only: the panel width the reader chose in resize mode (null = default layout).
+  const [panelWidth, setPanelWidthState] = useState<number | null>(readPanelWidth)
+  const [resizing, setResizing] = useState(false)
+  const setPanelWidth = useCallback((w: number | null) => {
+    setPanelWidthState(w)
+    writePanelWidth(w)
+  }, [])
+  // New highlights are filed under the note open in the panel (remembered; on by default).
+  const underKey = 'akademik-not:reader-highlights-under'
+  const [highlightsUnder, setHighlightsUnderState] = useState(() => {
+    try {
+      return localStorage.getItem(underKey) !== '0'
+    } catch {
+      return true
+    }
+  })
+  const setHighlightsUnder = useCallback((on: boolean) => {
+    setHighlightsUnderState(on)
+    try {
+      localStorage.setItem(underKey, on ? '1' : '0')
+    } catch {
+      /* ignore */
+    }
+  }, [])
+  const [openNote, setOpenNote] = useState<{ id: string; kind: NoteKind } | null>(null)
   const panelKey = `akademik-not:pdf-panel:${source.id}`
   const [panelOpen, setPanelOpenState] = useState(() => {
     try {
@@ -99,6 +125,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
     setQuote({ id: quoteSeq.current, page, text })
   }, [setPanelOpen])
 
+  const resizeActive = resizing && panelOpen && !portrait
   // N toggles the note panel, Esc leaves full screen (not while typing).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -127,6 +154,8 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   const latest = useRef<{ page: number; count: number } | null>(null)
   const pageRef = useRef<number | undefined>(undefined)
   const getPage = useCallback(() => pageRef.current, [])
+  // The page on screen right now (the reader reports it a moment after a turn), for new notes.
+  const getNotePage = useCallback(() => pageRef.current ?? initialPage ?? 1, [initialPage])
   const lastWrite = useRef(0)
   const moved = useRef(false)
   const timer = useRef<number | undefined>(undefined)
@@ -170,6 +199,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   useEffect(() => flush, [flush])
 
   // A multi-page selection arrives as one call per page: the comment goes on the first part only.
+  const lastToast = useRef<{ id: string; at: number; count: number } | null>(null)
   const lastComment = useRef<{ text: string; at: number } | null>(null)
   async function onCreateHighlight(anchor: PdfAnchor, comment?: string) {
     const text = anchor.selectedText.trim()
@@ -181,6 +211,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
     }
     const para = (t: string) => ({ type: 'paragraph', content: t ? [{ type: 'text', text: t }] : [] })
     try {
+      const under = panelOpen && highlightsUnder && openNote && openNote.kind !== 'quote' ? openNote.id : null
       await createNote({
         sourceId: source.id,
         kind: 'quote',
@@ -191,10 +222,17 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           : { type: 'plain', text },
         pageStart: anchor.page,
         pdfAnchor: anchor,
+        ...(under ? { parentId: under, position: Date.now() } : {}),
       })
-      toast.success('Alıntı notu oluşturuldu. Açık nota da eklemek ister misiniz?', {
-        action: { label: 'Nota ekle', onClick: () => addQuote(anchor.page, text) },
-      })
+      // One notice per highlight (a selection over several pages is one burst): it replaces the last one.
+      const now = Date.now()
+      const burst = lastToast.current && now - lastToast.current.at < 800 ? lastToast.current.count + 1 : 1
+      if (lastToast.current) toast.dismiss(lastToast.current.id)
+      const id = toast.success(
+        burst > 1 ? `Seçim ${burst} sayfaya yayıldı; her sayfa için vurgu ve not oluşturuldu.` : 'Vurgu eklendi ve not olarak kaydedildi.',
+        { action: { label: 'Nota ekle', onClick: () => addQuote(anchor.page, text) } },
+      )
+      lastToast.current = { id, at: now, count: burst }
     } catch {
       toast.error('Alıntı notu kaydedilemedi. Depolama alanını kontrol edip yeniden deneyin.')
     }
@@ -206,6 +244,11 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
         open={panelOpen}
         portrait={portrait}
         mainWidth={panelOpen && !portrait ? spreadWidth : null}
+        panelWidth={portrait ? null : panelWidth}
+        resizing={resizeActive}
+        onPanelWidth={setPanelWidth}
+        onResetPanelWidth={() => setPanelWidth(null)}
+        onResizeDone={() => setResizing(false)}
         panel={
           <SideNotePanel
             sourceId={source.id}
@@ -213,6 +256,12 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
             onRequestDone={quoteDone}
             onClose={() => setPanelOpen(false)}
             onJumpToPage={jumpToPage}
+            onNoteChange={setOpenNote}
+            getPage={getNotePage}
+            onToggleResize={portrait ? undefined : () => setResizing((r) => !r)}
+            resizing={resizeActive}
+            highlightsUnder={highlightsUnder}
+            onHighlightsUnderChange={setHighlightsUnder}
           />
         }
         main={

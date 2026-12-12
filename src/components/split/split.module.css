@@ -15,16 +15,21 @@
   min-height: 0;
 }
 .panel {
-  /* Fixed size: about a third of a landscape tablet, never cramped, never dominant. */
+  /* Default: about a third of a landscape tablet; with the spread kept at full size (below) the
+     panel simply takes what is left, down to 240px. */
   width: clamp(340px, 36%, 460px);
   border-left: 0.5px solid var(--hairline);
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  position: relative;
   min-width: 0;
   min-height: 0;
   background: var(--color-surface);
   padding-right: var(--safe-right);
+  /* The panel's insides adapt to its own width (240-340px), not to the screen. */
+  container-type: inline-size;
+  container-name: notepanel;
 }
 .root[data-portrait='true'] .panel {
   width: auto;
@@ -34,53 +39,151 @@
   padding-bottom: var(--safe-bottom);
 }
 
+/* Main area keeps the spread at its normal size; the panel takes whatever is left (it shrinks
+   first, down to 240px, before the spread does). */
+.root[data-fit-main] .panel {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 240px;
+}
+/* The reader chose a width: fixed, but never so wide that the reading area drops under 480px. */
+.root:not([data-portrait='true']) .panel[data-user-width] {
+  flex: 0 0 auto;
+  min-width: 240px;
+  max-width: calc(100% - 480px);
+}
+
+/* ---- resize mode (only while the "Paneli boyutlandır" button is pressed) ---- */
+.resizeBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
+  border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+}
+.resizeHint {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.25;
+  color: var(--color-text-muted);
+}
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -16px;
+  z-index: 30;
+  width: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.grip {
+  width: 6px;
+  height: 64px;
+  max-height: 40%;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+.handle:focus-visible {
+  outline: none;
+}
+.handle:focus-visible .grip {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary) 50%, transparent);
+}
+.panel[data-resizing] {
+  border-left: 2px solid var(--color-primary);
+}
+
 /* ---- side note panel ---- */
+.panelRoot {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+/* One row: note picker (shrinks), then four icon buttons. */
 .head {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  padding: var(--space-2);
   border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
 }
-.picker {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 var(--space-2);
-  font: inherit;
-  font-size: var(--input-font-size, 1rem);
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--color-text) 5%, transparent);
-  border: 0;
-  border-radius: var(--radius-md);
+.head > button {
+  flex-shrink: 0;
 }
 .body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: var(--space-3);
   overscroll-behavior: contain;
 }
+/* The title wraps (three lines at most) instead of being cut off. */
 .title {
+  display: block;
   width: 100%;
-  min-height: 44px;
-  margin-bottom: var(--space-2);
-  padding: 0 var(--space-2);
+  min-height: 40px;
+  max-height: calc(1.3em * 3 + var(--space-2));
+  margin: 0 0 var(--space-1);
+  padding: var(--space-1) var(--space-2);
   font-family: var(--font-serif);
   font-size: 1.125rem;
+  line-height: 1.3;
   font-weight: 650;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
   color: var(--color-text);
   background: transparent;
   border: 0;
   border-bottom: 1px solid transparent;
+  resize: none;
+  overflow-y: auto;
 }
 .title:focus {
   outline: none;
   border-bottom-color: var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
 }
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+.trail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.crumb {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.pages {
+  white-space: nowrap;
+}
 .status {
   min-height: 1.25em;
+  padding: 0 var(--space-2);
   font-size: var(--font-size-xs);
   color: var(--color-text-subtle);
 }
@@ -89,29 +192,41 @@
   text-align: center;
   color: var(--color-text-muted);
 }
-.fullLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 var(--space-2);
-  font-size: var(--font-size-sm);
-  color: var(--color-primary);
-  white-space: nowrap;
-}
 .body blockquote[data-page] {
   cursor: pointer;
 }
-.head {
+
+/* Editor toolbar inside the panel: wraps onto a second row, never scrolls sideways or cuts an icon. */
+.body :global([role='toolbar']) {
   flex-wrap: wrap;
+  overflow: visible;
+  width: auto;
+  justify-content: center;
+  border-radius: var(--radius-lg);
+  row-gap: 2px;
 }
-.picker {
-  flex: 1 1 8rem;
+.body :global([role='toolbar']) button {
+  width: 32px;
+  height: 32px;
 }
 
-/* Main area keeps the spread at its normal size; the panel takes whatever is left (it shrinks
-   first, down to 240px, before the spread does). */
-.root[data-fit-main] .panel {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 240px;
+@container notepanel (max-width: 300px) {
+  .body {
+    padding: var(--space-2);
+  }
+  .title {
+    font-size: 1rem;
+  }
+}
+
+/* "/" menu (a portal on <body>): stays inside the panel and is no wider than it. */
+:global(body:has([data-note-panel])) :global([role='listbox'][aria-label='Komutlar']) {
+  left: var(--note-panel-left, 8px) !important;
+  width: min(320px, calc(var(--note-panel-width, 336px) - 16px)) !important;
+  margin-left: 8px;
+}
+
+/* Wraps the open note only to make it inert while a new note is created; no box of its own. */
+.editorWrap {
+  display: contents;
 }

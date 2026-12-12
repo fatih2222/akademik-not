@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { journalEdit, settleJournal } from '../notes/draftJournal'
+import { PageRangeInput } from '../notes/PageRangeInput'
+import { formatPageRange } from '../notes/pageRange'
 import { flushAllAutosaves, useAutosave, type SaveStatus } from '../notes/useAutosave'
-import { Button, CloseIcon, IconButton, PlusIcon, useToast } from '../ui'
+import { MovePageDialog } from '../pages'
+import { Button, CloseIcon, Dialog, DropdownMenu, Icon, IconButton, PlusIcon, useToast, type MenuItem } from '../ui'
 import { NoteEditor, type NoteEditorHandle } from '../../features/editor'
-import { createNote, db, discardNoteIfEmpty, getNote, useNotesBySource, type Note } from '../../data'
+import { createNote, db, discardNoteIfEmpty, getNote, pageLabel, useNotesBySource, type Note, type NoteKind } from '../../data'
+import { NotePicker } from './NotePicker'
 import { appendPageQuote, type QuoteRequest } from './quote'
+import { ResizeIcon } from './splitIcons'
 import styles from './split.module.css'
 
 type Patch = Partial<Omit<Note, 'id' | 'createdAt'>>
@@ -16,15 +20,22 @@ function statusText(s: SaveStatus): string {
   return s === 'saving' ? 'Kaydediliyor…' : s === 'saved' ? 'Kaydedildi' : s === 'error' ? 'Kaydedilemedi' : ''
 }
 
+interface Crumb {
+  id: string
+  title: string
+}
+
 interface EditorProps {
   note: Note
+  trail: Crumb[]
   request: QuoteRequest | null
   onRequestDone: (id: number) => void
   onJumpToPage?: (page: number) => void
+  onOpenNote: (id: string) => void
 }
 
 /** Edits one note with the same autosave + journal pattern as NotePage. */
-function SideNoteEditor({ note, request, onRequestDone, onJumpToPage }: EditorProps) {
+function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onOpenNote }: EditorProps) {
   const toast = useToast()
   const noteId = note.id
   const [title, setTitle] = useState(note.title)
@@ -32,11 +43,23 @@ function SideNoteEditor({ note, request, onRequestDone, onJumpToPage }: EditorPr
   const [rev, setRev] = useState(0) // bumping it remounts the (uncontrolled) editor with `content`
   const latest = useRef({ content: note.content, plainText: note.plainText })
   const editorHandle = useRef<NoteEditorHandle | null>(null)
+  const titleRef = useRef<HTMLTextAreaElement>(null)
+
+  // The title wraps onto up to three lines instead of being cut off.
+  useLayoutEffect(() => {
+    const el = titleRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [title])
 
   const write = useCallback(
     async (patch: Patch) => {
       const startedAt = Date.now()
-      const updated = await db.notes.update(noteId, { ...patch, updatedAt: startedAt })
+      const updated = await db.notes.update(noteId, {
+        ...patch,
+        updatedAt: startedAt,
+      })
       if (updated === 0) throw new Error('note-missing')
       settleJournal(noteId, startedAt)
     },
@@ -46,7 +69,8 @@ function SideNoteEditor({ note, request, onRequestDone, onJumpToPage }: EditorPr
   const autosave = useAutosave<Patch>(write, {
     isFatal: (e) => e instanceof Error && e.message === 'note-missing',
     onStatus: (status) => {
-      if (status === 'error' && !errorToast.current) errorToast.current = toast.error('Not kaydedilemedi — tekrar deneniyor', { duration: 0 })
+      if (status === 'error' && !errorToast.current)
+        errorToast.current = toast.error('Not kaydedilemedi — tekrar deneniyor', { duration: 0 })
       else if (status === 'saved' && errorToast.current) {
         toast.dismiss(errorToast.current)
         errorToast.current = null
@@ -72,7 +96,10 @@ function SideNoteEditor({ note, request, onRequestDone, onJumpToPage }: EditorPr
     // Preferred: insert into the mounted editor (keeps caret and scroll; its onChange saves).
     // A freshly mounted editor may not be created yet (the handle then silently ignores the call).
     if (editorHandle.current && Date.now() - mountedAt.current > 800) {
-      editorHandle.current.insertPageQuote({ text: request.text, page: request.page })
+      editorHandle.current.insertPageQuote({
+        text: request.text,
+        page: request.page,
+      })
       onRequestDone(request.id)
       return
     }
@@ -87,6 +114,7 @@ function SideNoteEditor({ note, request, onRequestDone, onJumpToPage }: EditorPr
     onRequestDone(request.id)
   }, [request, save, onRequestDone])
 
+  const pages = formatPageRange(note.pageStart, note.pageEnd)
   return (
     <div
       className={styles.body}
@@ -98,16 +126,43 @@ function SideNoteEditor({ note, request, onRequestDone, onJumpToPage }: EditorPr
         if (onJumpToPage && page > 0 && window.getSelection()?.isCollapsed !== false) onJumpToPage(page)
       }}
     >
-      <input
+      <textarea
+        ref={titleRef}
         className={styles.title}
+        rows={1}
         placeholder="Başlıksız not"
         aria-label="Not başlığı"
         value={title}
         onChange={(e) => {
-          setTitle(e.target.value)
-          save({ title: e.target.value })
+          const v = e.target.value.replace(/\n/g, ' ')
+          setTitle(v)
+          save({ title: v })
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) {
+            e.preventDefault()
+            document.querySelector<HTMLElement>('[data-note-panel] .ProseMirror')?.focus()
+          }
         }}
       />
+      {(trail.length > 0 || pages) && (
+        <div className={styles.meta}>
+          {trail.length > 0 && (
+            <span className={styles.trail}>
+              Üst not:{' '}
+              {trail.map((c, i) => (
+                <span key={c.id}>
+                  {i > 0 && ' › '}
+                  <button type="button" className={styles.crumb} onClick={() => onOpenNote(c.id)}>
+                    {c.title}
+                  </button>
+                </span>
+              ))}
+            </span>
+          )}
+          {pages && <span className={styles.pages}>s. {pages}</span>}
+        </div>
+      )}
       <div className={styles.status} aria-live="polite">
         {statusText(status)}
       </div>
@@ -125,6 +180,53 @@ function SideNoteEditor({ note, request, onRequestDone, onJumpToPage }: EditorPr
   )
 }
 
+function PageRangeDialog({ note, onClose, onSaved }: { note: Note; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast()
+  const [range, setRange] = useState<{
+    start: number | undefined
+    end: number | undefined
+    error: string | null
+  }>({
+    start: note.pageStart,
+    end: note.pageEnd,
+    error: null,
+  })
+  async function submit() {
+    if (range.error) return
+    const patch = { pageStart: range.start, pageEnd: range.end }
+    try {
+      journalEdit(note.id, patch)
+      const at = Date.now()
+      await db.notes.update(note.id, { ...patch, updatedAt: at })
+      settleJournal(note.id, at)
+      onSaved()
+      onClose()
+    } catch {
+      toast.error('Sayfa kaydedilemedi.')
+    }
+  }
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Sayfa aralığı"
+      size="sm"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Vazgeç
+          </Button>
+          <Button variant="primary" disabled={!!range.error} onClick={() => void submit()}>
+            Kaydet
+          </Button>
+        </>
+      }
+    >
+      <PageRangeInput start={range.start} end={range.end} onChange={(start, end, error) => setRange({ start, end, error })} />
+    </Dialog>
+  )
+}
+
 interface PanelProps {
   sourceId: string
   request: QuoteRequest | null
@@ -132,19 +234,47 @@ interface PanelProps {
   onClose: () => void
   onJumpToPage?: (page: number) => void
   /** Fires when the note shown in the panel changes. */
-  onNoteChange?: (noteId: string | null) => void
+  onNoteChange?: (note: { id: string; kind: NoteKind } | null) => void
+  /** The page on screen in the reader; new notes get it as their page. */
+  getPage?: () => number | undefined
+  /** Landscape only: "Paneli boyutlandır" toggle. Leave out where the panel cannot be resized. */
+  onToggleResize?: () => void
+  resizing?: boolean
+  /** New highlights are filed under the open note. */
+  highlightsUnder: boolean
+  onHighlightsUnderChange: (on: boolean) => void
 }
 
-export function SideNotePanel({ sourceId, request, onRequestDone, onClose, onJumpToPage, onNoteChange }: PanelProps) {
+export function SideNotePanel({
+  sourceId,
+  request,
+  onRequestDone,
+  onClose,
+  onJumpToPage,
+  onNoteChange,
+  getPage,
+  onToggleResize,
+  resizing,
+  highlightsUnder,
+  onHighlightsUnderChange,
+}: PanelProps) {
   const toast = useToast()
   const notes = useNotesBySource(sourceId)
   const [current, setCurrent] = useState<Note | null | undefined>(undefined)
+  const [dialog, setDialog] = useState<'range' | 'move' | null>(null)
+  // While a new note is being created the open note is inert, so keystrokes never land in it.
+  const [makingNote, setMakingNote] = useState(false)
+  const [trail, setTrail] = useState<Crumb[]>([])
+  const rootRef = useRef<HTMLDivElement>(null)
   // A blank note left behind ("Yeni not" then switched away / closed) is removed right away.
   const openId = useRef<string | null>(null)
   useEffect(
     () => () => {
       const id = openId.current
-      if (id) void flushAllAutosaves().then(() => discardNoteIfEmpty(id)).catch(() => undefined)
+      if (id)
+        void flushAllAutosaves()
+          .then(() => discardNoteIfEmpty(id))
+          .catch(() => undefined)
     },
     [],
   )
@@ -166,14 +296,37 @@ export function SideNotePanel({ sourceId, request, onRequestDone, onClose, onJum
     [sourceId],
   )
 
-  const newNote = useCallback(async () => {
-    try {
-      const n = await createNote({ sourceId, kind: 'free' })
-      await select(n.id)
-    } catch {
-      toast.error('Not oluşturulamadı.')
-    }
-  }, [sourceId, select, toast])
+  /** A new book note (top level, or under `parentId`) on the page the reader is looking at. */
+  const make = useCallback(
+    async (parentId: string | null) => {
+      setMakingNote(true)
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      try {
+        const page = getPage?.()
+        const n = await createNote({
+          sourceId,
+          kind: 'free',
+          ...(page ? { pageStart: page } : {}),
+          ...(parentId ? { parentId, position: Date.now() } : {}),
+        })
+        await select(n.id)
+      } catch {
+        toast.error('Not oluşturulamadı.')
+      } finally {
+        setMakingNote(false)
+      }
+    },
+    [sourceId, select, toast, getPage],
+  )
+  const newNote = useCallback(() => make(null), [make])
+
+  // Re-read the open note after a dialog changed its page or place.
+  const refresh = useCallback(async () => {
+    const id = openId.current
+    if (!id) return
+    const n = await getNote(id)
+    if (n && !n.deletedAt) setCurrent(n)
+  }, [])
 
   // First load: last used note of this source, else the first one.
   const started = useRef(false)
@@ -201,43 +354,159 @@ export function SideNotePanel({ sourceId, request, onRequestDone, onClose, onJum
   }, [request, current, newNote])
 
   const currentId = current?.id ?? null
+  const currentKind = current?.kind ?? null
   useEffect(() => {
-    onNoteChange?.(currentId)
-  }, [currentId, onNoteChange])
+    onNoteChange?.(currentId && currentKind ? { id: currentId, kind: currentKind } : null)
+  }, [currentId, currentKind, onNoteChange])
+
+  // "Üst not: A › B": the chain above the open note.
+  const parentId = current?.parentId ?? null
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      const chain: Crumb[] = []
+      let cursor = parentId
+      for (let guard = 0; cursor && guard < 8; guard++) {
+        const p = await db.notes.get(cursor)
+        if (!p || p.deletedAt) break
+        chain.unshift({ id: p.id, title: pageLabel(p) })
+        cursor = p.parentId ?? null
+      }
+      if (live) setTrail(chain)
+    })()
+    return () => {
+      live = false
+    }
+  }, [parentId])
+
+  // Ctrl+Enter: sub-note of the open note; Ctrl+Shift+Enter: new top-level note. Captured natively so
+  // the editor's own Ctrl+Enter (hard break / leave code block) does not run first.
+  const makeRef = useRef(make)
+  const idRef = useRef(currentId)
+  useEffect(() => {
+    makeRef.current = make
+    idRef.current = currentId
+  })
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey) return
+      e.preventDefault()
+      e.stopPropagation()
+      void makeRef.current(e.shiftKey ? null : idRef.current)
+    }
+    el.addEventListener('keydown', onKey, true)
+    return () => el.removeEventListener('keydown', onKey, true)
+  }, [])
 
   const options = notes ?? []
+  const currentLabel = current ? pageLabel(current) : ''
+  const short = currentLabel.length > 26 ? `${currentLabel.slice(0, 26)}…` : currentLabel
+  const plusItems: MenuItem[] = [
+    {
+      label: 'Yeni not',
+      hint: 'Ctrl+Shift+Enter',
+      onSelect: () => void make(null),
+    },
+    ...(current
+      ? [
+          {
+            label: `“${short}” altına alt not`,
+            hint: 'Ctrl+Enter',
+            onSelect: () => void make(current.id),
+          },
+        ]
+      : []),
+  ]
+  const moreItems: MenuItem[] = current
+    ? [
+        { label: 'Sayfa aralığı…', onSelect: () => setDialog('range') },
+        { label: 'Taşı…', onSelect: () => setDialog('move') },
+        { label: 'Notu tam ekranda aç', to: `/notes/${current.id}` },
+        { type: 'separator' },
+        {
+          label: 'Vurguları açık notun altına ekle',
+          hint: highlightsUnder ? 'Açık' : 'Kapalı',
+          onSelect: () => onHighlightsUnderChange(!highlightsUnder),
+        },
+      ]
+    : [
+        {
+          label: 'Vurguları açık notun altına ekle',
+          hint: highlightsUnder ? 'Açık' : 'Kapalı',
+          onSelect: () => onHighlightsUnderChange(!highlightsUnder),
+        },
+      ]
+
   return (
-    <>
+    <div className={styles.panelRoot} ref={rootRef}>
       <div className={styles.head}>
-        <select
-          className={styles.picker}
-          aria-label="Not seç"
-          value={current?.id ?? ''}
-          onChange={(e) => void select(e.target.value || null)}
-        >
-          {!current && <option value="">Not seçin…</option>}
-          {options.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.pageStart ? `s. ${n.pageStart} · ` : ''}
-              {n.title.trim() || n.plainText.trim().slice(0, 40) || 'Başlıksız not'}
-            </option>
-          ))}
-        </select>
-        <Button variant="secondary" icon={<PlusIcon size={16} />} onClick={() => void newNote()}>
-          Yeni not
-        </Button>
-        {current && (
-          <Link className={styles.fullLink} to={`/notes/${current.id}`}>
-            Notu tam ekranda aç
-          </Link>
+        <NotePicker notes={options} currentId={currentId} onSelect={(id) => void select(id)} />
+        {current ? (
+          <DropdownMenu
+            label="Yeni not"
+            items={plusItems}
+            trigger={({ open, toggle, id, ref }) => (
+              <IconButton
+                ref={ref}
+                size="sm"
+                label="Yeni not"
+                icon={<PlusIcon size={18} />}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-controls={open ? id : undefined}
+                pressed={undefined}
+                onClick={toggle}
+              />
+            )}
+          />
+        ) : (
+          <IconButton size="sm" label="Yeni not" icon={<PlusIcon size={18} />} onClick={() => void newNote()} />
         )}
-        <IconButton label="Not panelini kapat" icon={<CloseIcon size={18} />} onClick={onClose} />
+        {onToggleResize && (
+          <IconButton
+            size="sm"
+            label="Paneli boyutlandır"
+            icon={<Icon icon={ResizeIcon} size={18} />}
+            pressed={!!resizing}
+            onClick={onToggleResize}
+          />
+        )}
+        <DropdownMenu label="Not menüsü" items={moreItems} />
+        <IconButton size="sm" label="Not panelini kapat" icon={<CloseIcon size={18} />} onClick={onClose} />
       </div>
       {current ? (
-        <SideNoteEditor key={current.id} note={current} request={request} onRequestDone={onRequestDone} onJumpToPage={onJumpToPage} />
+        <div className={styles.editorWrap} inert={makingNote}>
+          <SideNoteEditor
+            key={current.id}
+            note={current}
+            trail={trail}
+            request={request}
+            onRequestDone={onRequestDone}
+            onJumpToPage={onJumpToPage}
+            onOpenNote={(id) => void select(id)}
+          />
+        </div>
       ) : (
-        <div className={styles.empty}>{current === undefined ? 'Yükleniyor…' : 'Bu kaynak için bir not seçin ya da yeni not oluşturun.'}</div>
+        <div className={styles.empty}>
+          {current === undefined ? 'Yükleniyor…' : 'Bu kaynak için bir not seçin ya da yeni not oluşturun.'}
+        </div>
       )}
-    </>
+      {dialog === 'range' && current && (
+        <PageRangeDialog note={current} onClose={() => setDialog(null)} onSaved={() => void refresh()} />
+      )}
+      {dialog === 'move' && current && (
+        <MovePageDialog
+          noteId={current.id}
+          currentParentId={current.parentId ?? null}
+          open
+          onClose={() => {
+            setDialog(null)
+            void refresh()
+          }}
+        />
+      )}
+    </div>
   )
 }
