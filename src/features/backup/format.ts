@@ -1,4 +1,4 @@
-import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfPageText, ReadingSession, Source } from '../../data/types'
+import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfInk, PdfPageText, ReadingSession, Source } from '../../data/types'
 import { NOTE_KINDS, READING_STATUSES, SOURCE_TYPES } from '../../data/types'
 
 export const BACKUP_APP = 'akademik-not'
@@ -44,6 +44,8 @@ export interface BackupCounts {
   concepts?: number
   /** v4 data model; absent in older files. */
   readingSessions?: number
+  /** v6 data model (pen ink on PDF pages); absent in older files. */
+  pdfInk?: number
 }
 
 export interface BackupData {
@@ -59,6 +61,8 @@ export interface BackupData {
   concepts?: Concept[]
   /** v4: reading sessions; absent in older files. */
   readingSessions?: ReadingSession[]
+  /** v6: pen ink on PDF pages; absent in older files. */
+  pdfInk?: PdfInk[]
 }
 
 export interface BackupFile {
@@ -87,6 +91,7 @@ export interface DecodedBackup {
   deletions: Deletion[]
   concepts: Concept[]
   readingSessions: ReadingSession[]
+  pdfInk: PdfInk[]
   /** Format version of the file this was decoded from. */
   formatVersion: number
   /** Whether the source file was a ZIP (blobs are slices of the original file) or JSON. */
@@ -283,6 +288,21 @@ function checkReadingSession(r: Rec, bad: (m: string) => void) {
   if (!isNum(r.durationMs)) bad('durationMs sayı olmalı')
 }
 
+function checkInkStroke(s: unknown): boolean {
+  if (!isObj(s)) return false
+  if (s.tool !== 'pen' && s.tool !== 'highlighter') return false
+  if (!isStr(s.color) || !isNum(s.width)) return false
+  return Array.isArray(s.points) && s.points.every(isNum)
+}
+
+function checkPdfInk(r: Rec, bad: (m: string) => void) {
+  if (!isStr(r.id) || !r.id) bad('id eksik veya geçersiz')
+  if (!isStr(r.fileId)) bad('fileId metin olmalı')
+  if (!isNum(r.page)) bad('page sayı olmalı')
+  if (!isNum(r.updatedAt)) bad('updatedAt sayı olmalı')
+  if (!Array.isArray(r.strokes) || !r.strokes.every(checkInkStroke)) bad('strokes geçersiz')
+}
+
 const TABLES: {
   key: keyof BackupData
   label: string
@@ -300,6 +320,7 @@ const TABLES: {
   { key: 'deletions', label: 'Silinme kaydı', check: checkDeletion, optional: true },
   { key: 'concepts', label: 'Kavram', check: checkConcept, optional: true, idKey: 'tag' },
   { key: 'readingSessions', label: 'Okuma oturumu', check: checkReadingSession, optional: true },
+  { key: 'pdfInk', label: 'PDF kalem çizimi', check: checkPdfInk, optional: true },
 ]
 
 /**
@@ -372,6 +393,7 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
   const deletions = d.deletions ?? []
   const concepts = d.concepts ?? []
   const readingSessions = d.readingSessions ?? []
+  const pdfInk = d.pdfInk ?? []
   return {
     container: 'json',
     formatVersion: file.formatVersion,
@@ -387,6 +409,7 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
       deletions: deletions.length,
       concepts: concepts.length,
       readingSessions: readingSessions.length,
+      pdfInk: pdfInk.length,
     },
     sources: d.sources,
     notes: d.notes,
@@ -403,6 +426,7 @@ export function decodeBackup(file: BackupFile): DecodedBackup {
     deletions,
     concepts,
     readingSessions,
+    pdfInk,
   }
 }
 

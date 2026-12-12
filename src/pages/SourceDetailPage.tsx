@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ExportDialog } from '../features/export'
+import { BookHighlights } from '../features/highlights'
 import { formatCitation } from '../features/citation'
 import { useNoteComposer } from '../components/compose'
 import { copyText } from '../components/library/clipboard'
@@ -223,6 +224,8 @@ export function SourceDetailPage() {
           <BookInfoSection source={s} />
         </div>
       </div>
+
+      {s.pdfFileId && !trashed && <BookHighlights sourceId={s.id} pdfFileId={s.pdfFileId} title={s.title} />}
 
       <SourceFormDialog key={`edit-${editing}`} open={editing} source={s} onClose={() => setEditing(false)} />
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} scope={{ kind: 'source', sourceId: s.id }} />

@@ -72,7 +72,7 @@ interface Deletion { id /* `${table}:${recordId}` */; table: 'notes'|'sources'|'
 ```
 Also exports `NOTE_KIND_LABELS`, `SOURCE_TYPE_LABELS`, `READING_STATUS_LABELS`, `NOTE_KINDS`, `SOURCE_TYPES`, `READING_STATUSES`.
 
-### Dexie schema (`src/data/db.ts`, DB name `akademik-not`, version 3)
+### Dexie schema (`src/data/db.ts`, DB name `akademik-not`, version 6)
 
 | table | indexes |
 | --- | --- |
@@ -84,6 +84,10 @@ Also exports `NOTE_KIND_LABELS`, `SOURCE_TYPE_LABELS`, `READING_STATUS_LABELS`, 
 | covers | `sourceId` |
 | deletions | `id, table, deletedAt` |
 | concepts | `tag, updatedAt` |
+| readingSessions (v4) | `id, sourceId, startedAt` |
+| pdfInk (v6) | `id, fileId, [fileId+page], updatedAt` |
+
+**v6 `pdfInk`**: pen ink on PDF pages, one row per (file, page): `{ id: "fileId:page", fileId, page, strokes: InkStroke[], updatedAt }`, `InkStroke = { tool: 'pen'|'highlighter', color: InkColor name, width (fraction of page width), points: flat x,y }` in PAGE-NORMALISED coordinates (0..1), so ink stays put at any zoom/spread. Repo: `getPageInk`, `savePageInk` (empty list deletes the row), `deletePageInk`, `deleteFileInk`, `listFileInk`, hook `useFileInk(fileId)` (`src/data/pdfInk.ts`). Purging a PDF source deletes its ink.
 
 Booleans (`favorite`, `pinned`) are not indexable: filter in JS. `deletedAt: null` rows are simply absent from the `deletedAt` index, so `where('deletedAt').above(0)` lists the trash.
 
@@ -133,10 +137,17 @@ Browser-only: Google Identity Services token model + Drive REST v3 via `fetch`; 
 - `state.ts`: localStorage `akademik-not:drive` (connected flag, last backup time, last data signature, folder ids; never tokens) plus an in-memory run status for the UI.
 - `helpers.ts` (pure, tested): naming, retention (newest 10 kept, only files named `akademik-not-*.zip` are ever deleted), missing-binary detection, query/multipart builders. `driveApi.ts`: `DriveClient` (list, folders, multipart/resumable upload, delete, download; fetch injectable).
 - Layout on Drive: visible folder "Akademik Not Yedekleri" (data ZIPs, created with `includePdfs:false`) and subfolder "dosyalar" (one file per PDF / cover, `appProperties {kind,id[,v]}`; covers are versioned by `updatedAt`). Binaries are uploaded first, then the data ZIP.
-- `sync.ts`: `backupToDrive`, `listDriveBackups`, `downloadDriveBackup`, `attachMissingBinaries` (restore downloads only blobs missing locally, then the normal `mergeBackup` / `restoreBackupWithReport` run). `dataSignature` = counts + newest `updatedAt` of notes/sources.
+- `sync.ts`: `backupToDrive`, `listDriveBackups`, `downloadDriveBackup`, `attachMissingBinaries` (restore downloads only blobs missing locally, then the normal `mergeBackup` / `restoreBackupWithReport` run). `dataSignature` = counts + newest `updatedAt` of notes/sources, plus the pen-ink count and newest ink `updatedAt`.
 - `controller.ts`: `runDriveBackup(interactive)`, single-flight; failures go to the diagnostics error log and a quiet status line. A success also calls `setLastExportAt`, so the home reminder stops nagging.
 - `useDriveAutoBackup.ts`: mounted once as `<DriveAutoBackup />` in `AppProviders`. Backs up 2 min after the last change and on `visibilitychange` hidden, only while a valid token exists (never opens a popup). `useDriveBackupNudge` drives the "Drive'a yedekle" button in `QuickBackup` (connected, changed, last Drive backup > 24 h).
 - UI: `DriveCard` at the top of Ayarlar → Yedekleme (connect, back up now, restore dialog with Birleştir / Tümünü değiştir, disconnect).
+
+## PDF pen ink (`src/features/pdf`)
+
+- "Kalem" button in the reader top bar toggles ink mode (not persisted); `InkToolbar` floats at the bottom of the reading area: Kalem / Fosforlu / Silgi, 4 colours (`INK_COLORS` of `editor/drawing.ts`, resolved to theme CSS variables at draw time), Geri al, close. Tool + colour persist in localStorage `akademik-not:pdf-ink`.
+- `InkStore` (`inkStore.ts`, pure, tested): per-page immutable stroke lists, one global undo stack (an erase drag is one step), debounced save (300 ms) and `flush()` on `pagehide` / hidden / unmount. `ink.ts` = pure math (normalise, point thinning, eraser hit test); `inkRender.ts` = canvas drawing (quadratic smoothing, DPR-aware, pixel budget).
+- `InkLayer` (per `PdfPageView`): a saved-strokes canvas + a live canvas, above the highlights. It captures input only in Kalem mode: pen and mouse draw, touch never does (scroll, pinch, page turns stay). `penGuard.ts` = palm rejection: touches are ignored by the reader gestures while a pen is down. A pen never swipes pages. In Kalem mode the text layer is `pointer-events: none` and pen selection (`penSelect.ts`) is off. The overlay exposes `data-ink-strokes` / `data-ink-active` (used by `e2e/hunt-ink.spec.ts`).
+- Backup: `pdfInk` is an optional table in JSON (`data.pdfInk`) and ZIP (`data/pdfInk.json`) backups, counted in `counts.pdfInk`; older files restore with no ink. Merge: by id, newer `updatedAt` wins (`planMerge` → `pdfInkPut`); ink of PDFs removed by tombstones is dropped.
 
 ## Feature contracts (verbatim)
 
@@ -238,3 +249,15 @@ Live gallery of every component/state: `/dev/ui` (`src/app/DevUiGallery.tsx`).
 ## Testing
 
 Data-layer tests: `src/data/repo.test.ts` (Vitest + `fake-indexeddb/auto`, node environment). Feature agents may add tests inside their own folder (`src/features/<name>/**/*.test.ts`); use `// @vitest-environment jsdom` (add `jsdom` dev dep and report it) if DOM is needed.
+
+## Share target (Android "Paylaş")
+- The manifest declares `share_target` (POST multipart to `./share-target`: title, text, url, PDF files).
+- `public/share-target-sw.js` (loaded into the generated service worker via workbox `importScripts`)
+  stores the payload in Cache `share-target` under a one-time id and answers 303 to `share?id=<id>`.
+- `src/features/share/SharePage.tsx` (`/share`, also GET `?title=&text=&url=`) reads and deletes the
+  payload: PDFs go through `usePdfUpload` (same flow as "Kitap ekle"); text/links open the composer
+  via `useNoteComposer().open({ initialText })` (`initialText` prefills the composer body).
+
+## Book highlights
+`src/features/highlights/BookHighlights.tsx` on the book page lists the source's `pdfAnchor` notes by
+page, with colour filters, search and "Markdown olarak kopyala".

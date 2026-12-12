@@ -153,7 +153,7 @@ export async function listTrash(): Promise<TrashContents> {
 
 /* --------------------------------- purge ---------------------------------- */
 
-const PURGE_TABLES = () => [db.sources, db.notes, db.pdfFiles, db.pdfPageTexts, db.covers, db.deletions, db.readingSessions]
+const PURGE_TABLES = () => [db.sources, db.notes, db.pdfFiles, db.pdfPageTexts, db.covers, db.deletions, db.readingSessions, db.pdfInk]
 
 /** Permanent delete of a note + tombstone. Must run inside a transaction covering notes+deletions (or standalone). */
 function purgeNoteRow(id: string): Promise<void> {
@@ -194,6 +194,7 @@ async function purgeSourceRow(id: string, deleteAllNotes = false): Promise<void>
   for (const n of detached) await db.notes.update(n.id, { detachedFromSourceId: undefined })
   if (source.pdfFileId) {
     await db.pdfPageTexts.where('fileId').equals(source.pdfFileId).delete()
+    await db.pdfInk.where('fileId').equals(source.pdfFileId).delete()
     await db.pdfFiles.delete(source.pdfFileId)
   }
   await db.covers.delete(id)

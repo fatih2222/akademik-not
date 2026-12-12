@@ -4,6 +4,10 @@
  */
 export {
   ALargeSmall as ViewOptionsIcon,
+  Eraser as EraserIcon,
+  Highlighter as HighlighterIcon,
+  PenLine as PenIcon,
+  Undo2 as UndoIcon,
   MessageSquarePlus as CommentHighlightIcon,
   Maximize as FullscreenIcon,
   Minimize as FullscreenExitIcon,

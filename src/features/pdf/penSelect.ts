@@ -42,6 +42,8 @@ export function attachPenSelection(root: HTMLElement): () => void {
   const onDown = (e: PointerEvent) => {
     mark(e)
     if (e.pointerType !== 'pen' || e.button !== 0) return
+    // Kalem mode: the pen draws, it does not select text.
+    if (root.hasAttribute('data-ink')) return
     const target = e.target as Element | null
     if (!target?.closest('[data-text-layer]')) return
     const c = caretAt(e.clientX, e.clientY)

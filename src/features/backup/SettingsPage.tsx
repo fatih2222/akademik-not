@@ -57,6 +57,7 @@ const LABELS: Record<keyof BackupCounts, string> = {
   deletions: 'Silinme kaydı',
   concepts: 'Kavram tanımı',
   readingSessions: 'Okuma oturumu',
+  pdfInk: 'PDF kalem çizimi',
 }
 const KEYS = Object.keys(LABELS) as (keyof BackupCounts)[]
 
@@ -136,6 +137,7 @@ function mergeSummary(r: MergeResult): string {
     statLine('PDF sayfa metni', r.pdfPageTexts),
     statLine('Kapak görseli', r.covers),
     ...(r.readingSessions ? [statLine('Okuma oturumu', r.readingSessions)] : []),
+    ...(r.pdfInk && (r.pdfInk.added || r.pdfInk.updated) ? [statLine('PDF kalem çizimi', r.pdfInk)] : []),
   ]
   const removed = r.removedLocally.sources + r.removedLocally.notes + r.removedLocally.collections
   if (removed) lines.push(`Diğer cihazda kalıcı olarak silinmiş ${removed} kayıt bu cihazdan da silindi.`)

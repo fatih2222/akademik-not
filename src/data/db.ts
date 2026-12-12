@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import { coverColorForTitle } from './cover'
 import { extractLinkedNoteIds } from './noteLinks'
-import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source, ReadingSession } from './types'
+import type { Collection, Concept, CoverRecord, Deletion, Note, PdfFile, PdfPageText, Source, ReadingSession, PdfInk } from './types'
 
 export class AkademikNotDB extends Dexie {
   notes!: Table<Note, string>
@@ -13,6 +13,7 @@ export class AkademikNotDB extends Dexie {
   deletions!: Table<Deletion, string>
   concepts!: Table<Concept, string>
   readingSessions!: Table<ReadingSession, string>
+  pdfInk!: Table<PdfInk, string>
 
   constructor(name = 'akademik-not') {
     super(name)
@@ -71,6 +72,10 @@ export class AkademikNotDB extends Dexie {
     // v5: page tree (notes nested under notes). Existing notes stay top level (no parentId).
     this.version(5).stores({
       notes: 'id, sourceId, kind, *tags, *collectionIds, createdAt, updatedAt, deletedAt, *linkedNoteIds, parentId',
+    })
+    // v6: pen ink on PDF pages (one row per file + page).
+    this.version(6).stores({
+      pdfInk: 'id, fileId, [fileId+page], updatedAt',
     })
   }
 }

@@ -8,6 +8,7 @@ import { locateOffset, type TextSegment } from './searchDom'
 import { renderLimiter } from './renderLimiter'
 import { renderPixelScale } from './renderScale'
 import { observeVisibility } from './visibility'
+import { InkLayer, type InkContext } from './InkLayer'
 import styles from './PdfViewer.module.css'
 
 
@@ -29,6 +30,8 @@ export interface PdfPageViewProps {
   activeSerial: number
   /** Paged mode: render regardless of scroll position (current page and its prefetched neighbours). */
   eager?: boolean
+  /** Pen ink (shared across pages); the overlay is skipped when absent. */
+  ink?: InkContext
 }
 
 /** Keep fewer pages alive when zoomed in (pixel budget instead of a fixed distance). */
@@ -103,6 +106,7 @@ function PdfPageViewImpl({
   activeMatch,
   activeSerial,
   eager,
+  ink,
 }: PdfPageViewProps) {
   const pageRef = useRef<HTMLDivElement>(null)
   const canvasHostRef = useRef<HTMLDivElement>(null)
@@ -340,6 +344,7 @@ function PdfPageViewImpl({
           )),
         )}
       </div>
+      {ink && <InkLayer ink={ink} page={pageNumber} width={baseWidth * scale} height={baseHeight * scale} />}
     </div>
   )
 }

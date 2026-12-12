@@ -20,7 +20,7 @@ import { patchDriveState } from './state'
 
 /** Cheap change detector: counts + newest updatedAt (notes, sources) + tombstones. Indexed reads only. */
 export async function dataSignature(database: AkademikNotDB = db): Promise<string> {
-  const [notes, sources, collections, pdfs, covers, deletions, concepts, sessions, lastNote, lastSource] = await Promise.all([
+  const [notes, sources, collections, pdfs, covers, deletions, concepts, sessions, ink, lastInk, lastNote, lastSource] = await Promise.all([
     database.notes.count(),
     database.sources.count(),
     database.collections.count(),
@@ -29,10 +29,12 @@ export async function dataSignature(database: AkademikNotDB = db): Promise<strin
     database.deletions.count(),
     database.concepts.count(),
     database.readingSessions.count(),
+    database.pdfInk.count(),
+    database.pdfInk.orderBy('updatedAt').last(),
     database.notes.orderBy('updatedAt').last(),
     database.sources.orderBy('updatedAt').last(),
   ])
-  return [notes, sources, collections, pdfs, covers, deletions, concepts, sessions, lastNote?.updatedAt ?? 0, lastSource?.updatedAt ?? 0].join('.')
+  return [notes, sources, collections, pdfs, covers, deletions, concepts, sessions, ink, lastInk?.updatedAt ?? 0, lastNote?.updatedAt ?? 0, lastSource?.updatedAt ?? 0].join('.')
 }
 
 export type DriveProgress = (text: string) => void

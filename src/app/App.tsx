@@ -25,7 +25,9 @@ const SettingsPage = lazyWithRetry(() =>
   import('../features/backup').then((m) => ({ default: m.SettingsPage })),
 )
 
-const DevUiGallery = lazyWithRetry(() => import('./DevUiGallery').then((m) => ({ default: m.DevUiGallery })))
+const SharePage = lazyWithRetry(() => import('../features/share').then((m) => ({ default: m.SharePage })))
+
+const DevUiGallery =lazyWithRetry(() => import('./DevUiGallery').then((m) => ({ default: m.DevUiGallery })))
 
 const fallback = <RouteFallback />
 
@@ -72,6 +74,14 @@ export function App() {
           element={
             <Suspense fallback={fallback}>
               <SettingsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="share"
+          element={
+            <Suspense fallback={fallback}>
+              <SharePage />
             </Suspense>
           }
         />

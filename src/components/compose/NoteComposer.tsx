@@ -17,6 +17,8 @@ export interface ComposeOptions {
   pageStart?: number
   kind?: NoteKind
   collectionIds?: string[]
+  /** Prefilled note body (e.g. text shared from another app). */
+  initialText?: string
 }
 
 interface ComposerApi {
@@ -89,7 +91,7 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
   const [pageEdit, setPageEdit] = useState<string | null>(opts.pageStart === undefined && last?.sourceId ? last.page : null)
   const [kindEdit, setKindEdit] = useState<NoteKind | null>(opts.kind ? null : (last?.kind ?? null))
   const formRef = useRef<HTMLDivElement>(null)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(opts.initialText ?? '')
   const [busy, setBusy] = useState(false)
   const [ocrOpen, setOcrOpen] = useState(false)
 

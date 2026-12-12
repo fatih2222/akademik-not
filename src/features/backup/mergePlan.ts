@@ -1,4 +1,4 @@
-import type { Collection, Concept, Deletion, DeletionTable, Note, PdfPageText, ReadingSession, Source } from '../../data/types'
+import type { Collection, Concept, Deletion, DeletionTable, Note, PdfInk, PdfPageText, ReadingSession, Source } from '../../data/types'
 import type { DecodedBackup, DecodedCover, DecodedPdfFile } from './format'
 import type { ReferenceReport } from './references'
 
@@ -17,6 +17,8 @@ export interface LocalSummary {
   concepts?: { tag: string; updatedAt: number }[]
   /** updatedAt = endedAt for sessions. */
   readingSessions?: { id: string; updatedAt: number }[]
+  /** Local pen ink rows. */
+  pdfInk?: { id: string; updatedAt: number }[]
 }
 
 export interface MergeStat {
@@ -36,6 +38,7 @@ export interface MergeResult {
   deletions: MergeStat
   concepts?: MergeStat
   readingSessions?: MergeStat
+  pdfInk?: MergeStat
   /** Incoming notes whose sourceId was reset to null. */
   danglingFixed: number
   /** Incoming pdf records without blob that could not be imported (no local blob either). */
@@ -60,6 +63,8 @@ export interface MergePlan {
   /** Incoming concepts that are new or newer than the local one. */
   conceptsPut: Concept[]
   readingSessionsPut: ReadingSession[]
+  /** Incoming ink rows that are new or newer than the local one (never for deleted pdf files). */
+  pdfInkPut: PdfInk[]
   sourcesDelete: string[]
   notesDelete: string[]
   collectionsDelete: string[]
@@ -260,6 +265,8 @@ export function planMerge(local: LocalSummary, incoming: DecodedBackup): MergePl
   )
   const readingSessionsPut: ReadingSession[] = incoming.readingSessions.filter((r) => sess.put.some((p) => p.id === r.id))
 
+  const ink = planByUpdatedAt(local.pdfInk ?? [], incoming.pdfInk)
+
   return {
     sourcesPut: src.put,
     notesPut,
@@ -270,6 +277,7 @@ export function planMerge(local: LocalSummary, incoming: DecodedBackup): MergePl
     deletionsPut,
     conceptsPut,
     readingSessionsPut,
+    pdfInkPut: ink.put.filter((r) => !droppedFileIds.has(r.fileId)),
     sourcesDelete,
     notesDelete,
     collectionsDelete,
@@ -286,6 +294,7 @@ export function planMerge(local: LocalSummary, incoming: DecodedBackup): MergePl
       deletions: delStat,
       concepts: conceptStat,
       readingSessions: sess.stat,
+      pdfInk: ink.stat,
       danglingFixed,
       pdfSkippedNoBlob,
       removedLocally: {

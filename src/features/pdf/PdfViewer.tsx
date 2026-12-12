@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { getPdfFile } from '../../data'
+import { getPageInk, getPdfFile, savePageInk } from '../../data'
 import type { Note, PdfAnchor } from '../../data'
 import { CloseIcon, Icon, IconButton, SearchIcon, usePrompt, useToast } from '../../components/ui'
 import { HIGHLIGHT_COLORS } from './colors'
@@ -15,8 +15,13 @@ import { attachPenSelection } from './penSelect'
 import { canSpread, spreadFitDims, spreadLabel, spreadPages, spreadStart, spreadWindow, turnSpread } from './spread'
 import { useWakeLock } from './wakeLock'
 import { PdfPageView } from './PdfPageView'
+import type { InkContext } from './InkLayer'
+import { InkToolbar } from './InkToolbar'
+import { isInkColor, type InkColor, type InkMode } from './ink'
+import { InkStore } from './inkStore'
+import { penActive, penPressed, penReleased } from './penGuard'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
-import { ContentsIcon, FullscreenExitIcon, FullscreenIcon, NotePanelIcon, ViewOptionsIcon } from './pdfIcons'
+import { ContentsIcon, FullscreenExitIcon, FullscreenIcon, NotePanelIcon, PenIcon, ViewOptionsIcon } from './pdfIcons'
 import { loadSavedView, saveView } from './savedView'
 import { markSelectingLayers, placeEndOfContent, readSelection, type ReadSelection } from './selection'
 import { usePdfSearch } from './usePdfSearch'
@@ -77,6 +82,7 @@ const HLMODE_KEY = 'akademik-not:pdf-highlight-mode'
 const SHEET_KEY = 'akademik-not:pdf-sheet-tab'
 const MODE_KEY = 'akademik-not:pdf-mode'
 const SPREAD_KEY = 'akademik-not:pdf-spread'
+const INK_KEY = 'akademik-not:pdf-ink'
 const EMPTY_NOTES: Note[] = []
 const COLORS = HIGHLIGHT_COLORS.map((c) => c.color)
 const DEFAULT_SIZE = { w: 595, h: 842 }
@@ -110,6 +116,16 @@ function writeKey(key: string, value: string) {
 function loadColor(): string {
   const c = readKey(COLOR_KEY)
   return c && COLORS.includes(c) ? c : COLORS[0]
+}
+
+function loadInkSettings(): { mode: InkMode; color: InkColor } {
+  try {
+    const raw = JSON.parse(readKey(INK_KEY) ?? '{}') as { mode?: unknown; color?: unknown }
+    const mode: InkMode = raw.mode === 'highlighter' || raw.mode === 'eraser' ? raw.mode : 'pen'
+    return { mode, color: isInkColor(raw.color) ? raw.color : 'ink' }
+  } catch {
+    return { mode: 'pen', color: 'ink' }
+  }
 }
 
 function loadSheetTab(): SidebarTab {
@@ -173,6 +189,8 @@ function PdfViewerInner({
   const [highlightMode, setHighlightMode] = useState(() => readKey(HLMODE_KEY) === '1')
   const [night, setNight] = useState(() => readKey(NIGHT_KEY) === '1')
   const [viewMenu, setViewMenu] = useState(false)
+  const [inkOn, setInkOn] = useState(false)
+  const [inkSettings, setInkSettings] = useState(loadInkSettings)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [sheetTab, setSheetTab] = useState<SidebarTab>(loadSheetTab)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -332,6 +350,38 @@ function PdfViewerInner({
   const ready = !!doc && sizes.length > 0 && area.w > 0 && area.h > 0
 
   useWakeLock(interacted && !!doc)
+
+  // ---- Pen ink: one store per file; unsaved strokes are flushed on hide and unmount ----
+  const inkStore = useMemo(
+    () =>
+      new InkStore({
+        load: async (p) => (await getPageInk(fileId, p))?.strokes ?? [],
+        save: (p, strokes) => savePageInk(fileId, p, strokes),
+      }),
+    [fileId],
+  )
+  useEffect(() => {
+    const flush = () => void inkStore.flush()
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onHide)
+      flush()
+    }
+  }, [inkStore])
+  const ink = useMemo<InkContext>(
+    () => ({ store: inkStore, active: inkOn, mode: inkSettings.mode, color: inkSettings.color, night }),
+    [inkStore, inkOn, inkSettings, night],
+  )
+  const changeInk = (patch: Partial<{ mode: InkMode; color: InkColor }>) => {
+    const next = { ...inkSettings, ...patch }
+    setInkSettings(next)
+    writeKey(INK_KEY, JSON.stringify(next))
+  }
 
   // Pen drags select text (see penSelect.ts).
   useEffect(() => {
@@ -660,7 +710,10 @@ function PdfViewerInner({
 
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return
+      // Palm rejection: touches while the pen is down (or just lifted) are ignored.
+      if (e.pointerType === 'touch' && penActive()) return
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (e.pointerType === 'pen') penPressed()
       if (pointers.size === 1) {
         gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), type: e.pointerType, bad: hasSelection() }
         return
@@ -684,6 +737,7 @@ function PdfViewerInner({
     const onUp = (e: PointerEvent) => {
       if (!pointers.has(e.pointerId)) return
       pointers.delete(e.pointerId)
+      if (e.pointerType === 'pen') penReleased()
       if (preview) {
         if (pointers.size < 2) endPreview()
         lastTap = null
@@ -698,7 +752,8 @@ function PdfViewerInner({
       const dy = e.clientY - g.y
       const dt = performance.now() - g.t
       const L = live.current
-      if (g.type !== 'mouse' && L.paged) {
+      // A pen drag selects text or draws; it never turns pages (finger swipes do).
+      if (g.type !== 'mouse' && g.type !== 'pen' && L.paged) {
         const dir = classifySwipe({ dx, dy, dt, hasSelection: hasSelection(), zoomed: L.zoom > 1.01, multiTouch: false })
         if (dir) {
           lastTap = null
@@ -902,12 +957,13 @@ function PdfViewerInner({
       return
     }
     if (e.key === 'Escape') {
-      if (viewMenu || sheetOpen || searchOpen || zoomed) {
+      if (viewMenu || sheetOpen || searchOpen || inkOn || zoomed) {
         e.preventDefault()
         e.stopPropagation()
         if (viewMenu) setViewMenu(false)
         else if (sheetOpen) setSheetOpen(false)
         else if (searchOpen) closeSearch()
+        else if (inkOn) setInkOn(false)
         else zoomAtCentre(1)
       }
       return
@@ -993,6 +1049,7 @@ function PdfViewerInner({
         eager={eager}
         highlights={byPage.get(p) ?? EMPTY_NOTES}
         onHighlightClick={onHighlightClick}
+        ink={ink}
         searchQuery={searchQuery}
         activeMatch={search.active?.page === p ? search.active.index : -1}
         activeSerial={search.serial}
@@ -1008,6 +1065,7 @@ function PdfViewerInner({
       data-fullscreen={fullscreen ? '' : undefined}
       data-bars={barsShown ? 'shown' : 'hidden'}
       data-mode={mode}
+      data-ink={inkOn ? '' : undefined}
       data-current-page={currentPage}
       tabIndex={0}
       aria-label="PDF okuyucu"
@@ -1042,6 +1100,16 @@ function PdfViewerInner({
               onClick={() => {
                 setViewMenu(false)
                 setSheetOpen((o) => !o)
+              }}
+            />
+            <IconButton
+              label="Kalem"
+              icon={<Icon icon={PenIcon} />}
+              pressed={inkOn}
+              disabled={!doc}
+              onClick={() => {
+                setViewMenu(false)
+                setInkOn((o) => !o)
               }}
             />
             {onTogglePanel && (
@@ -1122,6 +1190,16 @@ function PdfViewerInner({
               {Array.from({ length: numPages }, (_, i) => renderPage(i + 1, false))}
             </div>
           </div>
+        )}
+        {inkOn && ready && (
+          <InkToolbar
+            store={inkStore}
+            mode={inkSettings.mode}
+            color={inkSettings.color}
+            onMode={(m) => changeInk({ mode: m })}
+            onColor={(c) => changeInk({ color: c })}
+            onClose={() => setInkOn(false)}
+          />
         )}
         {fullscreen && !barsShown && ready && (
           <span className={styles.quietLabel} aria-hidden="true">

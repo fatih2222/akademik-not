@@ -137,3 +137,39 @@
   opacity: 0.45;
   outline: 2px solid var(--color-primary);
 }
+
+/* ---- Pen ink (InkLayer): saved strokes + a live canvas; only captures input in Kalem mode ---- */
+.ink {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  mix-blend-mode: multiply; /* highlighter reads like a marker on the white page */
+}
+
+.inkNight {
+  mix-blend-mode: normal;
+}
+
+.inkCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+[data-ink-active] > .inkLive {
+  pointer-events: auto;
+  cursor: crosshair;
+  /* Fingers keep scrolling / pinching; the pen is switched to no-pan by the reader (data-pen). */
+  touch-action: auto;
+}
+
+/* Kalem mode: the text layer must not start selections under the pen. */
+[data-ink] .textLayer {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}

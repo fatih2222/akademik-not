@@ -200,3 +200,23 @@ export interface ReadingSession {
   toPage?: number
 }
 
+
+/** v6: pen ink on one PDF page. Points are flat x,y pairs in page-normalised coordinates (0..1). */
+export type PdfInkTool = 'pen' | 'highlighter'
+export interface InkStroke {
+  tool: PdfInkTool
+  /** Color NAME (resolved to a CSS variable at render time). */
+  color: string
+  /** Width as a fraction of the page width. */
+  width: number
+  /** Flat [x, y, x, y, ...] normalised to the unrotated page. */
+  points: number[]
+}
+export interface PdfInk {
+  /** `${fileId}:${page}` */
+  id: string
+  fileId: string
+  page: number
+  strokes: InkStroke[]
+  updatedAt: number
+}
