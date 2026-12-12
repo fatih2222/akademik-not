@@ -128,3 +128,76 @@ test('note menu "PDF olarak kaydet" prints just that note', async ({ page }) => 
   expect(html).toContain('felsefe')
   expect(html).not.toContain('ikinci not metni')
 })
+
+const TREE_SHOT = 'C:/Users/Fatih/AppData/Local/Temp/claude/s/906408430502/scratchpad/shots/tree.png'
+
+test('note tree block and sub-note choice in the PDF', async ({ page }) => {
+  await stubPrint(page)
+  await page.goto('./')
+  const ids = await page.evaluate(async () => {
+    const d = await import('/src/data/index.ts')
+    const mk = (title: string, parentId: string | null, text: string, extra: Record<string, unknown> = {}) =>
+      d.createNote({ kind: 'free', title, plainText: text, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }, parentId, position: Date.now() + Math.random(), ...extra } as never)
+    const parent = await mk('Kant çalışması', null, 'üst metin')
+    const note = await mk('Duyarlık', parent.id, 'ortadaki not metni')
+    const child = await mk('Uzay <b>', note.id, 'çocuk metni', { pageStart: 4, pageEnd: 6, kind: 'quote' })
+    const grand = await mk('Zaman', child.id, 'torun metni')
+    const trashed = await mk('Silinmiş alt', note.id, 'silinmiş metin')
+    await d.trashNote(trashed.id)
+    return { parent: parent.id, note: note.id, grand: grand.id }
+  })
+
+  const run = async (include: boolean) => {
+    await page.goto(`./notes/${ids.note}`)
+    await expect(page.locator('.ProseMirror')).toContainText('ortadaki not metni')
+    await page.getByRole('button', { name: 'Not işlemleri' }).click()
+    await page.getByRole('menuitem', { name: 'PDF olarak kaydet' }).click()
+    const dialog = page.getByRole('dialog', { name: 'PDF olarak kaydet' })
+    const box = dialog.getByLabel('Alt notları da ekle')
+    await expect(box).toBeChecked()
+    if (!include) await box.uncheck()
+    const before = (await printed(page)).length
+    await dialog.getByRole('button', { name: 'PDF olarak kaydet' }).click()
+    await expect.poll(async () => (await printed(page)).length).toBe(before + 1)
+    return (await printed(page))[before]
+  }
+
+  const withKids = await run(true)
+  expect(withKids).toContain('Not ağacı')
+  expect(withKids).toContain('Üst notlar')
+  expect(withKids).toContain('Kant çalışması')
+  expect(withKids).toContain('◆ Bu not')
+  expect(withKids).toContain('Alt notlar')
+  expect(withKids).toContain('1.1')
+  expect(withKids).toContain('Zaman')
+  expect(withKids).toContain('s. 4–6')
+  expect(withKids).toContain('çocuk metni')
+  expect(withKids).toContain('torun metni')
+  expect(withKids).toContain('Üst not: Kant çalışması › Duyarlık')
+  expect(withKids).not.toContain('Silinmiş alt')
+  expect(withKids).not.toContain('silinmiş metin')
+
+  mkdirSync(dirname(TREE_SHOT), { recursive: true })
+  const shot = await page.context().newPage()
+  await shot.setViewportSize({ width: 794, height: 1123 })
+  await shot.setContent(withKids)
+  await shot.screenshot({ path: TREE_SHOT, fullPage: true })
+  await shot.close()
+
+  const without = await run(false)
+  expect(without).toContain('Not ağacı')
+  expect(without).toContain('Uzay &lt;b&gt;') // still listed in the tree
+  expect(without).not.toContain('çocuk metni')
+  expect(without).not.toContain('torun metni')
+})
+
+test('a note without parent and children prints no tree', async ({ page }) => {
+  await stubPrint(page)
+  const id = await seed(page)
+  await page.goto(`./notes/${id}`)
+  await expect(page.locator('.ProseMirror')).toContainText('Düşünceler içeriksiz')
+  await page.getByRole('button', { name: 'Not işlemleri' }).click()
+  await page.getByRole('menuitem', { name: 'PDF olarak kaydet' }).click()
+  await expect.poll(async () => (await printed(page)).length).toBe(1)
+  expect((await printed(page))[0]).not.toContain('Not ağacı')
+})

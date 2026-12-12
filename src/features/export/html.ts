@@ -5,6 +5,7 @@
  */
 import { DRAWING_WIDTH, strokePath, type InkColor, type StoredStroke } from '../editor/drawing'
 import type { Block, ExportDocument, ExportNote, Run } from './model'
+import type { NoteTreeInfo } from './noteTree'
 
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
@@ -129,6 +130,17 @@ figure.drawing { margin: 0.6em 0 0.9em; break-inside: avoid; page-break-inside: 
 figure.drawing svg { display: block; width: 100%; height: auto; }
 .bib ol, .bib ul { list-style: none; padding: 0; }
 .bib li { padding-left: 2em; text-indent: -2em; margin-bottom: 0.5em; }
+.notepage.brk { break-before: page; page-break-before: always; }
+.tree { margin: 0.9em 0 1.4em; padding: 0.6em 0.9em 0.5em; border: 0.5pt solid #999; font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 9.5pt; line-height: 1.4; }
+.tree.short { break-inside: avoid; page-break-inside: avoid; }
+.tree h2 { font-size: 10.5pt; margin: 0 0 0.4em; padding: 0; border: 0; text-transform: uppercase; letter-spacing: 0.04em; }
+.tree h3 { font-size: 8.5pt; margin: 0.7em 0 0.2em; color: #555; text-transform: uppercase; letter-spacing: 0.04em; }
+.tree ul { list-style: none; margin: 0; padding: 0; }
+.tree li { margin: 0; padding-top: 0.1em; padding-bottom: 0.1em; border-left: 0.5pt solid #bbb; break-inside: avoid; page-break-inside: avoid; }
+.tree li.me { font-weight: 700; border-left-color: #000; }
+.tree .tm { color: #666; font-weight: 400; }
+.tree .num { font-variant-numeric: tabular-nums; color: #444; margin-right: 0.3em; }
+.tree .dt { float: right; color: #666; font-variant-numeric: tabular-nums; margin-left: 1em; }
 @media screen { body { padding: 12mm 10mm; } }
 `
 
@@ -140,19 +152,79 @@ function page(title: string, body: string): string {
   )
 }
 
-/** A single note as its own page: note title as h1, optional citation line, pages/tags, body. */
-export function renderNoteHtml(note: ExportNote, title: string, citation?: string): string {
+/** The "Not ağacı" block: ancestors, the note itself (marked) and its numbered subtree. */
+export function treeBlockHtml(info: NoteTreeInfo): string {
+  const row = (depth: number, inner: string, cls = '') =>
+    `<li class="${cls}" style="padding-left:${(depth * 1.1).toFixed(1)}em">${inner}</li>`
+  const muted = (parts: (string | undefined)[]) => {
+    const t = parts
+      .filter(Boolean)
+      .map((p) => escapeHtml(p!))
+      .join(' · ')
+    return t ? ` <span class="tm">${t}</span>` : ''
+  }
+  const up = info.ancestors.length
+  const parts: string[] = []
+  if (up > 0) {
+    parts.push('<h3>Üst notlar</h3><ul>')
+    info.ancestors.forEach((a, i) => parts.push(row(i, `${escapeHtml(a.title)}${muted([a.kindLabel, a.source])}`)))
+    parts.push('</ul>')
+  }
+  parts.push(
+    `<ul class="cur">${row(up, `<span class="mark">◆ Bu not</span> ${escapeHtml(info.current.title)}${muted([info.current.kindLabel])}`, 'me')}</ul>`,
+  )
+  if (info.entries.length > 0) {
+    parts.push('<h3>Alt notlar</h3><ul>')
+    for (const e of info.entries) {
+      parts.push(
+        row(
+          up + e.depth,
+          `<span class="dt">${escapeHtml(e.edited)}</span><span class="num">${escapeHtml(e.number)}</span> ${escapeHtml(e.title)}${muted([e.kindLabel, e.pages])}`,
+        ),
+      )
+    }
+    parts.push('</ul>')
+  }
+  const cls = info.ancestors.length + info.entries.length <= 12 ? 'tree short' : 'tree'
+  return `<section class="${cls}" aria-label="Not ağacı"><h2>Not ağacı</h2>${parts.join('')}</section>`
+}
+
+export interface NotePageInput {
+  note: ExportNote
+  title: string
+  citation?: string
+  /** Tree numbering prefix shown before the title ("1.2"). */
+  number?: string
+  tree?: NoteTreeInfo
+  /** One-line "Üst not: A › B". */
+  breadcrumb?: string
+}
+
+function notePageHtml(item: NotePageInput, pageBreak: boolean): string {
+  const { note } = item
   const meta = [note.pages, note.tags.length ? `Etiketler: ${note.tags.join(', ')}` : undefined]
     .filter(Boolean)
     .map((m) => escapeHtml(m!))
     .join(' · ')
-  return page(
-    title,
-    `<header><h1>${escapeHtml(title)}</h1>` +
-      (citation ? `<p class="meta">${escapeHtml(citation)}</p>` : '') +
-      (meta ? `<p class="meta">${meta}</p>` : '') +
-      `</header><div class="body">${blocksHtml(note.blocks)}</div>`,
+  const heading = `${item.number ? `${escapeHtml(item.number)} ` : ''}${escapeHtml(item.title)}`
+  return (
+    `<section class="notepage${pageBreak ? ' brk' : ''}"><header><h1>${heading}</h1>` +
+    (item.breadcrumb ? `<p class="meta">${escapeHtml(item.breadcrumb)}</p>` : '') +
+    (item.citation ? `<p class="meta">${escapeHtml(item.citation)}</p>` : '') +
+    (meta ? `<p class="meta">${meta}</p>` : '') +
+    (item.tree ? treeBlockHtml(item.tree) : '') +
+    `</header><div class="body">${blocksHtml(note.blocks)}</div></section>`
   )
+}
+
+/** A single note as its own page: note title as h1, optional citation line, pages/tags, tree, body. */
+export function renderNoteHtml(note: ExportNote, title: string, citation?: string, tree?: NoteTreeInfo): string {
+  return page(title, notePageHtml({ note, title, citation, tree }, false))
+}
+
+/** Several notes in one document, each starting on a new page. */
+export function renderNotesHtml(items: NotePageInput[], docTitle: string): string {
+  return page(docTitle, items.map((it, i) => notePageHtml(it, i > 0)).join(''))
 }
 
 /** Renders the whole document as a standalone HTML page (all text escaped). */

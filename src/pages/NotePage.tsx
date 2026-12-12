@@ -50,7 +50,8 @@ import {
   type NoteKind,
 } from '../data'
 import { formatPages } from '../lib/format'
-import { pageLabel, useAncestors } from '../data'
+import { pageLabel, useAncestors, useSubpages } from '../data'
+import { PrintNoteDialog } from '../features/export/PrintNoteDialog'
 import styles from './NotePage.module.css'
 
 type Patch = Partial<Omit<Note, 'id' | 'createdAt'>>
@@ -132,6 +133,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const [quoteOpen, setQuoteOpen] = useState(false)
   const [moveOpen, setMoveOpen] = useState(false)
   const ancestors = useAncestors(noteId)
+  const subpages = useSubpages(noteId)
+  const [printOpen, setPrintOpen] = useState(false)
   const createSubpage = useCreatePage()
   const [quoteText, setQuoteText] = useState('')
   const editorHandle = useRef<NoteEditorHandle | null>(null)
@@ -395,6 +398,11 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
       toast.error('Not kaydedilemediği için yazdırılamadı. Biraz sonra yeniden deneyin.')
       return
     }
+    // Notes with sub-notes ask whether to include them.
+    if (subpages && subpages.length > 0) {
+      setPrintOpen(true)
+      return
+    }
     try {
       // Lazy: keeps the print renderer out of the main bundle.
       const { printNote } = await import('../features/export/printNote')
@@ -466,6 +474,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         </div>
       </div>
 
+      <PrintNoteDialog open={printOpen} onClose={() => setPrintOpen(false)} noteId={noteId} />
       <MovePageDialog
         noteId={noteId}
         currentParentId={ancestors?.at(-1)?.id ?? null}
