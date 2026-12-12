@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAllTags, useCollections } from '../../data'
 import { foldTurkish, getSearchIndex } from '../../features/search'
-import { useNoteComposer } from '../compose'
+import { composeOptionsForPath, useNoteComposer } from '../compose'
 import { SourceFormDialog } from '../library/SourceFormDialog'
 import { usePreferences } from '../preferences'
 import { Dialog, Kbd, SearchIcon, useToast } from '../ui'
@@ -35,6 +35,7 @@ export function PaletteButton({ onClick }: { onClick: () => void }) {
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const composer = useNoteComposer()
   const toast = useToast()
   const { setTheme } = usePreferences()
@@ -57,7 +58,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const go = (to: string) => ({ to })
     const last = readLastOpened()
     const commands: Item[] = [
-      { id: 'c-note', group: 'Komutlar', label: 'Yeni not', keywords: 'ekle olustur not', run: () => composer.open() },
+      { id: 'c-note', group: 'Komutlar', label: 'Yeni not', keywords: 'ekle olustur not', run: () => composer.open(composeOptionsForPath(pathname)) },
       { id: 'c-book', group: 'Komutlar', label: 'Kitap ekle', keywords: 'kaynak yeni', run: () => setAddSource(true) },
       ...(['light', 'sepia', 'dark'] as const).map((t, i) => ({
         id: `c-theme-${t}`,
@@ -104,7 +105,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     return out
     // index.getVersion() changes when the index updates
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, query, tags, shelves, index.getVersion(), composer, setTheme, toast])
+  }, [open, query, tags, shelves, index.getVersion(), composer, pathname, setTheme, toast])
 
   const current = Math.min(active, Math.max(0, items.length - 1))
   useEffect(() => {
@@ -190,6 +191,8 @@ const SHORTCUTS: Array<[string, string]> = [
   ['G sonra N', 'Tüm Notlar'],
   ['G sonra A', 'Ayarlar'],
   ['Ctrl Enter', 'Yeni not penceresinde kaydet'],
+  ['Ctrl Alt N', 'Açık notun altına alt not ekle'],
+  ['Ctrl Alt Shift N', 'Aynı üst notun altına kardeş not ekle'],
   ['?', 'Bu liste'],
 ]
 

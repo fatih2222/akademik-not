@@ -1,4 +1,4 @@
-import { autoTitle } from './autoTitle'
+import { autoTitle, firstSentence } from './autoTitle'
 /** Display-only helpers for note list items. Never used to modify stored content. */
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
@@ -25,7 +25,8 @@ export function titleRepeatsBody(title: string, body: string): boolean {
   const b = norm(body).toLocaleLowerCase('tr')
   if (!b.startsWith(t)) return false
   if (/…$/.test(norm(title))) return true
-  return norm(autoTitle(body)).toLocaleLowerCase('tr') === t
+  const lower = (x: string) => norm(x).toLocaleLowerCase('tr')
+  return lower(autoTitle(body)) === t || lower(firstSentence(body)) === t
 }
 
 /** What a list item shows: an optional title line plus the (tag-free) body text. */

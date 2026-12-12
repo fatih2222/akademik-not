@@ -127,6 +127,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const [sourceId, setSourceId] = useState<string | null>(initial.sourceId)
   const [pageStart, setPageStart] = useState(initial.pageStart?.toString() ?? '')
   const [pageEnd, setPageEnd] = useState(initial.pageEnd?.toString() ?? '')
+  const [pageError, setPageError] = useState(false)
   const [tags, setTags] = useState(initial.tags)
   const [collectionIds, setCollectionIds] = useState(initial.collectionIds)
   const [metaOpen, setMetaOpen] = useState(readMetaOpen)
@@ -284,17 +285,16 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
 
   const source = useSource(sourceId ?? undefined)
   const siblings = useNotesForSourceOrdered(sourceId ?? undefined)
-  const range = validatePageRange(pageStart, pageEnd)
 
-  function updatePages(nextStart: string, nextEnd: string) {
-    setPageStart(nextStart)
-    setPageEnd(nextEnd)
-    const r = validatePageRange(nextStart, nextEnd)
-    const patch: Patch = {}
-    if (!r.start.error) patch.pageStart = r.start.value
-    if (!r.end.error) patch.pageEnd = r.end.value
-    if (Object.keys(patch).length) save(patch)
+  function updatePages(nextStart: number | undefined, nextEnd: number | undefined, error: string | null) {
+    setPageError(!!error)
+    if (error) return // never store half-typed text; the field shows the message
+    setPageStart(nextStart?.toString() ?? '')
+    setPageEnd(nextEnd?.toString() ?? '')
+    save({ pageStart: nextStart, pageEnd: nextEnd })
   }
+
+  const range = validatePageRange(pageStart, pageEnd)
 
   const nav = useMemo(() => {
     if (!siblings || siblings.length < 2) return null
@@ -339,6 +339,33 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
     await flush()
     await createSubpage(noteId)
   }
+
+  async function addSibling() {
+    await flush()
+    await createSubpage(initial.parentId ?? null)
+  }
+
+  // Ctrl+Alt+N: sub-note, Ctrl+Alt+Shift+N: sibling note (same parent). Capture phase: works inside the editor too.
+  const shortcutRef = useRef({ addSubpage, addSibling })
+  useEffect(() => {
+    shortcutRef.current = { addSubpage, addSibling }
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !e.altKey || e.code !== 'KeyN') return
+      e.preventDefault()
+      e.stopPropagation()
+      void (e.shiftKey ? shortcutRef.current.addSibling() : shortcutRef.current.addSubpage())
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
+
+  // A brand-new blank note (new sub-note, new page) starts with the cursor in its title.
+  const titleRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!initial.title.trim() && !initial.plainText.trim() && !initial.pdfAnchor) titleRef.current?.focus()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function duplicate() {
     await flush()
@@ -512,6 +539,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         </Link>
       )}
       <input
+        ref={titleRef}
         className={styles.title}
         placeholder="Başlıksız not"
         aria-label="Başlık"
@@ -529,6 +557,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         sourceTitle={source?.title}
         pageStart={pageStart}
         pageEnd={pageEnd}
+        pageError={pageError}
         tags={tags}
         open={metaOpen}
         controlsId={`${uid}-meta`}
@@ -553,8 +582,6 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
           }}
           pageStart={pageStart}
           pageEnd={pageEnd}
-          startError={range.start.error}
-          endError={range.end.error}
           onPages={updatePages}
           tags={tags}
           onTags={(t) => {

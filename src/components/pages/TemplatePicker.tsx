@@ -35,6 +35,7 @@ export function TemplatePicker({ noteId, onApply }: { noteId: string; onApply: (
             key={t.id}
             type="button"
             className={styles.card}
+            title={t.description}
             onClick={() => {
               const now = new Date()
               const content = t.doc(now)
@@ -46,7 +47,7 @@ export function TemplatePicker({ noteId, onApply }: { noteId: string; onApply: (
           </button>
         ))}
         {own.map((n) => (
-          <button key={n.id} type="button" className={`${styles.card} ${styles.own}`} onClick={() => void applyOwn(n.id)}>
+          <button key={n.id} type="button" className={`${styles.card} ${styles.own}`} title="Kendi şablonun" onClick={() => void applyOwn(n.id)}>
             <span className={styles.name}>
               <FileTextIcon size={14} aria-hidden="true" /> {pageLabel(n)}
             </span>
@@ -54,14 +55,17 @@ export function TemplatePicker({ noteId, onApply }: { noteId: string; onApply: (
           </button>
         ))}
       </div>
-      <p className={styles.hint}>
-        Kendi şablonlarını yapmak için en üstte “{TEMPLATES_PAGE_TITLE}” adlı bir sayfa aç; altına koyduğun her sayfa burada şablon olarak çıkar.
-        {!templatesRoot && (
-          <button type="button" className={styles.link} onClick={() => void createTemplatesPage()}>
-            <PlusIcon size={14} aria-hidden="true" /> “{TEMPLATES_PAGE_TITLE}” sayfasını oluştur
-          </button>
-        )}
-      </p>
+      <details className={styles.more}>
+        <summary>Kendi şablonlarım</summary>
+        <p className={styles.hint}>
+          Kendi şablonlarını yapmak için en üstte “{TEMPLATES_PAGE_TITLE}” adlı bir sayfa aç; altına koyduğun her sayfa burada şablon olarak çıkar.
+          {!templatesRoot && (
+            <button type="button" className={styles.link} onClick={() => void createTemplatesPage()}>
+              <PlusIcon size={14} aria-hidden="true" /> “{TEMPLATES_PAGE_TITLE}” sayfasını oluştur
+            </button>
+          )}
+        </p>
+      </details>
     </section>
   )
 

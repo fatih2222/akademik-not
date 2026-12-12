@@ -4,17 +4,19 @@ import { useNavigate } from 'react-router-dom'
 import { NOTE_KIND_LABELS, createNote, useAllTags, useSource, type NoteKind } from '../../data'
 import { OcrCaptureDialog } from '../../features/ocr'
 import { plainTextToDoc } from '../notes/content'
-import { autoTitle } from '../notes/autoTitle'
+import { splitTitleBody } from '../notes/autoTitle'
 import { activeHashtag, completeHashtag, parseHashtags, suggestTags } from '../notes/hashtags'
-import { parsePage } from '../notes/pageRange'
+import { PageRangeInput } from '../notes/PageRangeInput'
+import { formatPageRange, parsePageRange } from '../notes/pageRange'
 import { SourcePicker } from '../notes/SourcePicker'
 import styles from './NoteComposer.module.css'
-import { Button, Dialog, Field, Input, SegmentedControl, Textarea, useConfirm, useToast } from '../ui'
+import { Button, Dialog, Field, SegmentedControl, Textarea, useConfirm, useToast } from '../ui'
 
 /** Options for opening the single, app-wide "+ Not" composer. */
 export interface ComposeOptions {
   sourceId?: string | null
   pageStart?: number
+  pageEnd?: number
   kind?: NoteKind
   collectionIds?: string[]
   /** Prefilled note body (e.g. text shared from another app). */
@@ -88,7 +90,14 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
   const [last] = useState(() => (opts.sourceId === undefined ? readLast() : null))
   const [sourceId, setSourceId] = useState<string | null>(opts.sourceId ?? last?.sourceId ?? null)
   const source = useSource(sourceId ?? undefined)
-  const [pageEdit, setPageEdit] = useState<string | null>(opts.pageStart === undefined && last?.sourceId ? last.page : null)
+  const [pageEdit, setPageEdit] = useState<{ start: number | undefined; end: number | undefined } | null>(() => {
+    if (opts.pageStart !== undefined || !last?.sourceId) return null
+    const r = parsePageRange(last.page)
+    return r.error ? null : { start: r.start, end: r.end }
+  })
+  const [pageError, setPageError] = useState<string | null>(null)
+  // "Kaydet ve yenisi" clears the page; it then follows the reader's current page (or the opening page).
+  const [pageCleared, setPageCleared] = useState(false)
   const [kindEdit, setKindEdit] = useState<NoteKind | null>(opts.kind ? null : (last?.kind ?? null))
   const formRef = useRef<HTMLDivElement>(null)
   const [text, setText] = useState(opts.initialText ?? '')
@@ -101,10 +110,10 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
     if (gone) setSourceId(null)
   }, [gone])
 
-  const initialPage = opts.pageStart ?? source?.currentPage
-  const page = pageEdit ?? (initialPage ? String(initialPage) : '')
+  const initialPage = pageCleared ? (source?.currentPage ?? opts.pageStart) : (opts.pageStart ?? source?.currentPage)
+  const pageStart = pageEdit ? pageEdit.start : initialPage || undefined
+  const pageEnd = pageEdit ? pageEdit.end : pageCleared ? undefined : opts.pageEnd
   const kind = kindEdit ?? opts.kind ?? (sourceId ? 'quote' : 'free')
-  const pageParsed = parsePage(page)
   const body = text.trim()
   const confirm = useConfirm()
   // Closing with typed text asks first (a stray Esc / Vazgeç must not lose a long quote).
@@ -120,25 +129,30 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
     }
     onClose()
   }
+  const noteText = splitTitleBody(body)
   const allTags = useAllTags()
   const partial = activeHashtag(text)
   const suggestions = partial === null ? [] : suggestTags((allTags ?? []).map((t) => t.tag), partial)
 
   async function save(openFullscreen: boolean, again = false) {
-    if (busy || pageParsed.error) return
+    if (busy || pageError) return
     if (!openFullscreen && !body) return
     setBusy(true)
     try {
       const note = await createNote({
         sourceId,
         kind,
-        pageStart: sourceId ? pageParsed.value : undefined,
+        pageStart: sourceId ? pageStart : undefined,
+        pageEnd: sourceId ? pageEnd : undefined,
         collectionIds: opts.collectionIds ?? [],
-        ...(body ? { title: autoTitle(body), tags: parseHashtags(body), content: plainTextToDoc(body), plainText: body } : {}),
+        ...(body ? { title: noteText.title, tags: parseHashtags(body), content: plainTextToDoc(noteText.body), plainText: noteText.body } : {}),
       })
-      writeLast({ sourceId, kind, page })
+      writeLast({ sourceId, kind, page: formatPageRange(pageStart, pageEnd) })
       if (again) {
         setText('')
+        setPageEdit(null)
+        setPageError(null)
+        setPageCleared(true)
         setBusy(false)
         toast.success('Not kaydedildi')
         formRef.current?.querySelector('textarea')?.focus()
@@ -172,13 +186,13 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
             <Button variant="ghost" onClick={() => void requestClose()}>
               Vazgeç
             </Button>
-            <Button onClick={() => void save(false, true)} disabled={busy || !body || !!pageParsed.error}>
+            <Button onClick={() => void save(false, true)} disabled={busy || !body || !!pageError}>
               Kaydet ve yenisi
             </Button>
-            <Button onClick={() => void save(true)} disabled={busy || !!pageParsed.error}>
+            <Button onClick={() => void save(true)} disabled={busy || !!pageError}>
               Tam ekranda aç
             </Button>
-            <Button variant="primary" onClick={() => void save(false)} disabled={busy || !body || !!pageParsed.error}>
+            <Button variant="primary" onClick={() => void save(false)} disabled={busy || !body || !!pageError}>
               Kaydet
             </Button>
           </>
@@ -190,9 +204,15 @@ function ComposerDialog({ opts, onClose }: { opts: ComposeOptions; onClose: () =
               <SourcePicker value={sourceId} onChange={setSourceId} />
             </Field>
             {sourceId && (
-              <Field label="Sayfa" error={pageParsed.error} className={styles.page}>
-                <Input inputMode="numeric" value={page} onChange={(e) => setPageEdit(e.target.value)} />
-              </Field>
+              <PageRangeInput
+                className={styles.page}
+                start={pageStart}
+                end={pageEnd}
+                onChange={(start, end, error) => {
+                  setPageError(error)
+                  if (!error) setPageEdit({ start, end })
+                }}
+              />
             )}
           </div>
           <SegmentedControl aria-label="Not türü" size="sm" options={KIND_OPTIONS} value={kind} onChange={setKindEdit} block />

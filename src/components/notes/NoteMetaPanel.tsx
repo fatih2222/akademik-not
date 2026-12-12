@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { NOTE_KINDS, NOTE_KIND_LABELS, useCollections, type NoteKind } from '../../data'
 import { TagInput } from '../TagInput'
-import { Chip, ChevronDownIcon, Input, Select, cx } from '../ui'
+import { Chip, ChevronDownIcon, Select, cx } from '../ui'
+import { PageRangeInput } from './PageRangeInput'
 import { SourcePicker } from './SourcePicker'
 import styles from './NoteMetaPanel.module.css'
 
@@ -13,9 +14,7 @@ interface Props {
   onSource: (id: string | null) => void
   pageStart: string
   pageEnd: string
-  startError?: string
-  endError?: string
-  onPages: (start: string, end: string) => void
+  onPages: (start: number | undefined, end: number | undefined, error: string | null) => void
   tags: string[]
   onTags: (tags: string[]) => void
   collectionIds: string[]
@@ -28,10 +27,16 @@ interface SummaryProps {
   sourceId: string | null
   pageStart: string
   pageEnd: string
+  /** Set while the page field holds invalid text: the summary then says so instead of showing the old value. */
+  pageError?: boolean
   tags: string[]
   open: boolean
   onToggle: () => void
   controlsId: string
+}
+
+function toNum(s: string): number | undefined {
+  return s ? Number.parseInt(s, 10) : undefined
 }
 
 /** One compact clickable line under the title ("Alıntı · Kaynak · s. 42 · #etiket") that toggles the panel. */
@@ -40,7 +45,7 @@ export function NoteMetaSummary(p: SummaryProps) {
   const parts = [
     NOTE_KIND_LABELS[p.kind],
     p.sourceId ? (p.sourceTitle ?? 'Kaynak') : 'Kaynak ekle',
-    pages ? `s. ${pages}` : 'Sayfa ekle',
+    p.pageError ? 'Sayfa hatalı' : pages ? `s. ${pages}` : 'Sayfa ekle',
     p.tags.length ? p.tags.map((t) => `#${t}`).join(' ') : 'Etiket ekle',
   ]
   return (
@@ -82,33 +87,7 @@ export function NoteMetaPanel(p: Props) {
         </div>
 
         <div className={styles.field}>
-          <span className={styles.label}>Sayfa</span>
-          <div className={styles.pages}>
-            <Input
-              inputMode="numeric"
-              pattern="[0-9]*"
-              aria-label="Başlangıç sayfası"
-              placeholder="Başlangıç"
-              value={p.pageStart}
-              invalid={!!p.startError}
-              onChange={(e) => p.onPages(e.target.value, p.pageEnd)}
-            />
-            <span aria-hidden="true">–</span>
-            <Input
-              inputMode="numeric"
-              pattern="[0-9]*"
-              aria-label="Bitiş sayfası"
-              placeholder="Bitiş"
-              value={p.pageEnd}
-              invalid={!!p.endError}
-              onChange={(e) => p.onPages(p.pageStart, e.target.value)}
-            />
-          </div>
-          {(p.startError || p.endError) && (
-            <p className={styles.error} role="alert">
-              {p.startError ?? p.endError}
-            </p>
-          )}
+          <PageRangeInput start={toNum(p.pageStart)} end={toNum(p.pageEnd)} onChange={p.onPages} />
         </div>
 
         <div className={styles.field}>

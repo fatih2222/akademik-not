@@ -19,6 +19,8 @@ const ICONS = { success: SuccessIcon, error: ErrorIcon, info: InfoIcon }
 let counter = 0
 const MERGE_MS = 4000
 const MAX_VISIBLE = 2
+/** No toast lives longer than this, whatever its options say. */
+const MAX_DURATION = 8000
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
@@ -62,7 +64,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: () => void }) {
   const { tone, message, action } = item
-  const duration = item.duration ?? (action ? 7000 : tone === 'error' ? 6000 : 4000)
+  const requested = item.duration ?? (action ? 7000 : tone === 'error' ? 6000 : 4000)
+  const duration = requested ? Math.min(requested, MAX_DURATION) : 0
   const [paused, setPaused] = useState(false)
   const dismissRef = useRef(onDismiss)
   useEffect(() => {
@@ -79,9 +82,14 @@ function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       className={cx(styles.toast, styles[tone])}
-      onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
+      // Mouse/pen: pause while hovering. Touch: pause only while pressed (a touch never "leaves").
+      onPointerEnter={(e) => e.pointerType !== 'touch' && setPaused(true)}
+      onPointerLeave={(e) => e.pointerType !== 'touch' && setPaused(false)}
+      onPointerDown={(e) => e.pointerType === 'touch' && setPaused(true)}
+      onPointerUp={() => setPaused(false)}
+      onPointerCancel={() => setPaused(false)}
+      // Keyboard focus pauses too, but a tapped (non-keyboard) focus must not hold the toast forever.
+      onFocus={(e) => (e.target as HTMLElement).matches(':focus-visible') && setPaused(true)}
       onBlur={() => setPaused(false)}
     >
       <Icon icon={ICONS[tone]} size={20} className={styles.icon} />

@@ -28,3 +28,35 @@ export function validatePageRange(startInput: string, endInput: string): PageRan
   }
   return { start, end, ok: !start.error && !end.error }
 }
+
+export const PAGE_RANGE_EXAMPLE = 'Örnek: 12 ya da 12–18'
+
+export interface PageRangeParse {
+  start: number | undefined
+  end: number | undefined
+  error?: string
+}
+
+/**
+ * Single-field page parsing: "12", "12-18", "12–18", "12 - 18", "s. 12–18", "ss. 3-5".
+ * Empty => no pages. An end before the start is an error, never silently swapped.
+ */
+export function parsePageRange(input: string): PageRangeParse {
+  const t = input.trim().replace(/^(?:sf|ss|s|p|pp)\.?\s*/i, '')
+  if (t === '') return { start: undefined, end: undefined }
+  const m = /^(\d+)\s*(?:[-–—]\s*(\d+))?$/.exec(t)
+  if (!m) return { start: undefined, end: undefined, error: PAGE_RANGE_EXAMPLE }
+  const start = Number.parseInt(m[1], 10)
+  const end = m[2] === undefined ? undefined : Number.parseInt(m[2], 10)
+  if (start < 1 || !Number.isSafeInteger(start) || (end !== undefined && !Number.isSafeInteger(end))) {
+    return { start: undefined, end: undefined, error: PAGE_RANGE_EXAMPLE }
+  }
+  if (end !== undefined && end < start) return { start: undefined, end: undefined, error: 'Bitiş başlangıçtan küçük olamaz. ' + PAGE_RANGE_EXAMPLE }
+  return { start, end: end === start ? undefined : end }
+}
+
+/** "12" or "12–18" (empty when there is no start). */
+export function formatPageRange(start: number | undefined, end: number | undefined): string {
+  if (start == null) return ''
+  return end != null && end !== start ? `${start}–${end}` : String(start)
+}

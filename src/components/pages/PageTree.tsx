@@ -184,7 +184,7 @@ function TreeRow({
             <FileTextIcon size={14} className={styles.leafIcon} />
           </span>
         )}
-        <NavLink to={`/notes/${node.id}`} className={({ isActive }) => cx(styles.link, isActive && styles.active)}>
+        <NavLink to={`/notes/${node.id}`} title={pageLabel(node)} className={({ isActive }) => cx(styles.link, isActive && styles.active)}>
           <span className={styles.label}>{pageLabel(node)}</span>
           {kids.length > 0 && !expanded && <span className={styles.count}>{kids.length}</span>}
         </NavLink>

@@ -10,6 +10,14 @@
   gap: var(--space-1);
   pointer-events: none;
 }
+/* PDF reader: keep the bottom edge (page bar, note panel) clear; stack at the top centre under the reader top bar. */
+:global(body:has([data-reader='true'])) .viewport {
+  top: calc(max(var(--space-2), var(--safe-top, 0px)) + 56px);
+  right: max(var(--space-4), var(--safe-right));
+  bottom: auto;
+  left: max(var(--space-4), var(--safe-left));
+  align-items: center;
+}
 .toast {
   display: flex;
   align-items: center;
