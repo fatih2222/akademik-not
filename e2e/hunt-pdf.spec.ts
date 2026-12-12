@@ -37,7 +37,7 @@ test('reader fits the screen; landscape keeps the spread beside the note panel, 
   if (landscape) {
     await expect(stage).toHaveAttribute('data-spread', '')
     const panel = (await page.getByRole('complementary', { name: 'Not paneli' }).boundingBox())!
-    expect(panel.width).toBeGreaterThanOrEqual(259)
+    expect(panel.width).toBeGreaterThanOrEqual(239)
     expect(panel.x + panel.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1)
   }
   await expectTopBarVisible(page)

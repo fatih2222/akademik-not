@@ -12,7 +12,7 @@ import { getPdfIndexStatus, indexPdfText, subscribePdfIndexProgress } from './in
 import type { PdfIndexStatus } from './indexStatus'
 import { clampPage, classifySwipe, edgeZone, pagedFitScale, pagedWindow } from './paged'
 import { attachPenSelection } from './penSelect'
-import { SPREAD_GAP, canSpread, spreadFitDims, spreadLabel, spreadPages, spreadStart, spreadWindow, turnSpread } from './spread'
+import { canSpread, spreadFitDims, spreadLabel, spreadPages, spreadStart, spreadWindow, turnSpread } from './spread'
 import { useWakeLock } from './wakeLock'
 import { PdfPageView } from './PdfPageView'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
@@ -308,21 +308,22 @@ function PdfViewerInner({
   const portraitPages = !!firstSize && firstSize.h >= firstSize.w
   const besideSpread = paged && spreadPref && !!spreadBesidePanel && portraitPages && numPages > 1
   const spreadOn = paged && spreadPref && numPages > 0 && (spreadAvailable || (besideSpread && pagedW >= 400))
-  // Width of a height-fitted spread (depends on the height only, so no feedback with the panel width).
-  const besideWidth =
-    besideSpread && firstSize && pagedH > 0
-      ? Math.ceil((pagedH / firstSize.h) * (firstSize.w * 2 + SPREAD_GAP) + PAGE_PAD * 2 + 2)
-      : null
-  useEffect(() => {
-    onSpreadWidth?.(besideWidth)
-  }, [besideWidth, onSpreadWidth])
-  useEffect(() => () => onSpreadWidth?.(null), [onSpreadWidth])
   const shownPages = useMemo(
     () => (spreadOn ? spreadPages(spreadStart(currentPage, numPages), numPages) : [currentPage]),
     [spreadOn, currentPage, numPages],
   )
   const curSize = sizes[currentPage - 1] ?? firstSize ?? DEFAULT_SIZE
   const fitDims = spreadOn ? spreadFitDims(shownPages.map((p) => sizes[p - 1] ?? curSize)) : curSize
+  // Uses the pages actually on screen (a cover is often narrower than the text pages).
+  const besideWidth =
+    besideSpread && spreadOn && fitDims.h > 0 && pagedH > 0
+      ? Math.ceil((pagedH / fitDims.h) * fitDims.w + PAGE_PAD * 2 + 2)
+      : null
+  // Height-fitted, so it does not depend on the panel width (no feedback loop).
+  useEffect(() => {
+    onSpreadWidth?.(besideWidth)
+  }, [besideWidth, onSpreadWidth])
+  useEffect(() => () => onSpreadWidth?.(null), [onSpreadWidth])
   const fitScale = paged
     ? pagedFitScale(area.w, area.h, fitDims.w, fitDims.h, PAGE_PAD, 0.1, 8)
     : Math.max(0.1, Math.min(area.w - SCROLL_PAD * 2, MAX_READ_WIDTH) / (firstSize?.w ?? DEFAULT_SIZE.w))
