@@ -6,6 +6,9 @@ import { runDriveBackup } from './controller'
 import { useDriveState } from './state'
 import { dataSignature } from './sync'
 
+/** No notes, sources or collections (first three signature fields). */
+export const isEmptySignature = (sig: string): boolean => sig.split('.').slice(0, 3).every((n) => n === '0')
+
 export const AUTO_BACKUP_DELAY_MS = 2 * 60 * 1000
 
 /** Live data signature (undefined while loading). */
@@ -27,7 +30,9 @@ export function useDriveDirty(): boolean {
 export function useDriveAutoBackup(): void {
   const dirty = useDriveDirty()
   const sig = useDataSignature()
-  const active = isDriveConfigured() && dirty
+  // An empty library is never backed up automatically (a wiped device must not push empty backups that
+  // would rotate the real ones out).
+  const active = isDriveConfigured() && dirty && sig !== undefined && !isEmptySignature(sig)
   const dirtyRef = useRef(false)
   useEffect(() => {
     dirtyRef.current = active

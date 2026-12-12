@@ -1,8 +1,8 @@
 /**
  * Google OAuth client ID (type "Web application", authorised JS origin = the app origin).
- * Left empty on purpose: set it here or via VITE_GOOGLE_CLIENT_ID at build time. Empty = Drive backup disabled.
+ * Public by design (not a secret). VITE_GOOGLE_CLIENT_ID overrides it; empty = Drive backup disabled.
  */
-export const GOOGLE_CLIENT_ID = ''
+export const GOOGLE_CLIENT_ID = '573865314392-g7am57a7k7be85rd1objrsfpgi3fk6k8.apps.googleusercontent.com'
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 export const ROOT_FOLDER_NAME = 'Akademik Not Yedekleri'

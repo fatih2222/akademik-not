@@ -31,7 +31,7 @@ import {
   useBackupReminder,
   type ReminderDays,
 } from './reminder'
-import { DriveCard } from '../drive'
+import { DriveCard, useDriveState } from '../drive'
 import { dbFingerprint, readDataStats, type DataStats } from './stats'
 import {
   formatBytes,
@@ -170,6 +170,8 @@ export function SettingsPage() {
   const restoreInput = useRef<HTMLInputElement>(null)
   const mergeInput = useRef<HTMLInputElement>(null)
   const reminder = useBackupReminder()
+  const driveLast = useDriveState().lastBackupAt
+  const lastAny = Math.max(lastExport ?? 0, driveLast ?? 0) || null
   const fingerprint = useLiveQuery(() => dbFingerprint(), [])
 
   const refreshInfo = useCallback(async () => {
@@ -398,7 +400,7 @@ export function SettingsPage() {
                 : `Son yedeğinizin üzerinden ${reminder.daysSince} gün geçti. Yeni bir yedek almak ister misiniz?`}
             </div>
           )}
-          <p className={styles.help}>Son yedek: {lastExport ? fmtDate(lastExport) : 'yok'}</p>
+          <p className={styles.help}>Son yedek: {lastAny ? fmtDate(lastAny) : 'yok'}</p>
 
           <DriveCard groupClassName={styles.group} helpClassName={styles.help} actionsClassName={styles.actions} />
 
@@ -502,7 +504,7 @@ export function SettingsPage() {
 
           <div className={styles.group}>
             <h3>Otomatik yedek hatırlatıcısı</h3>
-            <Field label="Hatırlatma sıklığı" hint="Son yedekten bu kadar gün geçince uygulama sizi uyarır. Yedek kendiliğinden alınmaz.">
+            <Field label="Hatırlatma sıklığı" hint="Son yedekten bu kadar gün geçince uygulama sizi uyarır. Google Drive bağlıysa yedek kendiliğinden alınır.">
               <Select value={String(reminderDays)} onChange={(e) => onReminderChange(e.target.value)}>
                 {REMINDER_OPTIONS.map((d) => (
                   <option key={d} value={d}>
