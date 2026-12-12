@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useNoteComposer } from '../components/compose'
-import { NoteList } from '../components/NoteList'
+import type { SourceRef } from '../components/notes/NoteGroupList'
+import { NoteTree } from '../components/notes/NoteTree'
+import { toNoteLike } from '../components/notes/noteData'
 import { ShelfDialog } from '../components/notes/ShelfDialog'
 import { SourceCover } from '../components/notes/SourceMini'
 import { ExportDialog } from '../features/export'
@@ -28,6 +30,7 @@ import {
   useCollection,
   useCollections,
   useNotesByCollection,
+  useSources,
   useSourcesFiltered,
 } from '../data'
 import styles from './CollectionDetailPage.module.css'
@@ -38,6 +41,9 @@ export function CollectionDetailPage() {
   const collections = useCollections()
   const notes = useNotesByCollection(id)
   const sources = useSourcesFiltered(id ? { collectionId: id, sort: 'title' } : {})
+  const allSources = useSources()
+  const sourceRefs = useMemo(() => new Map<string, SourceRef>((allSources ?? []).map((s) => [s.id, s])), [allSources])
+  const noteRows = useMemo(() => notes?.map(toNoteLike), [notes])
   const navigate = useNavigate()
   const composer = useNoteComposer()
   const toast = useToast()
@@ -117,36 +123,43 @@ export function CollectionDetailPage() {
         }
       />
 
-      <Section title="Kitaplar ve kaynaklar">
-        {sources === undefined ? (
-          <Skeleton height={160} />
-        ) : sources.length === 0 ? (
-          <EmptyState
-            icon={ShelfIcon}
-            title="Bu rafta henüz kaynak yok"
-            text="Rafa eklenen kitaplar ve kaynaklar burada görünür."
-            compact
-          />
+      {sources !== undefined && sources.length > 0 && (
+        <Section title="Kitaplar ve kaynaklar">
+          {
+            <Grid minItemWidth={130} as="ul" gap="lg">
+              {sources.map((s) => (
+                <li key={s.id}>
+                  <Link to={`/sources/${s.id}`} className={styles.book}>
+                    <SourceCover
+                      source={s}
+                      size="md"
+                      kind={s.type === 'book' ? undefined : SOURCE_TYPE_LABELS[s.type]}
+                    />
+                    <span className={styles.bookTitle}>{s.title}</span>
+                    {s.authors.length > 0 && <span className={styles.bookAuthor}>{s.authors.join(', ')}</span>}
+                  </Link>
+                </li>
+              ))}
+            </Grid>
+          }
+        </Section>
+      )}
+
+      <Section title="Notlar">
+        {noteRows === undefined ? (
+          <Skeleton height={96} />
+        ) : noteRows.length === 0 ? (
+          <EmptyState icon={ShelfIcon} title="Bu rafta henüz not yok." compact />
         ) : (
-          <Grid minItemWidth={130} as="ul" gap="lg">
-            {sources.map((s) => (
-              <li key={s.id}>
-                <Link to={`/sources/${s.id}`} className={styles.book}>
-                  <SourceCover source={s} size="md" kind={s.type === 'book' ? undefined : SOURCE_TYPE_LABELS[s.type]} />
-                  <span className={styles.bookTitle}>{s.title}</span>
-                  {s.authors.length > 0 && <span className={styles.bookAuthor}>{s.authors.join(', ')}</span>}
-                </Link>
-              </li>
-            ))}
-          </Grid>
+          <NoteTree notes={noteRows} sources={sourceRefs} />
         )}
       </Section>
 
-      <Section title="Notlar">
-        <NoteList notes={notes} emptyText="Bu rafta henüz not yok." />
-      </Section>
-
-      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} scope={{ kind: 'collection', collectionId: col.id }} />
+      <ExportDialog
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        scope={{ kind: 'collection', collectionId: col.id }}
+      />
 
       <ShelfDialog
         open={editing}

@@ -29,7 +29,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - run: npx playwright test e2e/hunt-library.spec.ts e2e/hunt-notes.spec.ts e2e/hunt-print.spec.ts --project=magicpad-landscape
+      - run: npx playwright test e2e/hunt-library.spec.ts e2e/hunt-library2.spec.ts e2e/hunt-compose.spec.ts e2e/hunt-notes.spec.ts e2e/hunt-print.spec.ts --project=magicpad-landscape
         env:
           PW_DEV: "1"
       - uses: actions/upload-pages-artifact@v4

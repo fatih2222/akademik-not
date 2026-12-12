@@ -119,7 +119,7 @@ test('collections: create, add book through edit, rename, delete', async ({ page
   await page.getByRole('dialog').getByRole('button', { name: /Oluştur|Kaydet/ }).click()
   await expect(page.getByText('Felsefe').first()).toBeVisible()
   await page.getByRole('link', { name: /Felsefe/ }).click()
-  await expect(page.getByText('Bu rafta henüz kaynak yok')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Kitaplar ve kaynaklar' })).toHaveCount(0)
   await page.goto('./sources')
   await page.getByText('Kitap 2').first().click()
   await page.getByRole('button', { name: 'Diğer işlemler' }).click()

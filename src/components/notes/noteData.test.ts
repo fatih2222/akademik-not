@@ -20,6 +20,17 @@ describe('bulk note edits', () => {
     expect((await getNote(a.id))!.collectionIds).toEqual(['c1'])
   })
 
+  it('adds a shelf to sub-notes at any depth only when asked', async () => {
+    const a = await createNote()
+    const b = await createNote({ parentId: a.id })
+    const c = await createNote({ parentId: b.id })
+    await addNotesToCollection([a.id], 's1')
+    expect((await getNote(b.id))!.collectionIds).toEqual([])
+    await addNotesToCollection([a.id], 's2', { withSubnotes: true })
+    expect((await getNote(b.id))!.collectionIds).toEqual(['s2'])
+    expect((await getNote(c.id))!.collectionIds).toEqual(['s2'])
+  })
+
   it('trashes notes and reports which ones changed', async () => {
     const a = await createNote()
     const b = await createNote()

@@ -395,8 +395,8 @@ export function NotesPage() {
         open={shelfDialog}
         count={ids.length}
         onClose={() => setShelfDialog(false)}
-        onPick={async (cid) => {
-          await addNotesToCollection(ids, cid)
+        onPick={async (cid, withSubnotes) => {
+          await addNotesToCollection(ids, cid, { withSubnotes })
           setShelfDialog(false)
           toast.success(`${ids.length} not rafa eklendi.`)
           exitSelect()

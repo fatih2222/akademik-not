@@ -19,13 +19,20 @@ import {
   NotesIcon,
   PlusIcon,
   Section,
+  SegmentedControl,
   Skeleton,
   type BadgeTone,
 } from '../ui'
 import { noteDisplayParts } from '../notes/noteDisplay'
+import { NoteTree } from '../notes/NoteTree'
+import { usePersistentState } from './usePersistentState'
 import { groupNotesByPage } from './exportMarkdown'
 import { groupNotesByChapter } from './chapters'
 import styles from './SourceNotes.module.css'
+
+type NotesView = 'tree' | 'pages'
+const isView = (v: unknown): v is NotesView => v === 'tree' || v === 'pages'
+const NO_SOURCES = new Map<string, never>()
 
 const KIND_TONES: Record<NoteKind, BadgeTone> = { quote: 'accent', thought: 'info', summary: 'success', free: 'neutral' }
 
@@ -101,6 +108,11 @@ export function SourceNotesSection({ source, readOnly }: { source: Source; readO
       return next
     })
   const total = notes?.length ?? 0
+  const [view, setView] = usePersistentState<NotesView>(`akademik-not:source-notes-view:${source.id}`, 'tree', 'local', isView)
+  // Highlights and quotes (PDF anchors) stay out of the topic tree, in their own group.
+  // Tree view: every note except loose highlights (no parent), which the book page lists in its own
+  // "Vurgular" section; highlights filed under a note stay in the tree under it.
+  const topics = useMemo(() => (notes ?? []).filter((n) => !n.pdfAnchor || !!n.parentId), [notes])
 
   const renderGroups = (list: Note[]) =>
     groupNotesByPage(list).map((g) => (
@@ -115,7 +127,23 @@ export function SourceNotesSection({ source, readOnly }: { source: Source; readO
     ))
 
   return (
-    <Section title={`Notlar${notes ? ` (${total})` : ''}`}>
+    <Section
+      title={`Notlar${notes ? ` (${total})` : ''}`}
+      actions={
+        total > 0 ? (
+          <SegmentedControl<NotesView>
+            aria-label="Not görünümü"
+            size="sm"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'tree', label: 'Ağaç' },
+              { value: 'pages', label: 'Sayfa sırası' },
+            ]}
+          />
+        ) : undefined
+      }
+    >
       {notes === undefined ? (
         <div role="status" aria-label="Yükleniyor" className={styles.skeletons}>
           <Skeleton height={80} />
@@ -139,6 +167,11 @@ export function SourceNotesSection({ source, readOnly }: { source: Source; readO
           }
         />
       ) : (
+        view === 'tree' ? (
+          <>
+            {topics.length > 0 && <NoteTree notes={topics} sources={NO_SOURCES} hideSource />}
+          </>
+        ) : (
         <>
           {pinned.length > 0 && (
             <div className={styles.group}>
@@ -166,6 +199,7 @@ export function SourceNotesSection({ source, readOnly }: { source: Source; readO
               })
             : renderGroups(rest)}
         </>
+        )
       )}
     </Section>
   )

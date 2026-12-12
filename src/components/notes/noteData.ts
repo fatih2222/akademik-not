@@ -91,12 +91,29 @@ export async function trashNotes(ids: string[]): Promise<string[]> {
   return trashNotesWithSubpages(ids)
 }
 
-/** Adds a shelf to many notes. */
-export async function addNotesToCollection(ids: string[], collectionId: string): Promise<void> {
+/** The ids plus every live sub-note under them, at any depth. */
+export async function withSubnoteIds(ids: readonly string[]): Promise<string[]> {
+  const all = new Set(ids)
+  let frontier = [...ids]
+  while (frontier.length > 0) {
+    const kids = await db.notes.where('parentId').anyOf(frontier).filter(alive).primaryKeys()
+    frontier = kids.filter((k) => !all.has(k))
+    for (const k of frontier) all.add(k)
+  }
+  return [...all]
+}
+
+/** Adds a shelf to many notes (and, with `withSubnotes`, to everything nested under them). */
+export async function addNotesToCollection(
+  ids: string[],
+  collectionId: string,
+  { withSubnotes = false }: { withSubnotes?: boolean } = {},
+): Promise<void> {
   const now = Date.now()
+  const targets = withSubnotes ? await withSubnoteIds(ids) : ids
   await db.notes
     .where('id')
-    .anyOf(ids)
+    .anyOf(targets)
     .modify((n: Note) => {
       if (n.collectionIds.includes(collectionId)) return
       n.collectionIds = [...n.collectionIds, collectionId]

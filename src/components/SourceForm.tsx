@@ -42,6 +42,7 @@ import {
   RatingStars,
   SearchIcon,
   Select,
+  Textarea,
   useToast,
 } from "./ui";
 import styles from "./SourceForm.module.css";
@@ -125,6 +126,13 @@ interface Props {
 const str = (v: string | number | undefined | null) =>
   v == null ? "" : String(v);
 const orUndef = (v: string) => v.trim() || undefined;
+
+/** "5", "5." and "5. baskı" are all stored as "5" (the citation adds ". baskı" once). */
+const normalizeEdition = (v: string) => {
+  const t = v.trim();
+  const m = /^(\d+)\.?(\s*baskı\.?)?$/i.exec(t);
+  return m ? m[1] : t || undefined;
+};
 
 export function SourceForm({
   initial,
@@ -309,7 +317,7 @@ export function SourceForm({
           originalYear: parseOptionalInt(text.originalYear) ?? undefined,
           publisher: orUndef(text.publisher),
           city: orUndef(text.city),
-          edition: orUndef(text.edition),
+          edition: normalizeEdition(text.edition),
           language: orUndef(text.language),
           isbn: orUndef(text.isbn),
           translators: translators.length ? translators : undefined,
@@ -383,7 +391,9 @@ export function SourceForm({
               ? "12-34"
               : key === "language"
                 ? "tr, en…"
-                : undefined
+                : key === "edition"
+                  ? "Örnek: 5"
+                  : undefined
           }
           autoCapitalize={key === "url" || key === "doi" ? "off" : undefined}
           onChange={(e) => setField(key, e.target.value)}
@@ -419,13 +429,18 @@ export function SourceForm({
         <fieldset className={styles.section}>
           <legend className={styles.legend}>Temel bilgiler</legend>
           <Field label="Başlık" required error={errors.title}>
-            <Input
+            <Textarea
               value={title}
+              rows={1}
+              style={{ fieldSizing: "content", resize: "none", minHeight: 44 }}
               autoCapitalize="words"
               autoComplete="off"
               enterKeyHint="next"
               data-autofocus
-              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.preventDefault();
+              }}
+              onChange={(e) => setTitle(e.target.value.replace(/\s*\n+\s*/g, " "))}
             />
           </Field>
           <Field

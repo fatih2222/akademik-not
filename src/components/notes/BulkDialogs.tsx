@@ -2,19 +2,20 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCollections } from '../../data'
 import { TagInput } from '../TagInput'
-import { Button, Chip, Dialog } from '../ui'
+import { Button, Checkbox, Chip, Dialog } from '../ui'
 import styles from './BulkDialogs.module.css'
 
 interface ShelfProps {
   open: boolean
   count: number
   onClose: () => void
-  onPick: (collectionId: string) => void | Promise<void>
+  onPick: (collectionId: string, withSubnotes: boolean) => void | Promise<void>
 }
 
 /** Choose a shelf to add the selected notes to. */
 export function ShelfPickerDialog({ open, count, onClose, onPick }: ShelfProps) {
   const collections = useCollections()
+  const [withSubnotes, setWithSubnotes] = useState(true)
   return (
     <Dialog
       open={open}
@@ -33,13 +34,16 @@ export function ShelfPickerDialog({ open, count, onClose, onPick }: ShelfProps) 
           Henüz raf yok. <Link to="/collections">Önce bir raf oluşturun</Link>.
         </p>
       ) : (
-        <div className={styles.chips}>
-          {collections.map((c) => (
-            <Chip key={c.id} color={c.color} onClick={() => void onPick(c.id)}>
-              {c.name}
-            </Chip>
-          ))}
-        </div>
+        <>
+          <Checkbox label="Alt notlarıyla birlikte" checked={withSubnotes} onChange={(e) => setWithSubnotes(e.target.checked)} />
+          <div className={styles.chips}>
+            {collections.map((c) => (
+              <Chip key={c.id} color={c.color} onClick={() => void onPick(c.id, withSubnotes)}>
+                {c.name}
+              </Chip>
+            ))}
+          </div>
+        </>
       )}
     </Dialog>
   )

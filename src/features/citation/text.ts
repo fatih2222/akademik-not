@@ -120,6 +120,30 @@ const TR_MONTHS = [
   'Aralık',
 ]
 
+// Locative suffix (-de/-da/-te/-ta) by how the number's last word is pronounced.
+const UNIT_SUFFIX = ['da', 'de', 'de', 'te', 'te', 'te', 'da', 'de', 'de', 'da'] // sıfır bir iki üç dört beş altı yedi sekiz dokuz
+const TENS_SUFFIX = ['', 'da', 'de', 'da', 'ta', 'de', 'ta', 'te', 'de', 'da'] // on yirmi otuz kırk elli altmış yetmiş seksen doksan
+
+/** Turkish locative suffix for a year or whole number: 1964 → "te", 1980 → "de", 2000 → "de". */
+export function trLocativeSuffix(n: number): string {
+  const v = Math.abs(Math.trunc(n))
+  if (v === 0) return UNIT_SUFFIX[0]
+  if (v % 10 !== 0) return UNIT_SUFFIX[v % 10]
+  if (v % 100 !== 0) return TENS_SUFFIX[Math.floor(v / 10) % 10]
+  return 'de' // yüz, bin
+}
+
+/** "1964'te", "1980'de". */
+export function trYearLocative(year: number): string {
+  return `${year}'${trLocativeSuffix(year)}`
+}
+
+/** "5", "5.", "5. baskı", "5 baskı" → "5. baskı"; free text such as "Genişletilmiş" gets " baskı" once. */
+export function trEditionLabel(edition: string): string {
+  const t = edition.trim().replace(/\s*baskı\.?$/i, '').trim()
+  return /^\d+\.?$/.test(t) ? `${t.replace(/\.$/, '')}. baskı` : `${t} baskı`
+}
+
 function ordinal(n: number): string {
   const mod100 = n % 100
   if (mod100 >= 11 && mod100 <= 13) return `${n}th`
@@ -164,9 +188,9 @@ const TR: Labels = {
   trans: 'Çev.',
   ed: '(Ed.)',
   eds: '(Ed.)',
-  original: (year) => `Orijinal eser ${year}'de yayımlandı`,
+  original: (year) => `Orijinal eser ${trYearLocative(year)} yayımlandı`,
   translator: (names) => `Çev. ${names}`,
-  edition: (edition) => `${/^\d+$/.test(edition) ? `${edition}.` : edition} baskı`,
+  edition: (edition) => trEditionLabel(edition),
   accessed: (date, style) => (style === 'harvard' ? `(Erişim: ${date})` : `Erişim: ${date}`),
   monthsLong: TR_MONTHS,
   monthsShort: TR_MONTHS,
