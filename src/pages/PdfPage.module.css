@@ -4,34 +4,22 @@
   height: 100%;
   min-height: 0;
 }
-.bar {
+.viewer {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 44px;
-  padding: var(--space-1) max(var(--space-4), var(--safe-left)) var(--space-1) max(var(--space-4), var(--safe-right));
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-}
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .bar {
-    background: color-mix(in srgb, var(--color-surface) 80%, transparent);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-  }
-}
-.crumbs {
   flex: 1;
+  flex-direction: column;
+  min-height: 0;
   min-width: 0;
   overflow: hidden;
 }
-.viewer {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+.back {
+  width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0;
+  color: var(--color-text);
 }
-/* "Odak": the reader covers the whole window, app sidebar included. */
-.focus {
+/* "Tam ekran": the reader covers the whole window, app chrome included. */
+.fullscreen {
   position: fixed;
   inset: 0;
   z-index: var(--z-dialog);

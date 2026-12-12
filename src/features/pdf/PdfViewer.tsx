@@ -1,35 +1,13 @@
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { getPdfFile } from '../../data'
 import type { Note, PdfAnchor } from '../../data'
-import {
-  BookOpenIcon,
-  ChevronDownIcon,
-  MoreIcon,
-  CloseIcon,
-  Icon,
-  IconButton,
-  PlusIcon,
-  SearchIcon,
-  usePrompt,
-  useToast,
-} from '../../components/ui'
+import { CloseIcon, Icon, IconButton, SearchIcon, usePrompt, useToast } from '../../components/ui'
 import { HIGHLIGHT_COLORS } from './colors'
-import {
-  clampRatio,
-  distance,
-  doubleTapTarget,
-  isDoubleTap,
-  midpoint,
-  pinchRatio,
-  placeFloatingBar,
-  wheelZoomRatio,
-  type Point,
-  type Tap,
-} from './gesture'
+import { distance, isDoubleTap, midpoint, pinchRatio, placeFloatingBar, wheelZoomRatio, type Point, type Tap } from './gesture'
 import { getPdfIndexStatus, indexPdfText, subscribePdfIndexProgress } from './indexPdfText'
 import type { PdfIndexStatus } from './indexStatus'
 import { clampPage, classifySwipe, edgeZone, pagedFitScale, pagedWindow } from './paged'
@@ -38,64 +16,64 @@ import { canSpread, spreadFitDims, spreadLabel, spreadPages, spreadStart, spread
 import { useWakeLock } from './wakeLock'
 import { PdfPageView } from './PdfPageView'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
-import { ChevronUpIcon, CommentHighlightIcon, FillIcon, FocusIcon, HighlightModeIcon, NotePanelIcon, MinusIcon, NightIcon, SidebarIcon } from './pdfIcons'
+import { ContentsIcon, FullscreenExitIcon, FullscreenIcon, NotePanelIcon, ViewOptionsIcon } from './pdfIcons'
 import { loadSavedView, saveView } from './savedView'
 import { markSelectingLayers, placeEndOfContent, readSelection, type ReadSelection } from './selection'
 import { usePdfSearch } from './usePdfSearch'
-import styles from './PdfViewer.module.css'
+import { ReaderBottomBar } from './ReaderBottomBar'
+import { ReaderSearchBar } from './ReaderSearchBar'
+import { ReaderViewMenu, type ReadMode } from './ReaderViewMenu'
+import { SelectionBar } from './SelectionBar'
+import pageStyles from './PdfViewer.module.css'
+import styles from './Reader.module.css'
 
 export interface PdfViewerProps {
   fileId: string
+  /** Book title shown in the top bar. */
+  title?: string
   initialPage?: number
   highlights: Note[]
-  /** `comment` is the optional text typed with the "yorumlu vurgu" action (ignored by older callers). */
+  /** `comment` is the optional text typed with the "yorumlu vurgu" action. */
   onCreateHighlight: (anchor: PdfAnchor, comment?: string) => void
   onHighlightClick?: (noteId: string) => void
   /** Called (debounced) when the visible page changes; use it to update reading progress. */
   onPageChange?: (page: number, pageCount: number) => void
-  /** Reading-first mode: toolbar starts hidden (tap the top edge or scroll up to bring it back). */
-  focusMode?: boolean
-  onToggleFocus?: () => void
-  /** Fill the screen: the page spans the reading area's width (one page, scroll within it). */
-  fillMode?: boolean
-  onToggleFill?: () => void
-  /** Note panel toggle, shown in the toolbar when given. */
+  /** Note panel toggle in the top bar, shown when given. */
   panelOpen?: boolean
   onTogglePanel?: () => void
-  /** Fewer toolbar controls (narrow pane next to the note panel). */
-  compact?: boolean
-  /** When this turns true the zoom switches to fit-width (e.g. the note panel opened). */
-  fitKey?: boolean
-  /** Scrolls to `page` whenever `id` changes. */
+  /** Full screen: top and bottom bars hide; a tap in the middle of the page shows them. */
+  fullscreen?: boolean
+  onToggleFullscreen?: () => void
+  /** Goes to `page` whenever `id` changes. */
   jumpRequest?: { id: number; page: number } | null
   /** "Alıntı" in the selection bar: selection text and the page it starts on. */
   onQuote?: (page: number, text: string) => void
-  /** Toolbar slot, far left (e.g. a back link). */
+  /** Top bar slot, far left (e.g. a back link). */
   leading?: ReactNode
-  /** Toolbar slot on the right, before the overflow menu (e.g. the note panel toggle). */
-  trailing?: ReactNode
-  /** Extra items at the top of the overflow menu (e.g. the reading timer). */
+  /** Extra controls at the bottom of the "Görünüm" popover (e.g. the reading session). */
   menuExtra?: ReactNode
 }
 
-const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
-const MIN_SCALE = 0.25
-const MAX_SCALE = 4
-const PAGE_PADDING = 24
+/** Padding around the fitted page(s) in Sayfa mode, CSS px. */
+const PAGE_PAD = 14
+/** Padding around the column in Kaydırma mode, CSS px. */
+const SCROLL_PAD = 16
+/** Widest a page gets in Kaydırma mode (CSS px). */
+const MAX_READ_WIDTH = 900
+/** Zoom is a multiple of the fitted size; it never goes below fit. */
+const MAX_ZOOM = 4
+const DOUBLE_TAP_ZOOM = 2
+/** Taps in the outer quarter on each side turn the page. */
+const EDGE = 0.25
 const COLOR_KEY = 'pdf-highlight-color'
 const NIGHT_KEY = 'akademik-not:pdf-night'
 const HLMODE_KEY = 'akademik-not:pdf-highlight-mode'
-const SIDEBAR_KEY = 'akademik-not:pdf-sidebar'
-const PAGED_KEY = 'akademik-not:pdf-paged'
+const SHEET_KEY = 'akademik-not:pdf-sheet-tab'
+const MODE_KEY = 'akademik-not:pdf-mode'
 const SPREAD_KEY = 'akademik-not:pdf-spread'
-const CHROME_IDLE_MS = 4000
-/** Widest a page gets in scroll mode at 'fit' (CSS px). */
-const MAX_READ_WIDTH = 900
-const PAGED_PADDING = 12
 const EMPTY_NOTES: Note[] = []
 const COLORS = HIGHLIGHT_COLORS.map((c) => c.color)
-
-type ZoomMode = 'fit' | number
+const DEFAULT_SIZE = { w: 595, h: 842 }
 
 interface PageSize {
   w: number
@@ -107,55 +85,33 @@ interface PendingSelection extends ReadSelection {
   y: number
 }
 
-function getScrollParent(el: HTMLElement | null): HTMLElement | null {
-  let node = el?.parentElement ?? null
-  while (node) {
-    const oy = getComputedStyle(node).overflowY
-    if (oy === 'auto' || oy === 'scroll') return node
-    node = node.parentElement
-  }
-  return null
-}
-
-function readFlag(key: string): boolean {
+function readKey(key: string): string | null {
   try {
-    return localStorage.getItem(key) === '1'
+    return localStorage.getItem(key)
   } catch {
-    return false
+    return null
   }
 }
 
-function writeFlag(key: string, value: boolean) {
+function writeKey(key: string, value: string) {
   try {
-    localStorage.setItem(key, value ? '1' : '0')
+    localStorage.setItem(key, value)
   } catch {
     /* ignore */
   }
 }
 
 function loadColor(): string {
-  try {
-    const c = localStorage.getItem(COLOR_KEY)
-    if (c && COLORS.includes(c)) return c
-  } catch {
-    /* ignore */
-  }
-  return COLORS[0]
+  const c = readKey(COLOR_KEY)
+  return c && COLORS.includes(c) ? c : COLORS[0]
 }
 
-function loadSidebar(): { open: boolean; tab: SidebarTab } {
-  try {
-    const raw = localStorage.getItem(SIDEBAR_KEY)
-    if (raw) {
-      const v = JSON.parse(raw) as { open?: boolean; tab?: SidebarTab }
-      const tab = v.tab === 'outline' || v.tab === 'highlights' ? v.tab : 'thumbs'
-      return { open: Boolean(v.open) && window.matchMedia('(min-width: 721px)').matches, tab }
-    }
-  } catch {
-    /* ignore */
-  }
-  return { open: false, tab: 'thumbs' }
+function loadSheetTab(): SidebarTab {
+  const t = readKey(SHEET_KEY)
+  return t === 'thumbs' || t === 'highlights' ? t : 'outline'
 }
+
+const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(1, z))
 
 /** Remounts the inner viewer per file so all state resets cleanly. */
 export function PdfViewer(props: PdfViewerProps) {
@@ -164,105 +120,76 @@ export function PdfViewer(props: PdfViewerProps) {
 
 function PdfViewerInner({
   fileId,
+  title,
   initialPage,
   highlights,
   onCreateHighlight,
   onHighlightClick,
   onPageChange,
-  focusMode,
-  onToggleFocus,
-  fillMode,
-  onToggleFill,
   panelOpen,
   onTogglePanel,
-  compact,
-  fitKey,
+  fullscreen = false,
+  onToggleFullscreen,
   jumpRequest,
   onQuote,
   leading,
-  trailing,
   menuExtra,
 }: PdfViewerProps) {
   const toast = useToast()
   const prompt = usePrompt()
   const rootRef = useRef<HTMLDivElement>(null)
-  const chromeRef = useRef<HTMLDivElement>(null)
-  const viewRef = useRef<HTMLDivElement>(null)
+  const stageWrapRef = useRef<HTMLDivElement>(null)
   const pagesRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
-  const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null)
+  // The scrolling element of the current mode: state for effects, ref for imperative scrolling.
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const [stage, setStageState] = useState<HTMLDivElement | null>(null)
+  const setStage = useCallback((el: HTMLDivElement | null) => {
+    stageRef.current = el
+    setStageState(el)
+  }, [])
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sizes, setSizes] = useState<PageSize[]>([])
   const [sizesDone, setSizesDone] = useState(false)
-  const [containerWidth, setContainerWidth] = useState(0)
+  const [area, setArea] = useState({ w: 0, h: 0 })
   const [saved] = useState(() => loadSavedView(fileId))
-  const [zoom, setZoom] = useState<ZoomMode>(saved?.zoom ?? 'fit')
-  const [paged, setPaged] = useState(() => readFlag(PAGED_KEY))
-  const [stageHeight, setStageHeight] = useState(0)
-  // Two-page spread preference (on by default; only applies when the area is landscape and wide).
-  const [spreadPref, setSpreadPref] = useState(() => {
-    try {
-      return localStorage.getItem(SPREAD_KEY) !== '0'
-    } catch {
-      return true
-    }
-  })
-  const [chromeTick, setChromeTick] = useState(0)
-  const [interacted, setInteracted] = useState(false)
+  const [mode, setMode] = useState<ReadMode>(() => (readKey(MODE_KEY) === 'scroll' ? 'scroll' : 'page'))
+  const [spreadPref, setSpreadPref] = useState(() => readKey(SPREAD_KEY) !== '0')
+  const [zoom, setZoom] = useState(1)
+  const startPage = initialPage ?? saved?.page
+  const [currentPage, setCurrentPage] = useState(() => Math.max(1, startPage ?? 1))
   const [turnDir, setTurnDir] = useState<-1 | 0 | 1>(0)
-  // Paged mode starts on the requested page right away (continuous mode scrolls there once sizes are known).
-  const [currentPage, setCurrentPage] = useState(() => (readFlag(PAGED_KEY) ? Math.max(1, (initialPage ?? saved?.page) || 1) : 1))
-  const [pageDraft, setPageDraft] = useState<string | null>(null)
   const [color, setColor] = useState(loadColor)
   const [pending, setPending] = useState<PendingSelection | null>(null)
-  const [highlightMode, setHighlightMode] = useState(() => readFlag(HLMODE_KEY))
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [colorMenu, setColorMenu] = useState(false)
-  useEffect(() => {
-    if (!menuOpen) return
-    const close = (e: Event) => {
-      const t = e.target as HTMLElement | null
-      if (t?.closest('[data-pdf-menu]')) return
-      setMenuOpen(false)
-    }
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', esc)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', esc)
-    }
-  }, [menuOpen])
-  const [night, setNight] = useState(() => readFlag(NIGHT_KEY))
-  const [sidebar, setSidebar] = useState(loadSidebar)
+  const [highlightMode, setHighlightMode] = useState(() => readKey(HLMODE_KEY) === '1')
+  const [night, setNight] = useState(() => readKey(NIGHT_KEY) === '1')
+  const [viewMenu, setViewMenu] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [sheetTab, setSheetTab] = useState<SidebarTab>(loadSheetTab)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [chromeHidden, setChromeHidden] = useState(!!focusMode)
-  const focusRef = useRef(!!focusMode)
-  const syncVarsRef = useRef<(() => void) | null>(null)
-  useEffect(() => {
-    focusRef.current = !!focusMode
-    syncVarsRef.current?.()
-  }, [focusMode])
+  // Bars in full screen: hidden on entry (state is keyed by the full screen flag, no effect needed).
+  const [bars, setBars] = useState({ fullscreen, shown: false })
+  const barsShown = !fullscreen || (bars.fullscreen === fullscreen && bars.shown)
+  const setBarsShown = useCallback((shown: boolean | ((s: boolean) => boolean)) => {
+    setBars((b) => {
+      const cur = b.fullscreen === fullscreen && b.shown
+      return { fullscreen, shown: typeof shown === 'function' ? shown(cur) : shown }
+    })
+  }, [fullscreen])
+  const [interacted, setInteracted] = useState(false)
   const [indexInfo, setIndexInfo] = useState<{ progress: [number, number] | null; status: PdfIndexStatus | null }>({
     progress: null,
     status: null,
   })
 
-  const startPage = initialPage ?? saved?.page
-  const lastAnchor = useRef({ page: 1, frac: 0 })
-  const prevScale = useRef<number | null>(null)
+  const numPages = doc?.numPages ?? 0
   const userMoved = useRef(false)
-  const skipAnchorRestore = useRef(false)
   const pointerDown = useRef(false)
   const selecting = useRef<Set<Element>>(new Set())
   const selRange = useRef<Range | null>(null)
-  const numPages = doc?.numPages ?? 0
-  const lastTop = useRef(0)
-  const programmaticUntil = useRef(0)
-  const keepChrome = useRef(false)
-  const tapStart = useRef<{ x: number; y: number; t: number } | null>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
+  const lastAnchor = useRef({ page: 1, frac: 0 })
+  const skipAnchorRestore = useRef(false)
 
   const search = usePdfSearch(doc, fileId, currentPage)
 
@@ -349,68 +276,40 @@ function PdfViewerInner({
     }
   }, [doc, sizesDone, fileId])
 
-  // ---- Scroll parent, container width, chrome height ----
+  // ---- The reading area: every size change (rotation, note panel, full screen, search bar) re-fits ----
   useLayoutEffect(() => {
-    const root = rootRef.current
-    const view = viewRef.current
-    if (!root || !view) return
-    const sr = getScrollParent(root)
-    setScrollRoot(sr)
-    let timer: number | undefined
-    const ro = new ResizeObserver(() => {
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => setContainerWidth(view.clientWidth), 120)
-    })
-    setContainerWidth(view.clientWidth)
-    ro.observe(view)
-
-    const syncVars = () => {
-      root.style.setProperty('--pdf-chrome-h', `${chromeRef.current?.offsetHeight ?? 56}px`)
-      root.style.setProperty('--pdf-viewport-h', `${sr?.clientHeight ?? window.innerHeight}px`)
-      // In focus mode the toolbar floats over the page, so the page gets the full height.
-      const chromeH = focusRef.current ? 0 : (chromeRef.current?.offsetHeight ?? 56)
-      setStageHeight(Math.max(0, (sr?.clientHeight ?? window.innerHeight) - chromeH))
+    const el = stageWrapRef.current
+    if (!el) return
+    const measure = () => {
+      const w = el.clientWidth
+      const h = el.clientHeight
+      setArea((a) => (a.w === w && a.h === h ? a : { w, h }))
     }
-    syncVars()
-    syncVarsRef.current = syncVars
-    const ro2 = new ResizeObserver(syncVars)
-    if (chromeRef.current) ro2.observe(chromeRef.current)
-    ro2.observe(sr ?? document.documentElement)
-    return () => {
-      window.clearTimeout(timer)
-      ro.disconnect()
-      ro2.disconnect()
-    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
   }, [])
 
-  const firstWidth = sizes[0]?.w ?? 595
-  // Scroll mode fits the width, but never wider than a comfortable reading column.
-  const widthFitScale =
-    containerWidth > 0 ? Math.max(MIN_SCALE, Math.min(containerWidth - PAGE_PADDING * 2, MAX_READ_WIDTH) / firstWidth) : 1
-  const spreadAvailable = canSpread(containerWidth, stageHeight, sizes[0])
-  const spreadOn = paged && !fillMode && spreadPref && spreadAvailable && numPages > 0
-  const spreadOnRef = useRef(spreadOn)
-  // The pages on screen in paged mode: one, or a spread whose left page is the current page.
+  // ---- Layout: fit scale, spread ----
+  const paged = mode === 'page'
+  const pagedW = area.w - PAGE_PAD * 2
+  const pagedH = area.h - PAGE_PAD * 2
+  const firstSize = sizes[0]
+  const spreadAvailable = canSpread(pagedW, pagedH, firstSize)
+  const spreadOn = paged && spreadPref && spreadAvailable && numPages > 0
   const shownPages = useMemo(
     () => (spreadOn ? spreadPages(spreadStart(currentPage, numPages), numPages) : [currentPage]),
     [spreadOn, currentPage, numPages],
   )
-  const curSize = sizes[currentPage - 1] ?? sizes[0]
-  const fitDims = spreadOn ? spreadFitDims(shownPages.map((p) => sizes[p - 1] ?? sizes[0])) : curSize
-  const fitScale =
-    paged && fillMode && curSize && containerWidth > 0
-      ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, (containerWidth - (PAGED_PADDING + 12) * 2) / curSize.w))
-      : paged && fitDims && containerWidth > 0 && stageHeight > 0
-      ? pagedFitScale(containerWidth, stageHeight, fitDims.w, fitDims.h, PAGED_PADDING + 12, MIN_SCALE, MAX_SCALE)
-      : widthFitScale
-  const scale = Math.min(MAX_SCALE, zoom === 'fit' ? Math.min(fitScale, MAX_SCALE) : zoom)
-  const scaleRef = useRef(scale)
-  const fitScaleRef = useRef(fitScale)
-  useEffect(() => {
-    scaleRef.current = scale
-    fitScaleRef.current = fitScale
-    spreadOnRef.current = spreadOn
-  }, [scale, fitScale, spreadOn])
+  const curSize = sizes[currentPage - 1] ?? firstSize ?? DEFAULT_SIZE
+  const fitDims = spreadOn ? spreadFitDims(shownPages.map((p) => sizes[p - 1] ?? curSize)) : curSize
+  const fitScale = paged
+    ? pagedFitScale(area.w, area.h, fitDims.w, fitDims.h, PAGE_PAD, 0.1, 8)
+    : Math.max(0.1, Math.min(area.w - SCROLL_PAD * 2, MAX_READ_WIDTH) / (firstSize?.w ?? DEFAULT_SIZE.w))
+  const scale = fitScale * zoom
+  const zoomed = zoom > 1.01
+  const ready = !!doc && sizes.length > 0 && area.w > 0 && area.h > 0
 
   useWakeLock(interacted && !!doc)
 
@@ -420,41 +319,98 @@ function PdfViewerInner({
     return root ? attachPenSelection(root) : undefined
   }, [])
 
-  // Focus mode: the toolbar fades away after a few idle seconds; a tap at the top brings it back.
+  // Keyboard shortcuts work right away (a physical keyboard cover is common on the tablet).
   useEffect(() => {
-    if (!focusMode || chromeHidden || menuOpen || searchOpen || pageDraft !== null || pending) return
-    const t = window.setTimeout(() => setChromeHidden(true), CHROME_IDLE_MS)
-    return () => window.clearTimeout(t)
-  }, [focusMode, chromeHidden, menuOpen, searchOpen, pageDraft, pending, currentPage, chromeTick])
-
-  const chromeHeight = () => chromeRef.current?.offsetHeight ?? 56
+    if (!doc) return
+    const a = document.activeElement
+    if (!a || a === document.body) rootRef.current?.focus({ preventScroll: true })
+  }, [doc])
 
   const pageEl = useCallback(
     (n: number) => pagesRef.current?.querySelector<HTMLElement>(`[data-page-number="${n}"]`) ?? null,
     [],
   )
 
-  const scrollToPage = useCallback(
-    (n: number, behavior: ScrollBehavior = 'auto') => {
-      const target = Math.min(Math.max(1, n), Math.max(1, numPages))
-      if (paged) {
-        setTurnDir(0)
-        setCurrentPage(target)
-        return
-      }
-      programmaticUntil.current = Date.now() + 900
-      pageEl(target)?.scrollIntoView({ block: 'start', behavior })
+  // ---- Navigation ----
+  const currentPageRef = useRef(currentPage)
+  useEffect(() => {
+    currentPageRef.current = currentPage
+  }, [currentPage])
+  const spreadOnRef = useRef(spreadOn)
+  useEffect(() => {
+    spreadOnRef.current = spreadOn
+  }, [spreadOn])
+
+  const clearSelection = () => {
+    window.getSelection()?.removeAllRanges()
+    setPending(null)
+  }
+
+  /** Sayfa mode: show `n` (fit again, no zoom carried over). */
+  const goToPage = useCallback(
+    (n: number) => {
+      const target = clampPage(n, numPages)
+      const cur = currentPageRef.current
+      userMoved.current = true
+      if (target === cur) return
+      window.getSelection()?.removeAllRanges()
+      setPending(null)
+      setTurnDir(target > cur ? 1 : -1)
+      setZoom(1)
+      setCurrentPage(target)
+      stageRef.current?.scrollTo(0, 0)
     },
-    [numPages, pageEl, paged],
+    [numPages],
   )
 
-  // Current page + anchor (page and fraction) from the scroll position: binary search over the
-  // page boxes (O(log n) layout reads, fine for 300+ pages).
+  /** Kaydırma mode: put the top of page `n` at the top of the reading area. */
+  const scrollToPageTop = useCallback(
+    (n: number) => {
+      const el = pageEl(clampPage(n, numPages))
+      const st = stageRef.current
+      if (!el || !st) return
+      st.scrollBy(0, el.getBoundingClientRect().top - st.getBoundingClientRect().top - SCROLL_PAD)
+    },
+    [numPages, pageEl],
+  )
+
+  const showPage = useCallback(
+    (n: number) => {
+      if (paged) goToPage(n)
+      else scrollToPageTop(n)
+    },
+    [paged, goToPage, scrollToPageTop],
+  )
+
+  const turnPage = useCallback(
+    (delta: -1 | 1) => {
+      const cur = currentPageRef.current
+      if (paged) {
+        goToPage(spreadOnRef.current ? turnSpread(cur, delta, numPages) : cur + delta)
+      } else {
+        scrollToPageTop(cur + delta)
+      }
+    },
+    [paged, goToPage, scrollToPageTop, numPages],
+  )
+
+  // The saved/requested page may exceed the real page count.
+  useEffect(() => {
+    if (numPages > 0 && currentPage > numPages) setCurrentPage(numPages) // eslint-disable-line react-hooks/set-state-in-effect -- page count arrives late
+  }, [numPages, currentPage])
+
+  // In a spread the left page is the current page (progress, saved view, contents all follow it).
+  useEffect(() => {
+    if (!spreadOn) return
+    const start = spreadStart(currentPage, numPages)
+    if (start !== currentPage) setCurrentPage(start) // eslint-disable-line react-hooks/set-state-in-effect -- spread can turn on later (resize)
+  }, [spreadOn, currentPage, numPages])
+
+  // ---- Kaydırma: current page from the scroll position (binary search over page boxes) ----
   const updateCurrent = useCallback(() => {
     const pages = pagesRef.current
-    if (paged || !pages || pages.children.length === 0) return
-    const top = scrollRoot ? scrollRoot.getBoundingClientRect().top : 0
-    const line = top + chromeHeight() + 24
+    if (paged || !pages || !stage || pages.children.length === 0) return
+    const line = stage.getBoundingClientRect().top + Math.min(stage.clientHeight / 3, 120)
     const kids = pages.children
     let lo = 0
     let hi = kids.length - 1
@@ -468,12 +424,11 @@ function PdfViewerInner({
     }
     const r = kids[found].getBoundingClientRect()
     const frac = r.height > 0 ? (line - r.top) / r.height : 0
-    const page = found + 1
-    lastAnchor.current = { page, frac: Math.min(1, Math.max(0, frac)) }
-    setCurrentPage(page)
-  }, [scrollRoot, paged])
+    lastAnchor.current = { page: found + 1, frac: Math.min(1, Math.max(0, frac)) }
+    setCurrentPage(found + 1)
+  }, [paged, stage])
 
-  // ---- Selection -> floating highlight bar / highlight mode ----
+  // ---- Selection -> floating bar / highlight mode ----
   const updateSelection = useCallback(() => {
     const root = rootRef.current
     if (!root) return
@@ -482,14 +437,14 @@ function PdfViewerInner({
       setPending(null)
       return
     }
-    const coarse = window.matchMedia('(pointer: coarse)').matches
     const { x, y } = placeFloatingBar({
       selTop: read.top,
       selBottom: read.bottom,
       selCenterX: read.centerX,
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
-      coarse,
+      coarse: window.matchMedia('(pointer: coarse)').matches,
+      barHalfWidth: 170,
     })
     setPending({ ...read, x, y })
   }, [])
@@ -499,8 +454,8 @@ function PdfViewerInner({
     const onChange = () => {
       const root = rootRef.current
       if (root) {
-        selecting.current = markSelectingLayers(root, styles.selecting, selecting.current)
-        selRange.current = placeEndOfContent(root, styles.endOfContent, selRange.current)
+        selecting.current = markSelectingLayers(root, pageStyles.selecting, selecting.current)
+        selRange.current = placeEndOfContent(root, pageStyles.endOfContent, selRange.current)
       }
       window.clearTimeout(timer)
       timer = window.setTimeout(updateSelection, 250)
@@ -524,84 +479,80 @@ function PdfViewerInner({
     }
   }, [updateSelection])
 
-  // ---- Scroll tracking ----
+  // ---- Kaydırma: scroll tracking ----
   useEffect(() => {
-    const target: HTMLElement | Window = scrollRoot ?? window
+    if (paged || !stage) return
     let raf = 0
     const onScroll = () => {
       if (raf) return
       raf = requestAnimationFrame(() => {
         raf = 0
         updateCurrent()
-        // Auto-hide the toolbar while reading down, bring it back on scroll up.
-        const top = scrollRoot ? scrollRoot.scrollTop : window.scrollY
-        const d = top - lastTop.current
-        if (Date.now() < programmaticUntil.current) lastTop.current = top
-        else if (Math.abs(d) > 14) {
-          lastTop.current = top
-          // Never toggle the toolbar mid-selection: the layout shift moves text under the handle.
-          const selActive = window.getSelection()?.isCollapsed === false
-          if (selActive) {
-            /* keep as is */
-          } else if (d < 0 || top < 80) setChromeHidden(false)
-          else if (focusRef.current && !keepChrome.current) setChromeHidden(true)
-        }
         if (window.getSelection()?.isCollapsed === false) updateSelection()
       })
     }
-    target.addEventListener('scroll', onScroll, { passive: true })
+    stage.addEventListener('scroll', onScroll, { passive: true })
     return () => {
-      target.removeEventListener('scroll', onScroll)
+      stage.removeEventListener('scroll', onScroll)
       if (raf) cancelAnimationFrame(raf)
     }
-  }, [scrollRoot, updateCurrent, updateSelection])
+  }, [paged, stage, updateCurrent, updateSelection])
 
-  // Restore position when the scale changes (zoom / fit-width resize).
+  // Kaydırma: keep the reading position when the scale changes (resize, panel, zoom).
+  const prevScale = useRef<number | null>(null)
   useLayoutEffect(() => {
-    if (!doc) return
-    if (prevScale.current !== null && prevScale.current !== scale) {
-      if (paged) {
-        /* paged mode has no scroll position to keep */
-      } else if (skipAnchorRestore.current) {
+    if (!ready) return
+    if (!paged && prevScale.current !== null && prevScale.current !== scale && stage) {
+      if (skipAnchorRestore.current) {
         skipAnchorRestore.current = false
       } else {
         const { page, frac } = lastAnchor.current
         const el = pageEl(page)
-        if (el && scrollRoot) {
-          const line = scrollRoot.getBoundingClientRect().top + chromeHeight() + 24
-          scrollRoot.scrollBy(0, el.getBoundingClientRect().top + frac * el.getBoundingClientRect().height - line)
+        if (el) {
+          const r = el.getBoundingClientRect()
+          const line = stage.getBoundingClientRect().top + Math.min(stage.clientHeight / 3, 120)
+          stage.scrollBy(0, r.top + frac * r.height - line)
         }
       }
     }
     prevScale.current = scale
-  }, [scale, doc, pageEl, scrollRoot, paged])
+  }, [scale, ready, paged, stage, pageEl])
 
-  // ---- initialPage / remembered page ----
+  // ---- Opening position (Kaydırma scrolls there once sizes are known, then re-aligns once) ----
   const handledInitial = useRef<number | undefined>(undefined)
   useEffect(() => {
-    if (!doc || sizes.length === 0 || !startPage) return
+    if (paged || !ready || !startPage) return
     const key = startPage + (sizesDone ? 0.5 : 0)
     if (handledInitial.current === key) return
-    // First jump as soon as page 1's size is known, re-align once all sizes are known.
-    if (sizesDone && userMoved.current) {
-      handledInitial.current = key
-      return
-    }
     handledInitial.current = key
-    requestAnimationFrame(() => scrollToPage(startPage))
-  }, [doc, sizes.length, sizesDone, startPage, scrollToPage])
+    if (sizesDone && userMoved.current) return
+    const raf = requestAnimationFrame(() => {
+      lastAnchor.current = { page: startPage, frac: 0 }
+      scrollToPageTop(startPage)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [paged, ready, sizesDone, startPage, scrollToPageTop])
 
-  useEffect(() => {
-    handledInitial.current = undefined
-    userMoved.current = false
-  }, [startPage])
+  // ---- Mode switch keeps the page ----
+  const prevMode = useRef(mode)
+  useLayoutEffect(() => {
+    if (prevMode.current === mode || !ready) return
+    prevMode.current = mode
+    userMoved.current = true
+    const page = currentPageRef.current
+    if (mode === 'scroll') {
+      lastAnchor.current = { page, frac: 0 }
+      const raf = requestAnimationFrame(() => scrollToPageTop(page))
+      return () => cancelAnimationFrame(raf)
+    }
+  }, [mode, ready, scrollToPageTop])
 
-  // ---- Remember page + zoom, report progress ----
+  // ---- Remember the page (never the zoom), report progress ----
   useEffect(() => {
     if (!doc) return
-    const t = window.setTimeout(() => saveView(fileId, { page: currentPage, zoom }), 400)
+    const t = window.setTimeout(() => saveView(fileId, { page: currentPage }), 400)
     return () => window.clearTimeout(t)
-  }, [doc, fileId, currentPage, zoom])
+  }, [doc, fileId, currentPage])
 
   useEffect(() => {
     if (!doc || !onPageChange) return
@@ -609,265 +560,158 @@ function PdfViewerInner({
     return () => window.clearTimeout(t)
   }, [doc, currentPage, onPageChange])
 
-  useEffect(() => {
-    setChromeHidden(!!focusMode)
-  }, [focusMode])
-  useEffect(() => {
-    keepChrome.current = searchOpen || pageDraft !== null
-    if (keepChrome.current) setChromeHidden(false)
-  }, [searchOpen, pageDraft])
-  // Opening the note panel / toggling fill mode lands on the matching fit. The first run is the
-  // initial mount, which must keep the zoom restored from the saved view.
-  const prevFit = useRef({ fitKey: !!fitKey, fill: !!fillMode })
-  useEffect(() => {
-    const prev = prevFit.current
-    prevFit.current = { fitKey: !!fitKey, fill: !!fillMode }
-    if ((fitKey && !prev.fitKey) || !!fillMode !== prev.fill) setZoom('fit')
-  }, [fitKey, fillMode])
   const jumpId = jumpRequest?.id
   const jumpPage = jumpRequest?.page
   useEffect(() => {
-    if (jumpId !== undefined && jumpPage && doc) scrollToPage(jumpPage)
-  }, [jumpId, jumpPage, doc, scrollToPage])
+    if (jumpId !== undefined && jumpPage && ready) showPage(jumpPage)
+    // Only a new request jumps (not a mode or size change).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpId, jumpPage, ready])
 
-  // ---- Paged mode: page turns, mode switch ----
-  const currentPageRef = useRef(currentPage)
+  // ---- Zoom (temporary: pinch, double tap, Ctrl +/-/0, Ctrl+wheel) ----
+  const live = useRef({ zoom, paged, fullscreen, turnPage, setBarsShown })
   useEffect(() => {
-    currentPageRef.current = currentPage
-  }, [currentPage])
+    live.current = { zoom, paged, fullscreen, turnPage, setBarsShown }
+  })
 
-  // The saved/requested page may exceed the real page count.
-  useEffect(() => {
-    if (paged && numPages > 0 && currentPage > numPages) setCurrentPage(numPages)
-  }, [paged, numPages, currentPage])
-
-  // In a spread the left page is the current page (progress, saved view, sidebar all follow it).
-  useEffect(() => {
-    if (!spreadOn) return
-    const start = spreadStart(currentPage, numPages)
-    if (start !== currentPage) setCurrentPage(start)
-  }, [spreadOn, currentPage, numPages])
-
-  const goToPage = useCallback(
-    (n: number, dir: -1 | 0 | 1) => {
-      const target = clampPage(n, numPages)
-      if (target === currentPageRef.current) return
+  /** Sets the zoom keeping the point (cx, cy) on screen where it was. */
+  const commitZoom = useCallback(
+    (next: number, cx: number, cy: number) => {
+      const pages = pagesRef.current
+      const st = stageRef.current
+      const z = clampZoom(next)
+      const prev = live.current.zoom
+      if (!pages || !st || Math.abs(z - prev) < 0.005) return
+      const before = pages.getBoundingClientRect()
+      const ox = cx - before.left
+      const oy = cy - before.top
+      if (!live.current.paged) skipAnchorRestore.current = true
+      flushSync(() => setZoom(z))
+      live.current.zoom = z
       userMoved.current = true
-      window.getSelection()?.removeAllRanges()
-      setPending(null)
-      setTurnDir(dir)
-      setCurrentPage(target)
-      stageRef.current?.scrollTo(0, 0)
+      const after = pages.getBoundingClientRect()
+      if (z <= 1.001 && live.current.paged) st.scrollTo(0, 0)
+      else st.scrollBy(z <= 1.001 ? 0 : after.left + ox * (z / prev) - cx, after.top + oy * (z / prev) - cy)
     },
-    [numPages],
-  )
-  const turnPage = useCallback(
-    (delta: -1 | 1) => {
-      const cur = currentPageRef.current
-      goToPage(spreadOnRef.current ? turnSpread(cur, delta, numPages) : cur + delta, delta)
-    },
-    [goToPage, numPages],
+    [],
   )
 
-  const prevPaged = useRef(paged)
-  useLayoutEffect(() => {
-    if (prevPaged.current === paged) return
-    prevPaged.current = paged
-    if (!doc) return
-    userMoved.current = true
-    const page = currentPageRef.current
-    if (paged) {
-      setTurnDir(0)
-    } else {
-      lastAnchor.current = { page, frac: 0 }
-      const raf = requestAnimationFrame(() => scrollToPage(page))
-      return () => cancelAnimationFrame(raf)
-    }
-  }, [paged, doc, scrollToPage])
-
-  const toggleSpread = () => {
-    const next = !spreadPref
-    setSpreadPref(next)
-    try {
-      localStorage.setItem(SPREAD_KEY, next ? '1' : '0')
-    } catch {
-      /* ignore */
-    }
+  const zoomAtCentre = (next: number) => {
+    const st = stageRef.current
+    if (!st) return
+    const r = st.getBoundingClientRect()
+    commitZoom(next, r.left + r.width / 2, r.top + r.height / 2)
   }
 
-  const togglePaged = () => {
-    const next = !paged
-    setPaged(next)
-    writeFlag(PAGED_KEY, next)
-    setChromeHidden(!!focusMode)
-  }
-
-  // Swipe (touch / pen) on the page stage; never while text is selected or a second finger is down.
-  const swipe = useRef<{ id: number; x: number; y: number; t: number; bad: boolean } | null>(null)
-  const hasSelection = () => window.getSelection()?.isCollapsed === false
-  const onStageDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse') return
-    if (swipe.current) {
-      swipe.current.bad = true
-      return
-    }
-    swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), bad: hasSelection() }
-  }
-  const onStageUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const s = swipe.current
-    if (!s || s.id !== e.pointerId) return
-    swipe.current = null
-    if (e.type !== 'pointerup') return
-    const dir = classifySwipe({
-      dx: e.clientX - s.x,
-      dy: e.clientY - s.y,
-      dt: performance.now() - s.t,
-      hasSelection: s.bad || hasSelection(),
-      zoomed: scale > fitScale * 1.02,
-      multiTouch: false,
-    })
-    if (dir) turnPage(dir)
-  }
-
-  // ---- Zoom (buttons, pinch, double tap, ctrl+wheel) ----
-  const setZoomMode = (next: ZoomMode) => {
-    setZoom(typeof next === 'number' ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, next)) : next)
-  }
-  const zoomBy = (dir: 1 | -1) => {
-    const cur = scale
-    const next =
-      dir > 0
-        ? (ZOOM_STEPS.find((s) => s > cur + 0.01) ?? MAX_SCALE)
-        : ([...ZOOM_STEPS].reverse().find((s) => s < cur - 0.01) ?? MIN_SCALE)
-    setZoomMode(next)
-  }
-
-  const gestureRef = useRef<{ startScale: number; raw: number; ratio: number; ox: number; oy: number; cx: number; cy: number } | null>(null)
-
+  // ---- Touch / pen / mouse on the page area: swipe, edge taps, centre tap, double tap, pinch ----
   useEffect(() => {
     const pages = pagesRef.current
-    if (!pages || !doc) return
+    if (!stage || !pages || !ready) return
 
-    const begin = (clientX: number, clientY: number) => {
+    // Live preview while pinching: a CSS transform, committed as a real re-render at the end.
+    let preview: { cx: number; cy: number; ratio: number; raw: number } | null = null
+    const beginPreview = (cx: number, cy: number) => {
       const r = pages.getBoundingClientRect()
-      gestureRef.current = { startScale: scaleRef.current, raw: 1, ratio: 1, ox: clientX - r.left, oy: clientY - r.top, cx: clientX, cy: clientY }
-    }
-    const update = (raw: number) => {
-      const g = gestureRef.current
-      if (!g) return
-      g.raw = raw
-      g.ratio = clampRatio(g.startScale, raw, MIN_SCALE, MAX_SCALE)
-      pages.style.transformOrigin = `${g.ox}px ${g.oy}px`
-      pages.style.transform = `scale(${g.ratio})`
+      preview = { cx, cy, ratio: 1, raw: 1 }
+      pages.style.transformOrigin = `${cx - r.left}px ${cy - r.top}px`
       pages.style.willChange = 'transform'
     }
-    const end = () => {
-      const g = gestureRef.current
-      gestureRef.current = null
+    const updatePreview = (raw: number) => {
+      if (!preview) return
+      preview.raw = raw
+      preview.ratio = clampZoom(live.current.zoom * raw) / live.current.zoom
+      pages.style.transform = `scale(${preview.ratio})`
+    }
+    const endPreview = () => {
+      const p = preview
+      preview = null
       pages.style.transform = ''
       pages.style.transformOrigin = ''
       pages.style.willChange = ''
-      if (!g || Math.abs(g.ratio - 1) < 0.01) return
-      if (!paged) skipAnchorRestore.current = true
-      flushSync(() => setZoom(g.startScale * g.ratio))
-      // Keep the pinch point under the fingers: compare where it landed with where it was.
-      const after = pages.getBoundingClientRect()
-      const dx = after.left + g.ox * g.ratio - g.cx
-      const dy = after.top + g.oy * g.ratio - g.cy
-      const scroller = paged ? stageRef.current : scrollRoot
-      if (scroller) {
-        scroller.scrollLeft += dx
-        scroller.scrollTop += dy
-      } else {
-        window.scrollBy(dx, dy)
-      }
-      userMoved.current = true
+      if (p && Math.abs(p.ratio - 1) > 0.01) commitZoom(live.current.zoom * p.ratio, p.cx, p.cy)
     }
 
-    // Safari (iPad/iPhone/macOS trackpad): gesture events carry the pinch scale.
-    const hasGestureEvents = 'ongesturestart' in window
-    const onGestureStart = (e: Event) => {
-      e.preventDefault()
-      const g = e as unknown as { clientX?: number; clientY?: number }
-      const r = pages.getBoundingClientRect()
-      begin(g.clientX ?? r.left + r.width / 2, g.clientY ?? r.top + window.innerHeight / 2)
-    }
-    const onGestureChange = (e: Event) => {
-      e.preventDefault()
-      update((e as unknown as { scale: number }).scale)
-    }
-    const onGestureEnd = (e: Event) => {
-      e.preventDefault()
-      end()
-    }
-
-    // Everyone else: two touch pointers.
     const pointers = new Map<number, Point>()
-    const downAt = new Map<number, Tap>()
-    let startDist = 0
-    let pinching = false
+    let gesture: { id: number; x: number; y: number; t: number; type: string; bad: boolean } | null = null
+    let pinchStart = 0
     let lastTap: Tap | null = null
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.pointerType !== 'touch') return
+    let singleTimer: number | undefined
+    const hasSelection = () => window.getSelection()?.isCollapsed === false
+
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
-      downAt.set(e.pointerId, { t: performance.now(), x: e.clientX, y: e.clientY })
-      if (!hasGestureEvents && pointers.size === 2 && !pinching) {
+      if (pointers.size === 1) {
+        gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), type: e.pointerType, bad: hasSelection() }
+        return
+      }
+      if (gesture) gesture.bad = true
+      if (pointers.size === 2 && e.pointerType === 'touch' && !preview) {
         const [a, b] = Array.from(pointers.values())
-        startDist = distance(a, b)
+        pinchStart = distance(a, b)
         const m = midpoint(a, b)
-        begin(m.x, m.y)
-        pinching = true
+        beginPreview(m.x, m.y)
       }
     }
-    const onPointerMove = (e: PointerEvent) => {
+    const onMove = (e: PointerEvent) => {
       if (!pointers.has(e.pointerId)) return
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
-      if (pinching && pointers.size >= 2) {
+      if (preview && pointers.size >= 2) {
         const [a, b] = Array.from(pointers.values())
-        update(pinchRatio(startDist, distance(a, b)))
+        updatePreview(pinchRatio(pinchStart, distance(a, b)))
       }
     }
-    const onPointerUp = (e: PointerEvent) => {
+    const onUp = (e: PointerEvent) => {
       if (!pointers.has(e.pointerId)) return
       pointers.delete(e.pointerId)
-      const down = downAt.get(e.pointerId)
-      downAt.delete(e.pointerId)
-      if (pinching) {
-        if (pointers.size < 2) {
-          pinching = false
-          end()
+      if (preview) {
+        if (pointers.size < 2) endPreview()
+        lastTap = null
+        gesture = null
+        return
+      }
+      const g = gesture
+      if (!g || g.id !== e.pointerId) return
+      gesture = null
+      if (e.type !== 'pointerup' || g.bad) return
+      const dx = e.clientX - g.x
+      const dy = e.clientY - g.y
+      const dt = performance.now() - g.t
+      const L = live.current
+      if (g.type !== 'mouse' && L.paged) {
+        const dir = classifySwipe({ dx, dy, dt, hasSelection: hasSelection(), zoomed: L.zoom > 1.01, multiTouch: false })
+        if (dir) {
+          lastTap = null
+          L.turnPage(dir)
+          return
         }
+      }
+      // Taps only: short, still, not on a control, never while text is selected.
+      if (g.type === 'mouse' || Math.hypot(dx, dy) > 10 || dt > 350 || hasSelection()) return
+      if ((e.target as Element | null)?.closest('button, a, input, select, textarea')) return
+      const r = stage.getBoundingClientRect()
+      const zone = edgeZone(e.clientX, r.left, r.width, EDGE)
+      if (zone && L.zoom <= 1.01) {
         lastTap = null
+        window.clearTimeout(singleTimer)
+        if (L.paged) L.turnPage(zone)
+        else stage.scrollBy({ top: zone * stage.clientHeight * 0.85, behavior: 'smooth' })
         return
       }
-      // Double tap on blank page area toggles fit-width / 150%.
-      if (e.type !== 'pointerup' || !down || pointers.size > 0) return
       const tap: Tap = { t: performance.now(), x: e.clientX, y: e.clientY }
-      const moved = Math.hypot(tap.x - down.x, tap.y - down.y)
-      if (moved > 10 || tap.t - down.t > 300) {
-        lastTap = null
-        return
-      }
-      if ((e.target as Element | null)?.closest('[data-text-layer] span')) {
-        lastTap = null
-        return
-      }
       if (isDoubleTap(lastTap, tap)) {
         lastTap = null
-        const target = doubleTapTarget(scaleRef.current, fitScaleRef.current)
-        if (target === 'fit') {
-          setZoom('fit')
-        } else {
-          begin(tap.x, tap.y)
-          const g = gestureRef.current
-          if (g) {
-            g.ratio = clampRatio(g.startScale, target / g.startScale, MIN_SCALE, MAX_SCALE)
-            end()
-          }
-        }
-      } else {
-        lastTap = tap
+        window.clearTimeout(singleTimer)
+        commitZoom(L.zoom > 1.01 ? 1 : DOUBLE_TAP_ZOOM, tap.x, tap.y)
+        return
       }
+      lastTap = tap
+      window.clearTimeout(singleTimer)
+      // A single centre tap shows / hides the bars, in full screen only.
+      singleTimer = window.setTimeout(() => {
+        lastTap = null
+        if (live.current.fullscreen) live.current.setBarsShown((s) => !s)
+      }, 300)
     }
 
     // Trackpad pinch on desktop arrives as ctrl+wheel.
@@ -875,48 +719,30 @@ function PdfViewerInner({
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return
       e.preventDefault()
-      if (!gestureRef.current) begin(e.clientX, e.clientY)
-      update((gestureRef.current?.raw ?? 1) * wheelZoomRatio(e.deltaY, e.deltaMode))
+      if (!preview) beginPreview(e.clientX, e.clientY)
+      updatePreview((preview?.raw ?? 1) * wheelZoomRatio(e.deltaY, e.deltaMode))
       window.clearTimeout(wheelTimer)
-      wheelTimer = window.setTimeout(end, 160)
+      wheelTimer = window.setTimeout(endPreview, 160)
     }
 
-    pages.addEventListener('wheel', onWheel, { passive: false })
-    pages.addEventListener('pointerdown', onPointerDown)
-    pages.addEventListener('pointermove', onPointerMove)
-    pages.addEventListener('pointerup', onPointerUp)
-    pages.addEventListener('pointercancel', onPointerUp)
-    if (hasGestureEvents) {
-      pages.addEventListener('gesturestart', onGestureStart)
-      pages.addEventListener('gesturechange', onGestureChange)
-      pages.addEventListener('gestureend', onGestureEnd)
-    }
+    stage.addEventListener('pointerdown', onDown)
+    stage.addEventListener('pointermove', onMove)
+    stage.addEventListener('pointerup', onUp)
+    stage.addEventListener('pointercancel', onUp)
+    stage.addEventListener('wheel', onWheel, { passive: false })
     return () => {
+      window.clearTimeout(singleTimer)
       window.clearTimeout(wheelTimer)
-      pages.removeEventListener('wheel', onWheel)
-      pages.removeEventListener('pointerdown', onPointerDown)
-      pages.removeEventListener('pointermove', onPointerMove)
-      pages.removeEventListener('pointerup', onPointerUp)
-      pages.removeEventListener('pointercancel', onPointerUp)
-      if (hasGestureEvents) {
-        pages.removeEventListener('gesturestart', onGestureStart)
-        pages.removeEventListener('gesturechange', onGestureChange)
-        pages.removeEventListener('gestureend', onGestureEnd)
-      }
-      gestureRef.current = null
+      stage.removeEventListener('pointerdown', onDown)
+      stage.removeEventListener('pointermove', onMove)
+      stage.removeEventListener('pointerup', onUp)
+      stage.removeEventListener('pointercancel', onUp)
+      stage.removeEventListener('wheel', onWheel)
+      pages.style.transform = ''
     }
-  }, [doc, scrollRoot, paged])
+  }, [stage, ready, commitZoom])
 
   // ---- Highlights ----
-  const pickColor = (c: string) => {
-    setColor(c)
-    try {
-      localStorage.setItem(COLOR_KEY, c)
-    } catch {
-      /* ignore */
-    }
-  }
-
   const createFrom = useCallback(
     (sel: PendingSelection, c: string, comment?: string) => {
       for (const part of sel.parts) {
@@ -935,7 +761,8 @@ function PdfViewerInner({
 
   const createHighlight = (c: string) => {
     if (!pending) return
-    pickColor(c)
+    setColor(c)
+    writeKey(COLOR_KEY, c)
     createFrom(pending, c)
   }
 
@@ -954,7 +781,7 @@ function PdfViewerInner({
     createFrom(sel, color, text.trim() || undefined)
   }
 
-  // "Vurgulama modu": a stable selection becomes a highlight right away (no bar to fight iOS callout).
+  // "Vurgulama modu": a stable selection becomes a highlight right away.
   useEffect(() => {
     if (!highlightMode || !pending) return
     const t = window.setTimeout(() => {
@@ -964,124 +791,11 @@ function PdfViewerInner({
     return () => window.clearTimeout(t)
   }, [highlightMode, pending, color, createFrom])
 
-  const toggleHighlightMode = () => {
-    const next = !highlightMode
-    setHighlightMode(next)
-    writeFlag(HLMODE_KEY, next)
-    if (next) toast.info('Vurgulama modu açık: seçtiğiniz metin otomatik vurgulanır.')
-  }
-
-  const toggleNight = () => {
-    const next = !night
-    setNight(next)
-    writeFlag(NIGHT_KEY, next)
-  }
-
-  // ---- Sidebar ----
-  const updateSidebar = (patch: Partial<{ open: boolean; tab: SidebarTab }>) => {
-    setSidebar((s) => {
-      const next = { ...s, ...patch }
-      try {
-        localStorage.setItem(SIDEBAR_KEY, JSON.stringify(next))
-      } catch {
-        /* ignore */
-      }
-      return next
-    })
-  }
-
-  const jumpTo = (page: number) => {
-    scrollToPage(page)
-    if (window.matchMedia('(max-width: 720px)').matches) updateSidebar({ open: false })
-  }
-
-  // ---- Search ----
-  const openSearch = () => {
-    setSearchOpen(true)
-    window.setTimeout(() => {
-      searchInputRef.current?.focus()
-      searchInputRef.current?.select()
-    }, 0)
-  }
-  const closeSearch = () => {
-    setSearchOpen(false)
-    rootRef.current?.focus()
-  }
-
-  const activePage = search.active?.page
-  useEffect(() => {
-    if (searchOpen && activePage) scrollToPage(activePage)
-  }, [searchOpen, activePage, search.serial, scrollToPage])
-
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
-      e.preventDefault()
-      openSearch()
-      return
-    }
-    const t = e.target as HTMLElement
-    if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA') return
-    if (paged && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'PageDown' || e.key === 'PageUp' || ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && scale <= fitScale * 1.02))) {
-      e.preventDefault()
-      turnPage(e.key === 'PageDown' || e.key === 'ArrowRight' ? 1 : -1)
-    } else if (e.key === 'PageDown') {
-      e.preventDefault()
-      scrollToPage(currentPage + 1)
-    } else if (e.key === 'PageUp') {
-      e.preventDefault()
-      scrollToPage(currentPage - 1)
-    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.ctrlKey && !e.metaKey && !e.altKey && scale <= fitScale * 1.02) {
-      e.preventDefault()
-      scrollToPage(currentPage + (e.key === 'ArrowRight' ? 1 : -1))
-    } else if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
-      e.preventDefault()
-      zoomBy(1)
-    } else if ((e.ctrlKey || e.metaKey) && (e.key === '-' || e.key === '_')) {
-      e.preventDefault()
-      zoomBy(-1)
-    } else if (e.key === 'Escape' && searchOpen) {
-      closeSearch()
-    }
-  }
-
-  const onTapDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    tapStart.current = { x: e.clientX, y: e.clientY, t: Date.now() }
-  }
-  // Touch/pen taps: top edge reveals the toolbar, left/right edges turn pages (continuous scroll: one viewport).
-  const onTapUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const s = tapStart.current
-    tapStart.current = null
-    if (!s || e.pointerType === 'mouse') return
-    if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10 || Date.now() - s.t > 450) return
-    if (window.getSelection()?.isCollapsed === false) return
-    const t = e.target as HTMLElement
-    if (t.closest('button, a, input, select, textarea, aside, [role="toolbar"], [role="search"]')) return
-    // A short, still tap on text is not a selection gesture: in paged mode it may turn the page.
-    if (!paged && t.closest('[data-text-layer] span')) return
-    const r = (scrollRoot ?? document.documentElement).getBoundingClientRect()
-    if (e.clientY - r.top < 64) {
-      setChromeHidden(false)
-      return
-    }
-    if (paged) {
-      const sr = stageRef.current?.getBoundingClientRect() ?? r
-      const z = edgeZone(e.clientX, sr.left, sr.width)
-      if (z) turnPage(z)
-      return
-    }
-    const edge = Math.max(44, r.width * 0.1)
-    const dir = e.clientX - r.left < edge ? -1 : r.right - e.clientX < edge ? 1 : 0
-    if (!dir || !scrollRoot) return
-    programmaticUntil.current = Date.now() + 900
-    scrollRoot.scrollBy({ top: dir * scrollRoot.clientHeight * 0.9, behavior: 'smooth' })
-  }
-
   const selectionText = () => (pending ? pending.parts.map((p) => p.text.trim()).join(' ') : '')
   const quoteSelection = () => {
     if (!pending || !onQuote) return
     onQuote(pending.parts[0].page, selectionText())
-    window.getSelection()?.removeAllRanges()
-    setPending(null)
+    clearSelection()
     toast.success('Nota eklendi')
   }
   const copySelection = () => {
@@ -1091,16 +805,136 @@ function PdfViewerInner({
       () => toast.success('Kopyalandı'),
       () => toast.error('Kopyalanamadı'),
     )
-    window.getSelection()?.removeAllRanges()
-    setPending(null)
+    clearSelection()
   }
 
-  const commitPageDraft = () => {
-    if (pageDraft !== null) {
-      const n = parseInt(pageDraft, 10)
-      if (Number.isFinite(n)) scrollToPage(n)
+  // ---- View options ----
+  const changeMode = (next: ReadMode) => {
+    if (next === mode) return
+    writeKey(MODE_KEY, next)
+    setZoom(1)
+    setTurnDir(0)
+    setMode(next)
+  }
+  const changeSpread = (on: boolean) => {
+    setSpreadPref(on)
+    writeKey(SPREAD_KEY, on ? '1' : '0')
+  }
+  const changeNight = (on: boolean) => {
+    setNight(on)
+    writeKey(NIGHT_KEY, on ? '1' : '0')
+  }
+  const changeHighlightMode = (on: boolean) => {
+    setHighlightMode(on)
+    writeKey(HLMODE_KEY, on ? '1' : '0')
+    if (on) toast.info('Vurgulama modu açık: seçtiğiniz metin otomatik vurgulanır.')
+  }
+
+  // Popover: closes on a tap elsewhere or Esc.
+  useEffect(() => {
+    if (!viewMenu) return
+    const close = (e: Event) => {
+      if ((e.target as HTMLElement | null)?.closest('[data-reader-menu]')) return
+      setViewMenu(false)
     }
-    setPageDraft(null)
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [viewMenu])
+
+  // ---- Contents sheet ----
+  const changeSheetTab = (tab: SidebarTab) => {
+    setSheetTab(tab)
+    writeKey(SHEET_KEY, tab)
+  }
+  const jumpFromSheet = (page: number) => {
+    setSheetOpen(false)
+    showPage(page)
+  }
+
+  // ---- Search ----
+  const openSearch = () => {
+    setSearchOpen(true)
+    setViewMenu(false)
+    if (fullscreen) setBarsShown(true)
+    window.setTimeout(() => {
+      searchInputRef.current?.focus()
+      searchInputRef.current?.select()
+    }, 0)
+  }
+  const closeSearch = () => {
+    setSearchOpen(false)
+    rootRef.current?.focus({ preventScroll: true })
+  }
+
+  const activePage = search.active?.page
+  useEffect(() => {
+    if (searchOpen && activePage) showPage(activePage)
+    // Follow the active match only (not mode/size changes).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchOpen, activePage, search.serial])
+
+  // ---- Keyboard ----
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const mod = e.ctrlKey || e.metaKey
+    if (mod && e.key.toLowerCase() === 'f') {
+      e.preventDefault()
+      openSearch()
+      return
+    }
+    if (e.key === 'Escape') {
+      if (viewMenu || sheetOpen || searchOpen || zoomed) {
+        e.preventDefault()
+        e.stopPropagation()
+        if (viewMenu) setViewMenu(false)
+        else if (sheetOpen) setSheetOpen(false)
+        else if (searchOpen) closeSearch()
+        else zoomAtCentre(1)
+      }
+      return
+    }
+    const t = e.target as HTMLElement
+    if (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return
+    if (mod && (e.key === '=' || e.key === '+')) {
+      e.preventDefault()
+      zoomAtCentre(zoom * 1.25)
+      return
+    }
+    if (mod && (e.key === '-' || e.key === '_')) {
+      e.preventDefault()
+      zoomAtCentre(zoom / 1.25)
+      return
+    }
+    if (mod && e.key === '0') {
+      e.preventDefault()
+      zoomAtCentre(1)
+      return
+    }
+    if (mod || e.altKey || !ready) return
+    const next = e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)
+    const prev = e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)
+    if (paged) {
+      // Arrow keys pan a zoomed page instead of turning it.
+      if (next || prev || (!zoomed && (e.key === 'ArrowRight' || e.key === 'ArrowLeft'))) {
+        e.preventDefault()
+        turnPage(next || e.key === 'ArrowRight' ? 1 : -1)
+      }
+      return
+    }
+    const st = stageRef.current
+    if (!st) return
+    if (next || prev) {
+      e.preventDefault()
+      st.scrollBy({ top: (next ? 1 : -1) * st.clientHeight * 0.85, behavior: 'smooth' })
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      st.scrollBy({ top: e.key === 'ArrowDown' ? 64 : -64 })
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault()
+      turnPage(e.key === 'ArrowRight' ? 1 : -1)
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault()
+      scrollToPageTop(e.key === 'Home' ? 1 : numPages)
+    }
   }
 
   const byPage = useMemo(() => {
@@ -1115,375 +949,213 @@ function PdfViewerInner({
     return map
   }, [highlights])
 
-  const zoomValue = zoom === 'fit' ? 'fit' : ZOOM_STEPS.includes(zoom) ? String(zoom) : 'custom'
-  const defaultSize = sizes[0] ?? { w: 595, h: 842 }
   const searchQuery = searchOpen ? search.query : ''
   const scanned = indexInfo.status?.scannedLikely === true
+  const searchNote = scanned
+    ? 'Bu PDF taranmış görünüyor; içinde arama yapılamaz.'
+    : indexInfo.progress
+      ? `Metin dizinleniyor: ${indexInfo.progress[0]} / ${indexInfo.progress[1]}`
+      : null
+  const label = numPages === 0 ? '– / –' : spreadOn ? spreadLabel(shownPages, numPages) : `${currentPage} / ${numPages}`
+  const lastShown = shownPages[shownPages.length - 1] ?? currentPage
+
+  const renderPage = (p: number, eager: boolean) => {
+    const size = sizes[p - 1] ?? curSize
+    return (
+      <PdfPageView
+        key={p}
+        doc={doc!}
+        pageNumber={p}
+        baseWidth={size.w}
+        baseHeight={size.h}
+        scale={scale}
+        scrollRoot={stage}
+        eager={eager}
+        highlights={byPage.get(p) ?? EMPTY_NOTES}
+        onHighlightClick={onHighlightClick}
+        searchQuery={searchQuery}
+        activeMatch={search.active?.page === p ? search.active.index : -1}
+        activeSerial={search.serial}
+      />
+    )
+  }
 
   return (
     <div
       ref={rootRef}
       className={styles.root}
-      data-focus={focusMode ? '' : undefined}
+      data-theme={night ? 'dark' : undefined}
+      data-fullscreen={fullscreen ? '' : undefined}
+      data-bars={barsShown ? 'shown' : 'hidden'}
+      data-mode={mode}
+      data-current-page={currentPage}
       tabIndex={0}
+      aria-label="PDF okuyucu"
       onKeyDown={onKeyDown}
-      onPointerDown={(e) => {
+      onPointerDown={() => {
         userMoved.current = true
         if (!interacted) setInteracted(true)
-        onTapDown(e)
       }}
-      onPointerUp={onTapUp}
-      data-compact={compact ? '' : undefined}
       onWheel={() => {
         userMoved.current = true
       }}
-      onTouchStart={() => {
-        userMoved.current = true
-      }}
     >
-      <div
-        ref={chromeRef}
-        className={`${styles.chrome} ${chromeHidden ? styles.chromeHidden : ''}`}
-        onPointerDown={() => paged && setChromeTick((n) => n + 1)}
-      >
-        <div className={styles.toolbar} role="toolbar" aria-label="PDF araç çubuğu">
+      <header className={styles.top} inert={!barsShown || undefined}>
+        <div className={styles.topBar} role="toolbar" aria-label="PDF araç çubuğu">
           {leading}
-          <IconButton
-            label={sidebar.open ? 'Kenar çubuğunu gizle' : 'Sayfalar, içindekiler ve vurgular'}
-            icon={<Icon icon={SidebarIcon} />}
-            pressed={sidebar.open}
-            disabled={!doc}
-            onClick={() => updateSidebar({ open: !sidebar.open })}
-          />
-          <div className={styles.group}>
-            <span className={styles.muted}>s.</span>
-            <input
-              className={styles.pageInput}
-              type="text"
-              inputMode="numeric"
-              aria-label="Sayfa numarası"
+          <h1 className={styles.title} title={title}>
+            {title}
+          </h1>
+          <div className={styles.actions}>
+            <IconButton
+              label="Ara"
+              icon={<Icon icon={SearchIcon} />}
+              pressed={searchOpen}
               disabled={!doc}
-              value={pageDraft ?? String(currentPage)}
-              onChange={(e) => setPageDraft(e.target.value.replace(/\D/g, ''))}
-              onFocus={(e) => e.target.select()}
-              onBlur={commitPageDraft}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  commitPageDraft()
-                  e.currentTarget.blur()
-                } else if (e.key === 'Escape') {
-                  setPageDraft(null)
-                  e.currentTarget.blur()
-                }
+              onClick={() => (searchOpen ? closeSearch() : openSearch())}
+            />
+            <IconButton
+              label="İçindekiler"
+              icon={<Icon icon={ContentsIcon} />}
+              pressed={sheetOpen}
+              disabled={!doc}
+              onClick={() => {
+                setViewMenu(false)
+                setSheetOpen((o) => !o)
               }}
             />
-            <span className={styles.muted}>/ {numPages || '–'}</span>
-          </div>
-          <div className={styles.spacer} />
-          <IconButton
-            label="PDF içinde ara (Ctrl F)"
-            icon={<Icon icon={SearchIcon} />}
-            pressed={searchOpen}
-            disabled={!doc}
-            onClick={() => (searchOpen ? closeSearch() : openSearch())}
-          />
-          <IconButton
-            label={paged ? 'Kaydırarak oku' : 'Sayfa sayfa oku'}
-            icon={<Icon icon={BookOpenIcon} />}
-            pressed={paged}
-            disabled={!doc}
-            onClick={togglePaged}
-          />
-          {trailing}
-          {onTogglePanel && (
-            <button type="button" className={styles.barBtn} aria-pressed={!!panelOpen} onClick={onTogglePanel} aria-label="Not paneli" title="Not paneli (N)">
-              <Icon icon={NotePanelIcon} size={17} />
-              <span className={styles.barLabel}>Not paneli</span>
-            </button>
-          )}
-          {onToggleFill && (
-            <button type="button" className={styles.barIcon} aria-pressed={!!fillMode} onClick={onToggleFill} aria-label="Ekranı doldur" title={fillMode ? 'Eski haline döndür' : 'Ekranı doldur'}>
-              <Icon icon={FillIcon} size={18} />
-            </button>
-          )}
-          {onToggleFocus && (
-            <button type="button" className={styles.barIcon} aria-pressed={!!focusMode} onClick={onToggleFocus} aria-label="Odak" title="Odak: yalnızca sayfa (Esc ile çık)">
-              <Icon icon={FocusIcon} size={18} />
-            </button>
-          )}
-          <div className={styles.menuWrap} data-pdf-menu>
-            <IconButton
-              label="Diğer seçenekler"
-              icon={<Icon icon={MoreIcon} />}
-              pressed={menuOpen}
-              onClick={() => setMenuOpen((o) => !o)}
-            />
-            <div className={styles.menu} hidden={!menuOpen} role="group" aria-label="Diğer seçenekler">
-              <div className={styles.menuRow}>
-                <IconButton
-                  label="Uzaklaştır (Ctrl −)"
-                  icon={<Icon icon={MinusIcon} />}
-                  disabled={!doc || scale <= MIN_SCALE + 0.01}
-                  onClick={() => zoomBy(-1)}
+            {onTogglePanel && (
+              <IconButton label="Not paneli" icon={<Icon icon={NotePanelIcon} />} pressed={!!panelOpen} onClick={onTogglePanel} />
+            )}
+            {onToggleFullscreen && (
+              <IconButton
+                label={fullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
+                icon={<Icon icon={fullscreen ? FullscreenExitIcon : FullscreenIcon} />}
+                pressed={fullscreen}
+                onClick={onToggleFullscreen}
+              />
+            )}
+            <span className={styles.menuAnchor} data-reader-menu="">
+              <IconButton
+                label="Görünüm"
+                icon={<Icon icon={ViewOptionsIcon} />}
+                pressed={viewMenu}
+                aria-expanded={viewMenu}
+                onClick={() => setViewMenu((o) => !o)}
+              />
+              {viewMenu && (
+                <ReaderViewMenu
+                  mode={mode}
+                  onMode={changeMode}
+                  spread={spreadPref}
+                  spreadAvailable={spreadAvailable}
+                  onSpread={changeSpread}
+                  night={night}
+                  onNight={changeNight}
+                  highlightMode={highlightMode}
+                  onHighlightMode={changeHighlightMode}
+                  extra={menuExtra}
                 />
-                <select
-                  className={styles.zoomSelect}
-                  aria-label="Yakınlaştırma"
-                  disabled={!doc}
-                  value={zoomValue}
-                  onChange={(e) => setZoomMode(e.target.value === 'fit' ? 'fit' : Number(e.target.value))}
-                >
-                  <option value="fit">{fillMode ? 'Ekranı doldur' : 'Sayfaya sığdır'} ({Math.round(fitScale * 100)}%)</option>
-                  {ZOOM_STEPS.map((z) => (
-                    <option key={z} value={z}>
-                      {Math.round(z * 100)}%
-                    </option>
-                  ))}
-                  {zoomValue === 'custom' && <option value="custom">{Math.round(scale * 100)}%</option>}
-                </select>
-                <IconButton
-                  label="Yakınlaştır (Ctrl +)"
-                  icon={<Icon icon={PlusIcon} />}
-                  disabled={!doc || scale >= MAX_SCALE - 0.01}
-                  onClick={() => zoomBy(1)}
-                />
-              </div>
-              <button type="button" className={styles.menuItem} aria-pressed={night} onClick={toggleNight}>
-                <Icon icon={NightIcon} size={18} /> Gece okuma {night ? '(açık)' : ''}
-              </button>
-              <button type="button" className={styles.menuItem} aria-pressed={highlightMode} onClick={toggleHighlightMode}>
-                <Icon icon={HighlightModeIcon} size={18} /> Vurgulama modu {highlightMode ? '(açık)' : ''}
-              </button>
-              {paged && spreadAvailable && (
-                <button type="button" className={styles.menuItem} aria-pressed={spreadPref} onClick={toggleSpread}>
-                  <Icon icon={BookOpenIcon} size={18} /> Çift sayfa {spreadPref ? '(açık)' : ''}
-                </button>
               )}
-              {menuExtra && <div className={styles.menuRow}>{menuExtra}</div>}
-              <ul className={styles.legend} aria-label="Vurgu renkleri">
-                {HIGHLIGHT_COLORS.map((c) => (
-                  <li key={c.color}>
-                    <span className={styles.legendDot} style={{ background: c.color }} />
-                    {c.meaning}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            </span>
           </div>
         </div>
-        {searchOpen && (
-          <div className={styles.searchBar} role="search">
-            <input
-              ref={searchInputRef}
-              className={styles.searchInput}
-              type="search"
-              aria-label="PDF içinde ara"
-              placeholder="PDF içinde ara…"
-              value={search.query}
-              onChange={(e) => search.setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  if (e.shiftKey) search.prev()
-                  else search.next()
-                } else if (e.key === 'Escape') {
-                  e.preventDefault()
-                  closeSearch()
-                }
-              }}
-            />
-            <span className={styles.searchCount} aria-live="polite">
-              {search.query.trim()
-                ? search.searching && search.total === 0
-                  ? 'Aranıyor…'
-                  : search.total > 0
-                    ? `${search.index + 1} / ${search.total}`
-                    : 'Sonuç yok'
-                : ''}
-            </span>
-            <IconButton
-              label="Önceki sonuç (Shift Enter)"
-              icon={<Icon icon={ChevronUpIcon} />}
-              disabled={search.total === 0}
-              onClick={search.prev}
-            />
-            <IconButton
-              label="Sonraki sonuç (Enter)"
-              icon={<Icon icon={ChevronDownIcon} />}
-              disabled={search.total === 0}
-              onClick={search.next}
-            />
-            <IconButton label="Aramayı kapat (Esc)" icon={<Icon icon={CloseIcon} />} onClick={closeSearch} />
-            {(scanned || indexInfo.progress) && (
-              <p className={styles.searchNote} role="status">
-                {scanned
-                  ? 'Bu PDF taranmış görünüyor; içinde arama yapılamaz.'
-                  : `Metin dizinleniyor: ${indexInfo.progress?.[0]} / ${indexInfo.progress?.[1]}`}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
+        {searchOpen && <ReaderSearchBar search={search} inputRef={searchInputRef} onClose={closeSearch} note={searchNote} />}
+      </header>
 
-      <div className={styles.body}>
-        {sidebar.open && doc && (
-          <>
-            <button
-              type="button"
-              className={styles.backdrop}
-              aria-label="Kenar çubuğunu kapat"
-              onClick={() => updateSidebar({ open: false })}
-            />
-            <aside className={styles.sidebarWrap} aria-label="PDF kenar çubuğu">
-              <PdfSidebar
-                doc={doc}
-                numPages={numPages}
-                sizes={sizes}
-                currentPage={currentPage}
-                highlights={highlights}
-                tab={sidebar.tab}
-                onTabChange={(tab) => updateSidebar({ tab })}
-                onJump={jumpTo}
-                onOpenNote={onHighlightClick}
-              />
-            </aside>
-          </>
-        )}
-        <div ref={viewRef} className={styles.view}>
-          {error ? (
-            <div className={`${styles.status} ${styles.statusError}`} role="alert">
-              {error}
-            </div>
-          ) : !doc ? (
-            <div className={styles.status}>PDF yükleniyor…</div>
-          ) : paged ? (
-            <div
-              ref={stageRef}
-              className={styles.pagedStage}
-              data-paged-stage=""
-              data-spread={spreadOn ? '' : undefined}
-              data-zoomed={scale > fitScale * 1.02 ? '' : undefined}
-              onPointerDown={onStageDown}
-              onPointerUp={onStageUp}
-              onPointerCancel={onStageUp}
-            >
-              <div ref={pagesRef} className={`${styles.pagedPages} ${night ? styles.night : ''}`}>
-                {(spreadOn ? spreadWindow(spreadStart(currentPage, numPages), numPages) : pagedWindow(currentPage, numPages)).map((p) => {
-                  const size = sizes[p - 1] ?? defaultSize
-                  const isCurrent = shownPages.includes(p)
-                  return (
-                    <div
-                      key={p}
-                      className={`${isCurrent ? styles.pagedSlot : styles.pagedSlotHidden} ${
-                        isCurrent && turnDir !== 0 ? (turnDir > 0 ? styles.enterNext : styles.enterPrev) : ''
-                      }`}
-                      aria-hidden={isCurrent ? undefined : true}
-                    >
-                      <PdfPageView
-                        doc={doc}
-                        pageNumber={p}
-                        baseWidth={size.w}
-                        baseHeight={size.h}
-                        scale={scale}
-                        scrollRoot={scrollRoot}
-                        eager
-                        highlights={byPage.get(p) ?? EMPTY_NOTES}
-                        onHighlightClick={onHighlightClick}
-                        searchQuery={searchQuery}
-                        activeMatch={search.active?.page === p ? search.active.index : -1}
-                        activeSerial={search.serial}
-                      />
-                    </div>
-                  )
-                })}
-              </div>
-              <div className={styles.pageBadge} aria-hidden="true">
-                {spreadOn ? spreadLabel(shownPages, numPages) : `${currentPage} / ${numPages}`}
-              </div>
-            </div>
-          ) : (
-            <div ref={pagesRef} className={`${styles.pages} ${night ? styles.night : ''}`}>
-              {Array.from({ length: numPages }, (_, i) => {
-                const size = sizes[i] ?? defaultSize
+      <div ref={stageWrapRef} className={styles.stageWrap}>
+        {error ? (
+          <div className={`${styles.status} ${styles.statusError}`} role="alert">
+            {error}
+          </div>
+        ) : !ready ? (
+          <div className={styles.status}>PDF yükleniyor…</div>
+        ) : paged ? (
+          <div
+            ref={setStage}
+            className={styles.pagedStage}
+            data-paged-stage=""
+            data-spread={spreadOn ? '' : undefined}
+            data-zoomed={zoomed ? '' : undefined}
+          >
+            <div ref={pagesRef} className={`${styles.pagedPages} ${night ? pageStyles.night : ''}`}>
+              {(spreadOn ? spreadWindow(spreadStart(currentPage, numPages), numPages) : pagedWindow(currentPage, numPages)).map((p) => {
+                const isCurrent = shownPages.includes(p)
                 return (
-                  <PdfPageView
-                    key={i}
-                    doc={doc}
-                    pageNumber={i + 1}
-                    baseWidth={size.w}
-                    baseHeight={size.h}
-                    scale={scale}
-                    scrollRoot={scrollRoot}
-                    highlights={byPage.get(i + 1) ?? EMPTY_NOTES}
-                    onHighlightClick={onHighlightClick}
-                    searchQuery={searchQuery}
-                    activeMatch={search.active?.page === i + 1 ? search.active.index : -1}
-                    activeSerial={search.serial}
-                  />
+                  <div
+                    key={p}
+                    className={`${isCurrent ? styles.slot : styles.slotHidden} ${
+                      isCurrent && turnDir !== 0 ? (turnDir > 0 ? styles.enterNext : styles.enterPrev) : ''
+                    }`}
+                    aria-hidden={isCurrent ? undefined : true}
+                    data-side={shownPages.length === 2 && isCurrent ? (p === shownPages[0] ? 'left' : 'right') : undefined}
+                  >
+                    {renderPage(p, true)}
+                  </div>
                 )
               })}
             </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div ref={setStage} className={styles.scrollStage} data-scroll-stage="" data-zoomed={zoomed ? '' : undefined}>
+            <div ref={pagesRef} className={`${styles.scrollPages} ${night ? pageStyles.night : ''}`}>
+              {Array.from({ length: numPages }, (_, i) => renderPage(i + 1, false))}
+            </div>
+          </div>
+        )}
+        {fullscreen && !barsShown && ready && (
+          <span className={styles.quietLabel} aria-hidden="true">
+            {label}
+          </span>
+        )}
       </div>
 
-      {pending && !highlightMode && (
-        <div
-          className={styles.floating}
-          style={{ left: pending.x, top: pending.y }}
-          onMouseDown={(e) => e.preventDefault()}
-          onPointerDown={(e) => e.preventDefault()}
-        >
-          {onQuote && (
-            <button type="button" className={styles.floatBtn} onClick={quoteSelection}>
-              Alıntı
-            </button>
-          )}
-          <button type="button" className={onQuote ? styles.floatBtnAlt : styles.floatBtn} onClick={() => createHighlight(color)}>
-            Vurgula
-          </button>
-          <button
-            type="button"
-            className={styles.floatChevron}
-            aria-label="Vurgu rengini seç"
-            aria-expanded={colorMenu}
-            onClick={() => setColorMenu((o) => !o)}
-          >
-            <span className={styles.swatch} style={{ background: color, width: 14, height: 14 }} />
-            <Icon icon={ChevronDownIcon} size={14} />
-          </button>
-          {colorMenu && (
-            <div className={styles.colorMenu} role="menu">
-              {HIGHLIGHT_COLORS.map((c) => (
-                <button
-                  key={c.color}
-                  type="button"
-                  role="menuitem"
-                  className={styles.colorItem}
-                  onClick={() => {
-                    setColorMenu(false)
-                    createHighlight(c.color)
-                  }}
-                >
-                  <span className={styles.legendDot} style={{ background: c.color }} />
-                  {c.meaning}
-                </button>
-              ))}
+      <footer className={styles.bottom} inert={!barsShown || undefined}>
+        <ReaderBottomBar
+          page={currentPage}
+          numPages={numPages}
+          label={label}
+          canPrev={ready && currentPage > 1}
+          canNext={ready && lastShown < numPages}
+          onPrev={() => turnPage(-1)}
+          onNext={() => turnPage(1)}
+          onGoTo={showPage}
+        />
+      </footer>
+
+      {sheetOpen && doc && (
+        <>
+          <button type="button" className={styles.sheetBackdrop} aria-label="İçindekileri kapat" onClick={() => setSheetOpen(false)} />
+          <aside className={styles.sheet} aria-label="İçindekiler">
+            <div className={styles.sheetHead}>
+              <h2 className={styles.sheetTitle}>{title || 'İçindekiler'}</h2>
+              <IconButton label="Kapat" icon={<Icon icon={CloseIcon} />} onClick={() => setSheetOpen(false)} />
             </div>
-          )}
-          <button
-            type="button"
-            className={styles.floatIcon}
-            aria-label="Yorumlu vurgu"
-            title="Yorumlu vurgu"
-            onClick={() => void createCommented()}
-          >
-            <Icon icon={CommentHighlightIcon} size={18} />
-          </button>
-          <button type="button" className={styles.floatBtnAlt} onClick={copySelection}>
-            Kopyala
-          </button>
-        </div>
+            <PdfSidebar
+              doc={doc}
+              numPages={numPages}
+              sizes={sizes}
+              currentPage={currentPage}
+              highlights={highlights}
+              tab={sheetTab}
+              onTabChange={changeSheetTab}
+              onJump={jumpFromSheet}
+              onOpenNote={onHighlightClick}
+            />
+          </aside>
+        </>
+      )}
+
+      {pending && !highlightMode && (
+        <SelectionBar
+          x={pending.x}
+          y={pending.y}
+          color={color}
+          onHighlight={createHighlight}
+          onComment={() => void createCommented()}
+          onCopy={copySelection}
+          onQuote={onQuote ? quoteSelection : undefined}
+        />
       )}
     </div>
   )

@@ -1,0 +1,645 @@
+/* The PDF reader: top bar, reading area (Sayfa / Kaydırma), bottom bar, contents sheet,
+   "Görünüm" popover, selection bar. Page internals live in PdfViewer.module.css. */
+
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  outline: none;
+}
+
+/* ---- Bars (top and bottom): calm material, always there unless in full screen ---- */
+.top,
+.bottom {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  background: var(--material-bg-opaque);
+  -webkit-user-select: none;
+  user-select: none;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .top,
+  .bottom {
+    background: var(--material-bg);
+    backdrop-filter: var(--material-blur);
+    -webkit-backdrop-filter: var(--material-blur);
+  }
+}
+.top {
+  padding-top: var(--safe-top);
+  border-bottom: 0.5px solid var(--hairline);
+}
+.bottom {
+  padding-bottom: var(--safe-bottom);
+  border-top: 0.5px solid var(--hairline);
+}
+
+.topBar,
+.bottomBar {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 max(var(--space-2), var(--safe-right)) 0 max(var(--space-2), var(--safe-left));
+}
+.topBar {
+  gap: var(--space-1);
+}
+.bottomBar {
+  gap: var(--space-2);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0 var(--space-1);
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+/* ---- "Görünüm" popover ---- */
+.menuAnchor {
+  position: relative;
+  display: inline-flex;
+}
+.viewMenu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 18.5rem;
+  max-width: calc(100vw - var(--space-4));
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text);
+  background: var(--material-bg-opaque);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lg);
+  transform-origin: top right;
+  animation: popIn var(--duration) var(--ease-spring);
+  -webkit-user-select: none;
+  user-select: none;
+}
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.menuSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+}
+.menuSection + .menuSection {
+  border-top: 0.5px solid var(--hairline);
+}
+.menuCaption {
+  font-size: var(--font-size-2xs);
+  font-weight: 600;
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+.menuExtra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---- Search strip under the top bar ---- */
+.searchBar {
+  padding: 0 max(var(--space-2), var(--safe-right)) var(--space-2) max(var(--space-2), var(--safe-left));
+}
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.searchField {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 36rem;
+  height: var(--touch-target);
+  padding: 0 var(--space-3);
+  color: var(--color-text-subtle);
+  background: var(--fill-input);
+  border-radius: var(--radius-control);
+}
+.searchField:focus-within {
+  box-shadow: var(--focus-ring);
+}
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: var(--input-font-size);
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.searchCount {
+  min-width: 4.5rem;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+.searchNote {
+  margin: var(--space-1) var(--space-1) 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* ---- Reading area ---- */
+.stageWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--color-text-muted);
+}
+.statusError {
+  color: var(--color-danger);
+}
+
+/* Sayfa: the page (or spread) is always fitted, nothing scrolls until zoomed in. */
+.pagedStage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  /* Horizontal drags must reach us as swipes; pinch is handled in JS. */
+  touch-action: pan-y;
+}
+.pagedStage[data-zoomed] {
+  overflow: auto;
+  touch-action: pan-x pan-y;
+}
+.pagedPages {
+  position: relative;
+  flex: none;
+  /* margin:auto centres while it fits and keeps the start reachable once zoomed past the stage */
+  margin: auto;
+  padding: 14px; /* PAGE_PAD in PdfViewer.tsx */
+}
+.pagedStage[data-spread] .pagedPages {
+  display: flex;
+  align-items: center;
+  gap: 2px; /* SPREAD_GAP in spread.ts */
+}
+.slot {
+  position: relative;
+}
+/* Prefetched neighbours: rendered but invisible and inert. */
+.slotHidden {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* The fold of an open book: a soft shade on both sides of the gutter. */
+.slot[data-side]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 28px;
+  pointer-events: none;
+}
+.slot[data-side='left']::after {
+  right: 0;
+  background: linear-gradient(to left, rgb(25 25 40 / 12%), transparent);
+}
+.slot[data-side='right']::after {
+  left: 0;
+  background: linear-gradient(to right, rgb(25 25 40 / 8%), transparent);
+}
+
+.enterNext {
+  animation: turnNext 170ms var(--ease-spring);
+}
+.enterPrev {
+  animation: turnPrev 170ms var(--ease-spring);
+}
+@keyframes turnNext {
+  from {
+    opacity: 0.4;
+    transform: translateX(14px);
+  }
+}
+@keyframes turnPrev {
+  from {
+    opacity: 0.4;
+    transform: translateX(-14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enterNext,
+  .enterPrev {
+    animation: none;
+  }
+}
+
+/* Kaydırma: one column, capped at a comfortable reading width. */
+.scrollStage {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.scrollStage[data-zoomed] {
+  overflow-x: auto;
+}
+.scrollPages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: min-content;
+  padding: 16px 16px var(--space-7); /* SCROLL_PAD in PdfViewer.tsx */
+  /* One finger scrolls, long-press selects text; pinch is handled in JS. */
+  touch-action: pan-x pan-y;
+}
+
+/* ---- Bottom bar: scrubber + page label ---- */
+.scrubber {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: var(--touch-target);
+  padding: 0 var(--space-2);
+}
+.range {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.range:focus-visible {
+  outline: none;
+}
+.range:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(to right, var(--color-primary) var(--scrub-pct, 0%), var(--fill-hover) var(--scrub-pct, 0%));
+}
+.range::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--material-bg-opaque);
+  box-shadow: 0 0 0 0.5px var(--hairline), var(--shadow-md);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 0.5px var(--hairline), var(--focus-ring);
+}
+.range::-moz-range-track {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--fill-hover);
+}
+.range::-moz-range-progress {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+}
+.range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--material-bg-opaque);
+  box-shadow: 0 0 0 0.5px var(--hairline), var(--shadow-md);
+}
+.scrubBubble {
+  position: absolute;
+  bottom: calc(100% + var(--space-2));
+  left: clamp(3rem, var(--scrub-pct, 0%), calc(100% - 3rem));
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: var(--material-bg-opaque);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-md);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.pageLabel,
+.pageInput {
+  flex: none;
+  min-width: 6.5rem;
+  height: var(--touch-target);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--color-text);
+  border: 0;
+  border-radius: var(--radius-full);
+}
+.pageLabel {
+  background: var(--fill-subtle);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--duration-fast) var(--ease-standard);
+}
+.pageLabel:hover:not(:disabled) {
+  background: var(--fill-hover);
+}
+.pageLabel:focus-visible,
+.pageInput:focus {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.pageInput {
+  width: 6.5rem;
+  font-size: var(--input-font-size);
+  background: var(--fill-input);
+}
+
+/* ---- Full screen: the page gets the whole screen, bars float over it on demand ---- */
+.root[data-fullscreen] .top,
+.root[data-fullscreen] .bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transition:
+    transform 260ms var(--ease-spring),
+    opacity 200ms var(--ease-standard);
+}
+.root[data-fullscreen] .top {
+  top: 0;
+}
+.root[data-fullscreen] .bottom {
+  bottom: 0;
+}
+.root[data-bars='hidden'] .top {
+  opacity: 0;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+.root[data-bars='hidden'] .bottom {
+  opacity: 0;
+  transform: translateY(100%);
+  pointer-events: none;
+}
+.quietLabel {
+  position: absolute;
+  bottom: calc(var(--space-1) + var(--safe-bottom));
+  left: 50%;
+  font-size: var(--font-size-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* ---- İçindekiler sheet (from the left) ---- */
+.sheetBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  padding: 0;
+  background: var(--color-overlay);
+  border: 0;
+  animation: fadeIn var(--duration) var(--ease-standard);
+}
+.sheet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, 88%);
+  padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
+  background: var(--color-surface);
+  border-right: 0.5px solid var(--hairline);
+  box-shadow: var(--shadow-lg);
+  animation: sheetIn 280ms var(--ease-spring);
+}
+.sheet > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+.sheetHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 52px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+}
+.sheetTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@keyframes sheetIn {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Selection bar ---- */
+.selBar {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100vw - var(--space-4));
+  padding: var(--space-1);
+  color: var(--color-text);
+  background: var(--material-bg-opaque);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  transform: translateX(-50%);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.selPrimary,
+.selBtn,
+.selIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.selPrimary {
+  padding: 0 var(--space-3);
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+.selPrimary:hover {
+  background: var(--color-primary-hover);
+}
+.selBtn {
+  padding: 0 var(--space-3);
+  color: var(--color-text);
+  background: transparent;
+}
+.selIcon {
+  width: var(--touch-target);
+  color: var(--color-text);
+  background: transparent;
+}
+.selBtn:hover,
+.selIcon:hover {
+  background: var(--fill-hover);
+}
+.selSwatch,
+.colorDot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.5px var(--hairline);
+}
+.colorDot {
+  width: 14px;
+  height: 14px;
+}
+.selDivider {
+  flex: none;
+  width: 0.5px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--hairline);
+}
+.colorMenu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
+  background: var(--material-bg-opaque);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lg);
+  transform: translateX(-50%);
+}
+.colorItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.colorItem:hover {
+  background: var(--fill-hover);
+}
+.searchInput:focus,
+.searchInput:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.searchInput {
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 0;
+}

@@ -90,7 +90,7 @@ const Thumb = memo(function Thumb({ doc, pageNumber, width, height, current, scr
   }, [visible, doc, pageNumber, scale])
 
   useEffect(() => {
-    if (current) ref.current?.scrollIntoView({ block: 'nearest' })
+    if (current) ref.current?.scrollIntoView({ block: 'center' })
   }, [current])
 
   return (
@@ -234,14 +234,14 @@ export function PdfSidebar({
     <div className={styles.sidebar}>
       <div className={styles.tabs}>
         <SegmentedControl<SidebarTab>
-          aria-label="Kenar çubuğu görünümü"
+          aria-label="İçindekiler görünümü"
           size="sm"
           block
           value={tab}
           onChange={onTabChange}
           options={[
-            { value: 'thumbs', label: 'Sayfalar' },
             { value: 'outline', label: 'İçindekiler' },
+            { value: 'thumbs', label: 'Sayfalar' },
             { value: 'highlights', label: `Vurgular${highlights.length ? ` (${highlights.length})` : ''}` },
           ]}
         />

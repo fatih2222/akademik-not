@@ -3,13 +3,10 @@
  * into the kit when convenient.
  */
 export {
-  ChevronUp as ChevronUpIcon,
-  Contrast as NightIcon,
-  Highlighter as HighlightModeIcon,
-  Minus as MinusIcon,
-  PanelLeft as SidebarIcon,
+  ALargeSmall as ViewOptionsIcon,
   MessageSquarePlus as CommentHighlightIcon,
-  Maximize as FocusIcon,
-  Expand as FillIcon,
+  Maximize as FullscreenIcon,
+  Minimize as FullscreenExitIcon,
   StickyNote as NotePanelIcon,
+  TableOfContents as ContentsIcon,
 } from 'lucide-react'

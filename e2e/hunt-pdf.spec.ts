@@ -1,187 +1,123 @@
 import { expect, test, type Page } from '@playwright/test'
+import { goToPage, makePdf, openPdf, pageLabel, selectText, setMode, trackErrors } from './helpers/pdf'
 
-/** A small PDF with `n` pages, each carrying its own number as text. */
-function multiPagePdf(n: number): Buffer {
-  const objs: string[] = []
-  const pageIds = Array.from({ length: n }, (_, i) => 4 + i * 2)
-  objs.push('<< /Type /Catalog /Pages 2 0 R >>')
-  objs.push(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${n} >>`)
-  objs.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
-  for (let i = 0; i < n; i++) {
-    const stream = `BT /F1 24 Tf 40 150 Td (Sayfa ${i + 1}) Tj ET`
-    objs.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
-    )
-    objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`)
+const noOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+
+/** Every top-bar control is inside the viewport (nothing clipped or hidden). */
+async function expectTopBarVisible(page: Page) {
+  const vw = page.viewportSize()!.width
+  for (const name of ['Kaynak sayfası', 'Ara', 'İçindekiler', 'Not paneli', 'Tam ekran', 'Görünüm']) {
+    const el = page.getByRole('toolbar', { name: 'PDF araç çubuğu' }).getByRole(name === 'Kaynak sayfası' ? 'link' : 'button', { name, exact: true })
+    await expect(el, name).toBeVisible()
+    const b = (await el.boundingBox())!
+    expect(b.x, name).toBeGreaterThanOrEqual(0)
+    expect(b.x + b.width, name).toBeLessThanOrEqual(vw)
   }
-  let out = '%PDF-1.4\n'
-  const offs: number[] = []
-  objs.forEach((o, i) => {
-    offs.push(out.length)
-    out += `${i + 1} 0 obj\n${o}\nendobj\n`
-  })
-  const x = out.length
-  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`
-  for (const o of offs) out += `${String(o).padStart(10, '0')} 00000 n \n`
-  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`
-  return Buffer.from(out, 'latin1')
 }
 
-async function openPdf(page: Page) {
-  await page.goto('./sources')
-  const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'PDF yükle' }).first().click()
-  await (await chooser).setFiles({ name: 'sayfali.pdf', mimeType: 'application/pdf', buffer: multiPagePdf(5) })
-  await page.waitForTimeout(1500)
-  if (!/\/pdf\//.test(page.url())) {
-    await page.getByText(/sayfali/i).first().click()
-    const open = page.getByRole('link', { name: /PDF'i aç|Oku|PDF/ }).first()
-    if (await open.count()) await open.click()
-  }
-  await expect(page).toHaveURL(/\/pdf\//, { timeout: 10_000 })
-}
+test('reader fits the screen; landscape shows a spread that becomes one page beside the note panel', async ({ page }, info) => {
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(6, true), 'deneme-a4.pdf')
+  const stage = page.locator('[data-paged-stage]')
+  await expect(stage).toBeVisible({ timeout: 10_000 })
+  await expectTopBarVisible(page)
+  expect(await noOverflow(page)).toBe(true)
+  // The page is fitted: nothing scrolls inside the reading area.
+  const fits = await stage.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)
+  expect(fits).toBe(true)
+  const landscape = info.project.name.endsWith('landscape')
+  if (landscape) await expect(stage).toHaveAttribute('data-spread', '')
+  else await expect(stage).not.toHaveAttribute('data-spread', '')
 
-async function reloadSettled(page: Page) {
-  await page.waitForTimeout(700) // saveView debounce
-  await page.reload()
-  await expect(page.getByLabel('Sayfa numarası')).toBeVisible({ timeout: 10_000 })
-}
-
-function track(page: Page) {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  return errors
-}
-
-async function openMenu(page: Page) {
-  const b = page.getByRole('button', { name: 'Diğer seçenekler' }).first()
-  if ((await b.getAttribute('aria-pressed')) !== 'true') await b.dispatchEvent('click')
-}
-
-test('zoom and page are restored after reload (continuous)', async ({ page }) => {
-  const errors = track(page)
-  await openPdf(page)
-  await openMenu(page)
-  await page.getByLabel('Yakınlaştırma').selectOption('2')
-  await page.getByLabel('Sayfa numarası').fill('4')
-  await page.getByLabel('Sayfa numarası').press('Enter')
-  await expect(page.getByLabel('Sayfa numarası')).toHaveValue('4')
-  await reloadSettled(page)
-  await openMenu(page)
-  await expect(page.getByLabel('Sayfa numarası')).toHaveValue('4')
-  await expect(page.getByLabel('Yakınlaştırma')).toHaveValue('2')
+  const before = (await page.locator('[data-page-number="1"]').boundingBox())!
+  await page.getByRole('button', { name: 'Not paneli', exact: true }).click()
+  await expect(page.getByRole('complementary', { name: 'Not paneli' })).toBeVisible()
+  // Landscape: too narrow beside the panel for two pages. Portrait: the panel is a bottom sheet.
+  if (landscape) await expect(stage).not.toHaveAttribute('data-spread', '')
+  await expectTopBarVisible(page)
+  expect(await noOverflow(page)).toBe(true)
+  // Re-fitted to the smaller area, still entirely visible.
+  await page.waitForTimeout(300)
+  const after = (await page.locator('[data-page-number="1"]').boundingBox())!
+  const area = (await stage.boundingBox())!
+  expect(after.x).toBeGreaterThanOrEqual(area.x)
+  expect(after.y + after.height).toBeLessThanOrEqual(area.y + area.height + 1)
+  expect(after.x + after.width).toBeLessThanOrEqual(area.x + area.width + 1)
+  if (!landscape) expect(after.height).toBeLessThan(before.height)
   expect(errors).toEqual([])
 })
 
-test('mode switches keep the current page', async ({ page }) => {
-  await openPdf(page)
-  await page.getByLabel('Sayfa numarası').fill('4')
-  await page.getByLabel('Sayfa numarası').press('Enter')
-  await expect(page.getByLabel('Sayfa numarası')).toHaveValue('4')
-  await page.getByRole('button', { name: 'Sayfa sayfa oku' }).click()
-  await expect(page.locator('[data-paged-stage]')).toBeVisible()
-  await expect(page.getByLabel('Sayfa numarası')).toHaveValue('4')
-  await page.getByRole('button', { name: 'Kaydırarak oku' }).dispatchEvent('click')
-  await expect(page.locator('[data-paged-stage]')).toHaveCount(0)
+test('page is remembered after reload; Kaydırma keeps it too', async ({ page }) => {
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(6, true), 'deneme-a4.pdf')
+  await setMode(page, 'Sayfa')
+  await goToPage(page, 4)
+  await expect(page.getByLabel('PDF okuyucu')).toHaveAttribute('data-current-page', '4')
+  await page.waitForTimeout(700)
+  await page.reload()
+  await expect(page.getByLabel('PDF okuyucu')).toHaveAttribute('data-current-page', '4', { timeout: 10_000 })
+  await setMode(page, 'Kaydırma')
   await page.waitForTimeout(500)
-  await expect(page.getByLabel('Sayfa numarası')).toHaveValue('4')
+  await expect(page.getByLabel('PDF okuyucu')).toHaveAttribute('data-current-page', '4')
+  expect(await noOverflow(page)).toBe(true)
+  await setMode(page, 'Sayfa')
+  expect(errors).toEqual([])
 })
 
-test('fill and focus toggles change layout state, toolbar comes back', async ({ page }) => {
-  const errors = track(page)
-  await openPdf(page)
-  const root = page.locator('[tabindex="0"]').first()
-  await page.getByRole('button', { name: /Odak/ }).click()
-  await expect(root).toHaveAttribute('data-focus', '')
-  const chrome = page.getByRole('toolbar', { name: 'PDF araç çubuğu' })
-  await page.waitForTimeout(400)
-  console.log('focus toolbar box', JSON.stringify(await chrome.boundingBox()))
-  await page.touchscreen.tap(300, 20)
-  await page.waitForTimeout(400)
-  console.log('after tap', JSON.stringify(await chrome.boundingBox()))
-  await page.getByRole('button', { name: /Ekranı doldur/ }).first().dispatchEvent('click')
-  await page.waitForTimeout(300)
-  await page.keyboard.press('Escape')
-  await page.waitForTimeout(300)
-  console.log('after esc focus attr', await root.getAttribute('data-focus'))
+test('full screen hides the bars; a centre tap shows them; the toggle brings everything back', async ({ page }) => {
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(3, true), 'deneme-a4.pdf')
+  const root = page.getByLabel('PDF okuyucu')
+  await expect(page.locator('[data-paged-stage]')).toBeVisible({ timeout: 10_000 })
+  await page.getByRole('button', { name: 'Tam ekran', exact: true }).click()
+  await expect(root).toHaveAttribute('data-fullscreen', '')
+  await expect(root).toHaveAttribute('data-bars', 'hidden')
+  const vp = page.viewportSize()!
+  await page.touchscreen.tap(vp.width / 2, vp.height / 2)
+  await expect(root).toHaveAttribute('data-bars', 'shown')
+  await page.getByRole('button', { name: 'Tam ekrandan çık' }).click()
+  await expect(root).not.toHaveAttribute('data-fullscreen', '')
+  await expect(root).toHaveAttribute('data-bars', 'shown')
+  await expectTopBarVisible(page)
   expect(errors).toEqual([])
 })
 
 test('search inside the PDF jumps to the match', async ({ page }) => {
-  const errors = track(page)
-  await openPdf(page)
-  await page.getByRole('button', { name: /PDF içinde ara/ }).click()
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(5), 'sayfali.pdf')
+  await page.getByRole('toolbar', { name: 'PDF araç çubuğu' }).getByRole('button', { name: 'Ara', exact: true }).click()
   await page.getByLabel('PDF içinde ara', { exact: true }).fill('Sayfa 4')
   await expect(page.getByText(/1 \/ 1/)).toBeVisible({ timeout: 15_000 })
+  await expect(pageLabel(page)).toHaveText(/4/)
   await expect(page.locator('[data-hit-active]').first()).toBeInViewport({ timeout: 5000 })
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('search')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
-test('note panel opens, no horizontal overflow', async ({ page }) => {
-  const errors = track(page)
-  await openPdf(page)
-  await page.getByRole('button', { name: 'Not paneli' }).click()
-  await page.waitForTimeout(500)
-  const o = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }))
-  expect(o.sw).toBeLessThanOrEqual(o.cw)
+test('contents sheet: thumbnails jump and close the sheet', async ({ page }) => {
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(5), 'sayfali.pdf')
+  await page.getByRole('button', { name: 'İçindekiler', exact: true }).click()
+  const sheet = page.getByRole('complementary', { name: 'İçindekiler' })
+  await expect(sheet).toBeVisible()
+  await sheet.getByRole('radio', { name: 'Sayfalar' }).click()
+  await sheet.getByRole('button', { name: 'Sayfa 5' }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByLabel('PDF okuyucu')).toHaveAttribute('data-current-page', /[45]/)
   expect(errors).toEqual([])
 })
 
-async function selectText(page: Page) {
-  const span = page.locator('[data-page-number="1"] [data-text-layer] span').first()
-  await expect(span).toBeVisible({ timeout: 10_000 })
-  await page.evaluate(() => {
-    const s = document.querySelector('[data-page-number="1"] [data-text-layer] span')!
-    const r = document.createRange()
-    r.selectNodeContents(s)
-    const sel = window.getSelection()!
-    sel.removeAllRanges()
-    sel.addRange(r)
-  })
-}
-
-test('highlight, quote into note panel, highlight survives reload', async ({ page }) => {
-  const errors = track(page)
-  await openPdf(page)
+test('highlight, quote into note panel', async ({ page }) => {
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(3), 'sayfali.pdf')
   await selectText(page)
   await page.getByRole('button', { name: 'Vurgula', exact: true }).click({ timeout: 5000 })
-  await expect(page.locator('[data-page-number="1"] [data-highlight-id], [data-page-number="1"] mark').first()).toBeVisible({ timeout: 5000 }).catch(() => undefined)
+  await expect(page.getByText('Vurgu eklendi').first()).toBeVisible()
   await selectText(page)
   await page.getByRole('button', { name: 'Alıntı', exact: true }).click({ timeout: 5000 })
   await expect(page.getByRole('complementary', { name: 'Not paneli' })).toBeVisible()
-  await page.waitForTimeout(1500)
-  await expect(page.locator('.ProseMirror').getByText(/Sayfa 1/).first()).toBeVisible()
-  expect(errors).toEqual([])
-})
-
-test('paged mode: zoom survives reload, fill + focus keep the page, toolbar returns by tap', async ({ page }) => {
-  const errors = track(page)
-  await openPdf(page)
-  await page.evaluate(() => localStorage.setItem('akademik-not:pdf-paged', '1'))
-  await page.reload()
-  await expect(page.locator('[data-paged-stage]')).toBeVisible({ timeout: 10_000 })
-  await page.getByLabel('Sayfa numarası').fill('3')
-  await page.getByLabel('Sayfa numarası').press('Enter')
-  const label = await page.locator('[data-paged-stage]').innerText()
-  await page.getByRole('button', { name: /Ekranı doldur/ }).first().dispatchEvent('click')
-  await page.waitForTimeout(500)
-  await expect(page.locator('[data-paged-stage]')).not.toHaveAttribute('data-spread', '')
-  await page.getByRole('button', { name: /Odak/ }).dispatchEvent('click')
-  await page.waitForTimeout(500)
-  await page.touchscreen.tap(300, 20)
-  await page.waitForTimeout(400)
-  console.log('toolbar', JSON.stringify(await page.getByRole('toolbar', { name: 'PDF araç çubuğu' }).boundingBox()), label.replace(/\s+/g, ' '))
-  await expect(page.getByLabel('Sayfa numarası')).toHaveValue(/[23]/)
-  // wait for idle auto-hide (4s) then bring back
-  await page.waitForTimeout(4500)
-  const hidden = await page.getByRole('toolbar', { name: 'PDF araç çubuğu' }).boundingBox()
-  expect(hidden!.y).toBeLessThan(0)
-  await page.touchscreen.tap(300, 20)
-  await page.waitForTimeout(500)
-  expect((await page.getByRole('toolbar', { name: 'PDF araç çubuğu' }).boundingBox())!.y).toBeGreaterThanOrEqual(0)
+  await expect(page.locator('.ProseMirror').getByText(/Sayfa 1/).first()).toBeVisible({ timeout: 10_000 })
   expect(errors).toEqual([])
 })

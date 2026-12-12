@@ -29,11 +29,11 @@ import styles from './PdfPage.module.css'
 
 const PROGRESS_WRITE_INTERVAL_MS = 3000
 
-function enterFullscreen() {
+function requestFullscreen() {
   if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined)
 }
 
-function leaveFullscreen() {
+function exitFullscreen() {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
 }
 
@@ -64,34 +64,23 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
     },
     [panelKey],
   )
-  const [focus, setFocus] = useState(false)
-  // Focus = real full screen where the browser allows it (hides Android's bars too). Leaving full
-  // screen any way (back gesture, Esc, system UI) also leaves focus mode.
-  // Fill = system bars hidden and the page spread across the width; the note panel stays usable.
-  const [fill, setFill] = useState(false)
-  const toggleFocus = useCallback(() => {
-    const next = !focus
-    setFocus(next)
-    if (next) enterFullscreen()
-    else if (!fill) leaveFullscreen()
-  }, [focus, fill])
-  const toggleFill = useCallback(() => {
-    const next = !fill
-    setFill(next)
-    if (next) enterFullscreen()
-    else if (!focus) leaveFullscreen()
-  }, [focus, fill])
+  // Tam ekran: the reader covers the whole window (app chrome included) and asks the browser for
+  // real full screen, which also hides Android's bars. Leaving full screen any way (back gesture,
+  // Esc, system UI) leaves the mode too. If the browser refuses, the reader still covers the window.
+  const [fullscreen, setFullscreen] = useState(false)
+  const toggleFullscreen = useCallback(() => {
+    if (fullscreen) exitFullscreen()
+    else requestFullscreen()
+    setFullscreen(!fullscreen)
+  }, [fullscreen])
   useEffect(() => {
     const onChange = () => {
-      if (!document.fullscreenElement) {
-        setFocus(false)
-        setFill(false)
-      }
+      if (!document.fullscreenElement) setFullscreen(false)
     }
     document.addEventListener('fullscreenchange', onChange)
     return () => {
       document.removeEventListener('fullscreenchange', onChange)
-      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+      exitFullscreen()
     }
   }, [])
   const [jump, setJump] = useState<{ id: number; page: number } | null>(null)
@@ -108,19 +97,18 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
     setQuote({ id: quoteSeq.current, page, text })
   }, [setPanelOpen])
 
-  // N toggles the note panel, Esc leaves focus mode (not while typing).
+  // N toggles the note panel, Esc leaves full screen (not while typing).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
       const t = e.target as HTMLElement | null
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault()
         setPanelOpen((o) => !o)
       } else if (e.key === 'Escape') {
-        setFocus(false)
-        setFill(false)
-        if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+        setFullscreen(false)
+        exitFullscreen()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -211,7 +199,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   }
 
   return (
-    <div className={focus ? `${styles.shell} ${styles.focus}` : styles.shell}>
+    <div className={fullscreen ? `${styles.shell} ${styles.fullscreen}` : styles.shell}>
       <SplitView
         open={panelOpen}
         portrait={portrait}
@@ -233,16 +221,13 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           onCreateHighlight={onCreateHighlight}
           onHighlightClick={(noteId) => navigate(`/notes/${noteId}`)}
           onPageChange={onPageChange}
-          focusMode={focus}
-          onToggleFocus={toggleFocus}
-          fillMode={fill}
-          onToggleFill={toggleFill}
-          compact={panelOpen}
-          fitKey={panelOpen}
+          title={source.title}
+          fullscreen={fullscreen}
+          onToggleFullscreen={toggleFullscreen}
           jumpRequest={jump}
           onQuote={addQuote}
           leading={
-            <ButtonLink to={`/sources/${source.id}`} variant="ghost" size="sm" aria-label="Kaynak sayfası" title="Kaynak sayfası" icon={<ArrowLeftIcon size={16} />} />
+            <ButtonLink to={`/sources/${source.id}`} variant="ghost" size="sm" className={styles.back} aria-label="Kaynak sayfası" title="Kaynak sayfası" icon={<ArrowLeftIcon size={20} />} />
           }
           panelOpen={panelOpen}
           onTogglePanel={() => setPanelOpen((o) => !o)}

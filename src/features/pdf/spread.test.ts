@@ -10,6 +10,10 @@ describe('canSpread', () => {
     // MagicPad 2 landscape reading area beside the sidebar; note panel open (square-ish): single page.
     expect(canSpread(944, 711, portrait)).toBe(true)
     expect(canSpread(700, 711, portrait)).toBe(false)
+    // MagicPad 2 landscape reader with the note panel open: one page is clearly larger.
+    expect(canSpread(744, 636, portrait)).toBe(false)
+    // MagicPad 2 landscape reader, full width.
+    expect(canSpread(1176, 636, portrait)).toBe(true)
     expect(canSpread(650, 400, portrait)).toBe(false)
     expect(canSpread(1280, 1400, portrait)).toBe(false)
     expect(canSpread(1280, 700, { w: 842, h: 595 })).toBe(false)
