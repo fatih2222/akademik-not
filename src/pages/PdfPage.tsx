@@ -175,7 +175,17 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
         /* ignore */
       }
     }, 10_000)
+    // Closing or reloading the app is not a freeze either (a real freeze never fires this).
+    const onHide = () => {
+      try {
+        localStorage.removeItem(openingKey)
+      } catch {
+        /* ignore */
+      }
+    }
+    window.addEventListener('pagehide', onHide)
     return () => {
+      window.removeEventListener('pagehide', onHide)
       window.clearTimeout(t)
       // Leaving normally is not a freeze.
       try {

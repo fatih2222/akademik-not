@@ -182,6 +182,10 @@ function PdfViewerInner({
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sizes, setSizes] = useState<PageSize[]>([])
+  // Sizes of the pages on screen, read first: the background scan reaches a late page only after a
+  // while, and guessing its size from page 1 renders a landscape page (a rotated table) enormously.
+  const [onScreenSizes, setOnScreenSizes] = useState<Record<number, PageSize>>({})
+  const knownSize = (p: number): PageSize | undefined => sizes[p - 1] ?? onScreenSizes[p]
   const [sizesDone, setSizesDone] = useState(false)
   const [area, setArea] = useState({ w: 0, h: 0 })
   const [saved] = useState(() => loadSavedView(fileId))
@@ -283,6 +287,33 @@ function PdfViewerInner({
     }
   }, [doc])
 
+  // The current page and its neighbours: read their sizes now if the scan has not reached them.
+  useEffect(() => {
+    if (!doc) return
+    const want = [currentPage - 1, currentPage, currentPage + 1].filter(
+      (p) => p >= 1 && p <= doc.numPages && !sizes[p - 1] && !onScreenSizes[p],
+    )
+    if (want.length === 0) return
+    let cancelled = false
+    void (async () => {
+      const found: Record<number, PageSize> = {}
+      for (const p of want) {
+        try {
+          const page = await doc.getPage(p)
+          const vp = page.getViewport({ scale: 1 })
+          found[p] = { w: vp.width, h: vp.height }
+          page.cleanup()
+        } catch {
+          /* ignore: the scan will get it */
+        }
+      }
+      if (!cancelled && Object.keys(found).length) setOnScreenSizes((m) => ({ ...m, ...found }))
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [doc, currentPage, sizes, onScreenSizes])
+
   // ---- Resumable text indexing (only missing pages), reported as progress ----
   useEffect(() => {
     if (!doc || !sizesDone) return
@@ -345,7 +376,7 @@ function PdfViewerInner({
     ro.observe(splitRoot)
     return () => ro.disconnect()
   }, [])
-  const sizeOf = (p: number) => sizes[p - 1] ?? firstSize ?? DEFAULT_SIZE
+  const sizeOf = (p: number) => knownSize(p) ?? firstSize ?? DEFAULT_SIZE
   const widthAtHeight = (d: { w: number; h: number }) => (d.h > 0 && pagedH > 0 ? Math.ceil((pagedH / d.h) * d.w + PAGE_PAD * 2 + 2) : 0)
   const spreadW = widthAtHeight(spreadFitDims(spreadPages(spreadStart(currentPage, numPages), numPages).map(sizeOf)))
   const singleW = widthAtHeight(sizeOf(currentPage))
@@ -367,8 +398,8 @@ function PdfViewerInner({
     () => (spreadOn ? spreadPages(spreadStart(currentPage, numPages), numPages) : [currentPage]),
     [spreadOn, currentPage, numPages],
   )
-  const curSize = sizes[currentPage - 1] ?? firstSize ?? DEFAULT_SIZE
-  const fitDims = spreadOn ? spreadFitDims(shownPages.map((p) => sizes[p - 1] ?? curSize)) : curSize
+  const curSize = knownSize(currentPage) ?? firstSize ?? DEFAULT_SIZE
+  const fitDims = spreadOn ? spreadFitDims(shownPages.map((p) => knownSize(p) ?? curSize)) : curSize
   // Uses the pages actually on screen (a cover is often narrower than the text pages).
   const besideWidth =
     besideSpread && !panelSized && besidePlan !== 'none' && fitDims.h > 0 && pagedH > 0
@@ -1069,7 +1100,7 @@ function PdfViewerInner({
   const lastShown = shownPages[shownPages.length - 1] ?? currentPage
 
   const renderPage = (p: number, eager: boolean) => {
-    const size = sizes[p - 1] ?? curSize
+    const size = knownSize(p) ?? curSize
     return (
       <PdfPageView
         key={p}

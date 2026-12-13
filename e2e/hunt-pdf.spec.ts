@@ -131,3 +131,23 @@ test('highlight, quote into note panel', async ({ page }) => {
   await expect(page.locator('.ProseMirror').getByText(/Sayfa 1/).first()).toBeVisible({ timeout: 10_000 })
   expect(errors).toEqual([])
 })
+
+test('Kaydırma on a long book: canvas memory stays bounded far into the book', async ({ page }) => {
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(161, true), 'uzun.pdf')
+  await setMode(page, 'Kaydırma')
+  await goToPage(page, 145)
+  await expect(page.getByLabel('PDF okuyucu')).toHaveAttribute('data-current-page', '145', { timeout: 10_000 })
+  // Scroll through a stretch of pages like a reader would.
+  const reader = page.getByLabel('PDF okuyucu')
+  for (let i = 0; i < 12; i++) {
+    await reader.hover()
+    await page.mouse.wheel(0, 900)
+    await page.waitForTimeout(120)
+  }
+  await page.waitForTimeout(1500)
+  const mpx = await page.evaluate(() => Array.from(document.querySelectorAll('canvas')).reduce((s, c) => s + c.width * c.height, 0) / 1e6)
+  // Before the fix every page kept two full-size ink canvases: 1300M pixels here, which froze the tablet.
+  expect(mpx).toBeLessThan(60)
+  expect(errors).toEqual([])
+})

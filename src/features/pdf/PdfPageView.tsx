@@ -344,7 +344,9 @@ function PdfPageViewImpl({
           )),
         )}
       </div>
-      {ink && <InkLayer ink={ink} page={pageNumber} width={baseWidth * scale} height={baseHeight * scale} />}
+      {/* Only pages near the screen get ink canvases: in Kaydırma a long book would otherwise hold two
+          full-page canvases for every page (gigabytes of GPU memory, enough to freeze a tablet). */}
+      {ink && near && <InkLayer ink={ink} page={pageNumber} width={baseWidth * scale} height={baseHeight * scale} />}
     </div>
   )
 }
