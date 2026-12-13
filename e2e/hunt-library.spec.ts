@@ -29,9 +29,14 @@ test('add book manually: validation, cancel, save', async ({ page }) => {
   await dlg.getByRole('button', { name: 'Kaynağı ekle' }).click()
   await expect(dlg.getByText('Başlık gereklidir.')).toBeVisible()
   await dlg.getByRole('textbox', { name: /^Başlık/ }).fill('Test Kitabı')
+  await expect(dlg.getByRole('textbox', { name: /^Başlık/ })).toHaveValue('Test Kitabı')
   await dlg.getByLabel('Toplam sayfa').fill('0')
-  await dlg.getByRole('button', { name: 'Kaynağı ekle' }).click()
-  await expect(dlg.getByText(/pozitif/)).toBeVisible()
+  await expect(dlg.getByLabel('Toplam sayfa')).toHaveValue('0')
+  // CI is slower: retry the submit until the validation message shows (a click can land mid-layout).
+  await expect(async () => {
+    await dlg.getByRole('button', { name: 'Kaynağı ekle' }).click()
+    await expect(dlg.getByText(/pozitif/)).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 10_000 })
   await dlg.getByLabel('Toplam sayfa').fill('200')
   await dlg.getByRole('button', { name: 'Daha fazla bilgi' }).click()
   await dlg.getByLabel('Şu anki sayfa').fill('300')
