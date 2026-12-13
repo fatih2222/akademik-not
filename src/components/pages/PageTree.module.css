@@ -210,3 +210,45 @@ button.twist:hover {
   border-radius: var(--radius-md);
   box-shadow: inset 0 0 0 2px var(--color-primary);
 }
+
+/* Sidebar groups (Kitaplar / Notlar) and book rows */
+.groupToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  font: inherit;
+  color: var(--color-text-subtle);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.groupToggle:hover .heading {
+  color: var(--color-text-muted);
+}
+.notesHead {
+  margin-top: var(--space-3);
+  border-radius: var(--radius-md);
+}
+.hint {
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-subtle);
+}
+.dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text) 14%, transparent);
+}
+@media (pointer: coarse) {
+  .groupToggle {
+    min-height: var(--touch-target);
+  }
+}

@@ -144,9 +144,6 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
 
         <div className={styles.group}>
           <NavItem to="/" end icon={HomeIcon} label="Ana Sayfa" collapsed={collapsed} />
-          <NavItem to="/sources" icon={LibraryIcon} label="Kitaplık" count={counts.sources} collapsed={collapsed} />
-          <NavItem to="/notes" icon={NotesIcon} label="Notlar" count={counts.notes} collapsed={collapsed} />
-          <NavItem to="/collections" icon={ShelfIcon} label="Raflar" count={counts.collections} collapsed={collapsed} />
           <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<span className={styles.kbdHint}><Kbd>{IS_APPLE ? '⌘ K' : 'Ctrl K'}</Kbd></span>} collapsed={collapsed} />
           <NavItem to="/settings" icon={SettingsIcon} label="Ayarlar" collapsed={collapsed} />
           {collapsed && !onCloseDrawer && (
@@ -169,6 +166,13 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
             <span>Daha fazla</span>
             <ChevronDownIcon size={14} className={cx(styles.chev, !moreOpen && styles.chevClosed)} aria-hidden="true" />
           </button>
+          {(moreOpen || collapsed) && (
+            <>
+              <NavItem to="/sources" icon={LibraryIcon} label="Kitaplık" count={counts.sources} collapsed={collapsed} />
+              <NavItem to="/notes" icon={NotesIcon} label="Tüm notlar" count={counts.notes} collapsed={collapsed} />
+              <NavItem to="/collections" icon={ShelfIcon} label="Raflar" count={counts.collections} collapsed={collapsed} />
+            </>
+          )}
           {(moreOpen || collapsed) && (
             <NavItem to="/trash" icon={TrashIcon} label="Çöp Kutusu" count={counts.trash} collapsed={collapsed} />
           )}

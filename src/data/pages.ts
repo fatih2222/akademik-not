@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useRef } from 'react'
 import { db } from './db'
+import { sourceCoverColor } from './cover'
 import { createNote } from './repo'
-import type { Note, NoteKind } from './types'
+import type { Note, NoteKind, Source } from './types'
 
 /* Page tree (Notion-like): every note can hold sub-pages via `parentId`. */
 
@@ -73,6 +75,105 @@ export function buildPageTree(notes: readonly Note[]): PageTree {
   roots.sort(byPosition)
   for (const list of children.values()) list.sort(byPosition)
   return { roots, children, byId }
+}
+
+/** A book row of the sidebar tree. */
+export interface LibraryBook {
+  id: string
+  title: string
+  color: string
+}
+
+/** One tree for the sidebar: books with their notes, plus free notes. Structure always follows `parentId`. */
+export interface LibraryTree {
+  books: LibraryBook[]
+  /** Top-level notes per book id (books without notes have no entry). */
+  bookRoots: Map<string, PageNode[]>
+  /** Top-level notes without a (living) book. */
+  freeRoots: PageNode[]
+  children: Map<string, PageNode[]>
+  byId: Map<string, PageNode>
+}
+
+/** Pure: builds the sidebar tree. Notes whose book is missing or trashed count as free notes. */
+export function buildLibraryTree(notes: readonly Note[], sources: readonly Pick<Source, 'id' | 'title' | 'coverColor' | 'deletedAt'>[]): LibraryTree {
+  const base = buildPageTree(notes)
+  const live = sources.filter((s) => !s.deletedAt)
+  const bookIds = new Set(live.map((s) => s.id))
+  const bookRoots = new Map<string, PageNode[]>()
+  const freeRoots: PageNode[] = []
+  for (const node of base.byId.values()) {
+    if (node.parentId && base.byId.has(node.parentId)) continue
+    if (node.sourceId && bookIds.has(node.sourceId)) {
+      const list = bookRoots.get(node.sourceId)
+      if (list) list.push(node)
+      else bookRoots.set(node.sourceId, [node])
+    } else freeRoots.push(node)
+  }
+  freeRoots.sort(byPosition)
+  for (const list of bookRoots.values()) list.sort(byPosition)
+  const books = live
+    .map((s) => ({ id: s.id, title: s.title.trim() || 'Adsız kaynak', color: sourceCoverColor(s) }))
+    .sort((a, b) => a.title.localeCompare(b.title, 'tr'))
+  return { books, bookRoots, freeRoots, children: base.children, byId: base.byId }
+}
+
+/**
+ * Reuses the previous tree's node objects and list arrays where nothing changed, so memoised rows
+ * do not re-render on every autosave of an unrelated note.
+ */
+export function stabilizeLibraryTree(prev: LibraryTree | undefined, next: LibraryTree): LibraryTree {
+  if (!prev) return next
+  const same = (a: PageNode, b: PageNode) =>
+    a.title === b.title && a.excerpt === b.excerpt && a.kind === b.kind && a.sourceId === b.sourceId && a.parentId === b.parentId && a.position === b.position && a.childCount === b.childCount
+  const byId = new Map<string, PageNode>()
+  for (const [id, n] of next.byId) {
+    const old = prev.byId.get(id)
+    byId.set(id, old && same(old, n) ? old : n)
+  }
+  const list = (a: PageNode[], old: PageNode[] | undefined): PageNode[] => {
+    const mapped = a.map((n) => byId.get(n.id)!)
+    return old && old.length === mapped.length && old.every((n, i) => n === mapped[i]) ? old : mapped
+  }
+  const children = new Map<string, PageNode[]>()
+  for (const [id, kids] of next.children) children.set(id, list(kids, prev.children.get(id)))
+  const bookRoots = new Map<string, PageNode[]>()
+  for (const [id, roots] of next.bookRoots) bookRoots.set(id, list(roots, prev.bookRoots.get(id)))
+  const booksSame =
+    prev.books.length === next.books.length && prev.books.every((b, i) => b.id === next.books[i].id && b.title === next.books[i].title && b.color === next.books[i].color)
+  return { books: booksSame ? prev.books : next.books, bookRoots, freeRoots: list(next.freeRoots, prev.freeRoots), children, byId }
+}
+
+/** Sets the book of a note and of everything below it (`null` = no book). Call inside a transaction. */
+async function setSourceDeep(id: string, sourceId: string | null): Promise<void> {
+  const now = Date.now()
+  const seen = new Set<string>()
+  const stack = [id]
+  while (stack.length) {
+    const cur = stack.pop()!
+    if (seen.has(cur)) continue
+    seen.add(cur)
+    await db.notes.update(cur, { sourceId, updatedAt: now })
+    for (const k of await db.notes.where('parentId').equals(cur).primaryKeys()) stack.push(k as string)
+  }
+}
+
+/** Makes a note a top-level note of a book (or a free note when `sourceId` is null), with its sub-notes. */
+export async function placeNoteInBook(id: string, sourceId: string | null, target: PlaceTarget = {}): Promise<void> {
+  await db.transaction('rw', db.notes, async () => {
+    await placeNote(id, { parentId: null, ...target })
+    await setSourceDeep(id, sourceId)
+  })
+}
+
+export function useLibraryTree(): LibraryTree | undefined {
+  const prev = useRef<LibraryTree | undefined>(undefined)
+  return useLiveQuery(async () => {
+    const [notes, sources] = await Promise.all([db.notes.toArray(), db.sources.toArray()])
+    const next = stabilizeLibraryTree(prev.current, buildLibraryTree(notes, sources))
+    prev.current = next
+    return next
+  }, [])
 }
 
 /** The ids of `id` and everything below it (for cycle checks). */

@@ -22,12 +22,14 @@ async function seedTree(page: Page) {
   })
 }
 
-test('sidebar lists Raflar in the main group', async ({ page }) => {
+test('sidebar: main nav on top, library links under Daha fazla', async ({ page }) => {
   await page.goto('./')
   const nav = page.getByRole('navigation', { name: 'Ana gezinti' })
-  const labels = await nav.locator('a[href$="/"], a[href*="/sources"], a[href*="/notes"], a[href*="/collections"], a[href*="/search"], a[href*="/settings"]').allInnerTexts()
-  const order = labels.map((t) => t.split('\n')[0].trim()).filter((t) => ['Ana Sayfa', 'Kitaplık', 'Notlar', 'Raflar', 'Ara', 'Ayarlar'].includes(t))
-  expect(order).toEqual(['Ana Sayfa', 'Kitaplık', 'Notlar', 'Raflar', 'Ara', 'Ayarlar'])
+  const top = await nav.locator('a[href$="/"], a[href*="/search"], a[href*="/settings"]').allInnerTexts()
+  expect(top.map((t) => t.split('\n')[0].trim()).filter((t) => ['Ana Sayfa', 'Ara', 'Ayarlar'].includes(t))).toEqual(['Ana Sayfa', 'Ara', 'Ayarlar'])
+  const more = nav.getByRole('button', { name: 'Daha fazla' })
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
+  for (const name of ['Kitaplık', 'Tüm notlar', 'Raflar', 'Çöp Kutusu']) await expect(nav.getByRole('link', { name })).toBeVisible()
 })
 
 test('book page shows notes as a tree and remembers the view', async ({ page }) => {
@@ -81,5 +83,36 @@ test('Turkish year suffix, edition and cover casing', async ({ page }) => {
     return (await d.db.sources.toArray()).map((s) => s.edition)
   })
   expect(edition).toContain('5')
+  expect(errors).toEqual([])
+})
+
+test('sidebar tree: books hold their notes, free notes sit under Notlar, drop on a book files a note', async ({ page }) => {
+  const errors = watch(page)
+  const { bookId, parentId } = await seedTree(page)
+  const free = await page.evaluate(async () => {
+    const d = await import('/src/data/index.ts')
+    return (await d.createNote({ sourceId: null, title: 'Serbest Fikir', kind: 'free' })).id
+  })
+  await page.goto(`./notes/${parentId}`)
+  const books = page.getByRole('tree', { name: 'Kitaplar' })
+  // The open note's book and its ancestors are revealed.
+  await expect(books.getByRole('link', { name: 'Niyazi Kitabı' })).toBeVisible()
+  await expect(books.getByRole('link', { name: 'Konu A' })).toBeVisible()
+  await expect(books.getByRole('link', { name: 'Konu B' })).toBeVisible()
+  const notes = page.getByRole('tree', { name: 'Sayfalar' })
+  await expect(notes.getByRole('link', { name: 'Serbest Fikir' })).toBeVisible()
+
+  // Drag the free note onto the book row: it becomes a top-level note of that book.
+  const from = await notes.getByRole('link', { name: 'Serbest Fikir' }).boundingBox()
+  const to = await books.getByRole('link', { name: 'Niyazi Kitabı' }).boundingBox()
+  if (!from || !to) throw new Error('no boxes')
+  await page.mouse.move(from.x + 30, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 40, from.y + from.height / 2 - 14, { steps: 4 })
+  await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 10 })
+  await page.mouse.up()
+  await expect(books.getByRole('link', { name: 'Serbest Fikir' })).toBeVisible({ timeout: 10_000 })
+  const sourceId = await page.evaluate(async (id) => (await (await import('/src/data/index.ts')).getNote(id))?.sourceId, free)
+  expect(sourceId).toBe(bookId)
   expect(errors).toEqual([])
 })

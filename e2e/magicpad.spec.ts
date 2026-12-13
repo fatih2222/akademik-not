@@ -18,7 +18,9 @@ test('navigation is visible and primary items are finger-sized', async ({ page }
   await expect(nav).toBeVisible()
   // Never the phone layout on this device.
   await expect(page.getByRole('navigation', { name: 'Alt gezinti' })).toBeHidden()
-  for (const name of ['Kitaplık', 'Notlar']) {
+  const more = nav.getByRole('button', { name: 'Daha fazla' })
+  if ((await more.count()) && (await more.getAttribute('aria-expanded')) === 'false') await more.click()
+  for (const name of ['Kitaplık', 'Tüm notlar']) {
     const link = nav.getByRole('link', { name }).first()
     await expect(link).toBeVisible()
     const box = await link.boundingBox()

@@ -45,8 +45,8 @@ export async function openPdf(page: Page, buffer: Buffer, name = 'sayfali.pdf') 
   await (await chooser).setFiles({ name, mimeType: 'application/pdf', buffer })
   await page.waitForURL(/\/pdf\//, { timeout: 8000 }).catch(() => undefined)
   if (!/\/pdf\//.test(page.url())) {
-    await page.getByText(new RegExp(name.replace(/\.pdf$/, '').replace(/[-_ ]/g, '[-_ ]'), 'i')).first().click()
-    const open = page.getByRole('link', { name: /PDF'i aç|Oku|PDF/ }).first()
+    await page.locator('main').getByText(new RegExp(name.replace(/\.pdf$/, '').replace(/[-_ ]/g, '[-_ ]'), 'i')).first().click()
+    const open = page.locator('main').getByRole('link', { name: /PDF['’]i aç|Oku|PDF/ }).first()
     if (await open.count()) await open.click()
   }
   await expect(page).toHaveURL(/\/pdf\//, { timeout: 10_000 })
