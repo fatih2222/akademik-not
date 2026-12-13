@@ -72,6 +72,9 @@ export async function openPdfBlob(blob: Blob) {
     BinaryDataFactory: BundledBinaryDataFactory,
     useWorkerFetch: false,
     cMapPacked: true,
+    // A scanned page with a gigantic embedded image would be decoded at full size and can exhaust a
+    // tablet's memory; such images are skipped instead (30M pixels is far above normal scans).
+    maxImageSize: 30_000_000,
   })
 }
 

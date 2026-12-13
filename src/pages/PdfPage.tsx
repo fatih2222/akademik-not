@@ -148,7 +148,47 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   }, [setPanelOpen])
   const quoteDone = useCallback((id: number) => setQuote((q) => (q && q.id === id ? null : q)), [])
   // Resume where the reader left off unless the URL asks for a page; fixed for this visit.
-  const [initialPage] = useState(() => pageParam ?? (source.currentPage && source.currentPage > 0 ? source.currentPage : undefined))
+  // Crash guard: a mark is kept while a resumed page is opening. If it is still there on the next
+  // open, the last attempt froze the app (or the tablet), so the book opens at the start instead.
+  const openingKey = `akademik-not:pdf-opening:${source.id}`
+  const [stuckPage] = useState<number | null>(() => {
+    try {
+      const v = Number(localStorage.getItem(openingKey))
+      return Number.isFinite(v) && v > 0 ? v : null
+    } catch {
+      return null
+    }
+  })
+  const [initialPage] = useState(() =>
+    pageParam ?? (stuckPage ? undefined : source.currentPage && source.currentPage > 0 ? source.currentPage : undefined),
+  )
+  useEffect(() => {
+    try {
+      localStorage.setItem(openingKey, String(initialPage ?? 1))
+    } catch {
+      /* ignore */
+    }
+    const t = window.setTimeout(() => {
+      try {
+        localStorage.removeItem(openingKey)
+      } catch {
+        /* ignore */
+      }
+    }, 10_000)
+    return () => {
+      window.clearTimeout(t)
+      // Leaving normally is not a freeze.
+      try {
+        localStorage.removeItem(openingKey)
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [openingKey, initialPage])
+  useEffect(() => {
+    if (stuckPage && !pageParam && stuckPage > 1)
+      toast.info(`Son açılışta s. ${stuckPage} açılırken uygulama takıldı; kitap baştan açıldı.`)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sourceRef = useRef(source)
   useEffect(() => {
