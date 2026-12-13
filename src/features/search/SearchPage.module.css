@@ -228,12 +228,6 @@
   color: inherit;
   border-radius: var(--radius-sm);
 }
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-top: var(--space-2);
-}
 
 .pdfGroup {
   padding: var(--space-3) var(--space-4);

@@ -103,7 +103,6 @@ export interface SourceFilter {
   status?: ReadingStatus
   favorite?: boolean
   collectionId?: string
-  tag?: string
   sort?: SourceSort
 }
 
@@ -115,7 +114,6 @@ export async function listSourcesFiltered(opts: SourceFilter = {}): Promise<Sour
   if (opts.status) list = list.filter((s) => sourceStatus(s) === opts.status)
   if (opts.favorite) list = list.filter((s) => !!s.favorite)
   if (opts.collectionId) list = list.filter((s) => s.collectionIds.includes(opts.collectionId!))
-  if (opts.tag) list = list.filter((s) => s.tags.includes(opts.tag!))
   switch (opts.sort ?? 'updated') {
     case 'title':
       list.sort((a, b) => trCompare(a.title, b.title))

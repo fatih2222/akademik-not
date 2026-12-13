@@ -487,10 +487,6 @@ hr {
   border-color: var(--color-primary);
   color: var(--color-on-primary);
 }
-.chip-tag::before {
-  content: '#';
-  opacity: 0.55;
-}
 
 .card {
   background: var(--color-surface);

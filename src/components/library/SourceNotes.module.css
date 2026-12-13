@@ -111,11 +111,6 @@
   font-family: var(--font-serif);
   overflow-wrap: anywhere;
 }
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
 @media (max-width: 600px) {
   .group {
     grid-template-columns: 48px minmax(0, 1fr);

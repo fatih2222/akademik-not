@@ -15,11 +15,10 @@ const mk = (id: string, title: string, extra: Partial<NoteLike> = {}): NoteLike 
   content: docOf(para(text(`${title} metni`))),
   plainText: `${title} metni`,
   createdAt: 1000 + Number(id.replace(/\D/g, '') || 0),
-  tags: [],
   ...extra,
 })
 
-const OPTS = { style: 'apa' as const, grouping: 'source' as const, includePages: true, includeTags: true }
+const OPTS = { style: 'apa' as const, grouping: 'source' as const, includePages: true }
 const book = { id: 's', title: 'Kitap', citable: { type: 'book' as const, title: 'Kitap', authors: ['A B'], year: 1964 } }
 
 describe('hasOwnNumber', () => {

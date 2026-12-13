@@ -1,2 +1,2 @@
 export { NoteEditor, type NoteEditorHandle } from './NoteEditor'
-export { Backlinks, ConceptDescription } from './Backlinks'
+export { Backlinks } from './Backlinks'

@@ -21,7 +21,6 @@ import {
   Badge,
   ButtonLink,
   Button,
-  Chip,
   CopyIcon,
   Dialog,
   DownloadIcon,
@@ -149,11 +148,6 @@ export function SourceDetailPage() {
             {imprint && <p className={styles.headLine}>{imprint}</p>}
             <div className={styles.badgeRow}>
               <Badge tone="accent">{SOURCE_TYPE_LABELS[s.type]}</Badge>
-              {s.tags.map((t) => (
-                <Chip key={t} tag size="sm" to={`/tags/${encodeURIComponent(t)}`}>
-                  {t}
-                </Chip>
-              ))}
             </div>
             <ReadingStatusButton source={s} disabled={trashed} />
             {!trashed && <ReadingSessionControl source={s} />}

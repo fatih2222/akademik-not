@@ -2,7 +2,7 @@ import { formatPageRange } from '../../components/notes/pageRange'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { NOTE_KINDS, NOTE_KIND_LABELS, useAllTags, useCollections, useSources } from '../../data'
+import { NOTE_KINDS, NOTE_KIND_LABELS, useCollections, useSources } from '../../data'
 import type { NoteKind, Source } from '../../data'
 import { SourceCover } from '../../components/library/SourceCover'
 import {
@@ -128,15 +128,6 @@ function NoteOrSourceRow({
               <Marked segments={snippet} />
             </p>
           )}
-          {hit.tags.length > 0 && (
-            <div className={styles.tags}>
-              {hit.tags.map((t) => (
-                <Badge key={t} size="sm">
-                  #{t}
-                </Badge>
-              ))}
-            </div>
-          )}
         </div>
       </Link>
     </li>
@@ -206,10 +197,9 @@ function usePageTexts(hits: SearchHit[]): Map<string, string> {
   return texts
 }
 
-const currentFilters = (kind: string, sourceId: string, tag: string, collectionId: string, sort: SortMode, tab: Tab): SearchFilters => ({
+const currentFilters = (kind: string, sourceId: string, collectionId: string, sort: SortMode, tab: Tab): SearchFilters => ({
   k: kind,
   s: sourceId,
-  g: tag,
   c: collectionId,
   o: sort === 'newest' ? 'newest' : '',
   t: tab === 'all' ? '' : tab,
@@ -226,7 +216,6 @@ export function SearchPage() {
   const urlQ = params.get('q') ?? ''
   const kind = (params.get('k') ?? '') as NoteKind | ''
   const sourceId = params.get('s') ?? ''
-  const tag = params.get('g') ?? ''
   const collectionId = params.get('c') ?? ''
   const sort = (params.get('o') === 'newest' ? 'newest' : 'relevance') as SortMode
   const tab = (['note', 'source', 'pdf'].includes(params.get('t') ?? '') ? params.get('t') : 'all') as Tab
@@ -246,7 +235,6 @@ export function SearchPage() {
   )
 
   const sources = useSources()
-  const tags = useAllTags()
   const collections = useCollections()
   const saved = useSavedSearches()
   const recent = useRecentSearches()
@@ -313,8 +301,8 @@ export function SearchPage() {
     )
 
   const searchParams = useMemo(
-    () => ({ query: debounced, kind, sourceId, tag, collectionId, sort }),
-    [debounced, kind, sourceId, tag, collectionId, sort],
+    () => ({ query: debounced, kind, sourceId, collectionId, sort }),
+    [debounced, kind, sourceId, collectionId, sort],
   )
   const syncResponse = useMemo(() => {
     void version // re-run when the index content changes
@@ -382,7 +370,7 @@ export function SearchPage() {
   const flatIndex = useMemo(() => new Map(flat.map((h, i) => [h.key, i])), [flat])
 
   // Reset selection/paging whenever the result set definition changes (derived during render).
-  const resetKey = [debounced, kind, sourceId, tag, collectionId, sort, tab].join('\u0001')
+  const resetKey = [debounced, kind, sourceId, collectionId, sort, tab].join('\u0001')
   const [prevKey, setPrevKey] = useState(resetKey)
   if (prevKey !== resetKey) {
     setPrevKey(resetKey)
@@ -391,7 +379,7 @@ export function SearchPage() {
     setExpanded(new Set())
   }
 
-  const hasFilter = !!(kind || sourceId || tag || collectionId)
+  const hasFilter = !!(kind || sourceId || collectionId)
   const parsed = response.parsed
   const hasAnyFilter = hasFilter || parsed.hasOperators
   const total = response.isBrowse ? response.hits.length : byType.note.length + byType.source.length + pdfGroups.length
@@ -433,7 +421,7 @@ export function SearchPage() {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)
-        for (const k of ['k', 's', 'g', 'c']) next.delete(k)
+        for (const k of ['k', 's', 'c']) next.delete(k)
         return next
       },
       { replace: true },
@@ -450,7 +438,7 @@ export function SearchPage() {
 
   const sortedSources = useMemo(() => [...(sources ?? [])].sort((a, b) => a.title.localeCompare(b.title, 'tr')), [sources])
   const building = index.getStatus() === 'building'
-  const filtersNow = currentFilters(kind, sourceId, tag, collectionId, sort, tab)
+  const filtersNow = currentFilters(kind, sourceId, collectionId, sort, tab)
 
   async function onSave() {
     const query = input.trim()
@@ -528,11 +516,6 @@ export function SearchPage() {
 
         {parsed.hasOperators && (
           <div className={styles.operators} role="group" aria-label="Algılanan işleçler">
-            {parsed.filters.tags.map((t) => (
-              <Badge key={`t${t}`} tone="accent" size="sm">
-                etiket: {t}
-              </Badge>
-            ))}
             {parsed.filters.kinds.map((k) => (
               <Badge key={`k${k}`} tone="accent" size="sm">
                 tür: {NOTE_KIND_LABELS[k].toLocaleLowerCase('tr')}
@@ -596,14 +579,6 @@ export function SearchPage() {
             {sortedSources.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title}
-              </option>
-            ))}
-          </Select>
-          <Select aria-label="Etiket" value={tag} onChange={(e) => setParam('g', e.target.value)}>
-            <option value="">Tüm etiketler</option>
-            {(tags ?? []).map((t) => (
-              <option key={t.tag} value={t.tag}>
-                #{t.tag} ({t.count})
               </option>
             ))}
           </Select>

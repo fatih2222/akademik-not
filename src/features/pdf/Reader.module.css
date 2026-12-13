@@ -178,8 +178,15 @@
   white-space: nowrap;
   color: var(--color-text-muted);
 }
-.searchNote {
+.searchNoteRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin: var(--space-1) var(--space-1) 0;
+}
+.searchNote {
+  margin: 0;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }

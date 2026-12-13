@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
-import type { Note, PdfRect } from '../../data'
+import { getPageOcrWords, type Note, type PdfRect } from '../../data'
 import { clientPointToPage, clientRectsToPageRects, hitTestRects, type HitTarget } from './geometry'
 import { foldTurkish } from './fold'
 import { findMatches, matchLength } from './pdfSearch'
@@ -9,6 +9,7 @@ import { renderLimiter } from './renderLimiter'
 import { renderPixelScale } from './renderScale'
 import { observeVisibility } from './visibility'
 import { InkLayer, type InkContext } from './InkLayer'
+import { buildOcrTextLayer } from './ocrLayer'
 import styles from './PdfViewer.module.css'
 
 
@@ -32,6 +33,10 @@ export interface PdfPageViewProps {
   eager?: boolean
   /** Pen ink (shared across pages); the overlay is skipped when absent. */
   ink?: InkContext
+  /** The stored PDF; lets a recognised (OCR) page get its selectable text layer. */
+  fileId?: string
+  /** Bumped when this page's text was just recognised: the text layer is rebuilt without re-rendering the canvas. */
+  ocrStamp?: number
 }
 
 /** Keep fewer pages alive when zoomed in (pixel budget instead of a fixed distance). */
@@ -107,6 +112,8 @@ function PdfPageViewImpl({
   activeSerial,
   eager,
   ink,
+  fileId,
+  ocrStamp = 0,
 }: PdfPageViewProps) {
   const pageRef = useRef<HTMLDivElement>(null)
   const canvasHostRef = useRef<HTMLDivElement>(null)
@@ -118,6 +125,10 @@ function PdfPageViewImpl({
   const [textVersion, setTextVersion] = useState(0)
   const [hits, setHits] = useState<PdfRect[][]>([])
   const servedSerial = useRef(-1)
+  const geometry = useRef({ w: baseWidth * scale, h: baseHeight * scale, scale })
+  useLayoutEffect(() => {
+    geometry.current = { w: baseWidth * scale, h: baseHeight * scale, scale }
+  }, [baseWidth, baseHeight, scale])
 
   // Highlight rects are pointer-events: none so the text layer underneath stays
   // selectable; hover and clicks are hit-tested here instead.
@@ -226,22 +237,30 @@ function PdfPageViewImpl({
         release()
         release = null
 
-        const container = document.createElement('div')
-        container.className = styles.textLayer
-        container.style.setProperty('--total-scale-factor', String(scale))
-        const layer = new pdfjs.TextLayer({
-          textContentSource: page.streamTextContent(),
-          container,
-          viewport,
-        })
-        textLayer = layer
-        await layer.render()
+        // A recognised (scanned) page gets a text layer built from its OCR word boxes.
+        const ocrWords = fileId ? await getPageOcrWords(fileId, pageNumber) : undefined
         if (cancelled) return
-        // pdf.js "endOfContent": a sentinel the selection can end in, so dragging through empty
-        // areas does not make the selection jump to the end of the page.
-        const end = document.createElement('div')
-        end.className = styles.endOfContent
-        container.append(end)
+        let container: HTMLElement
+        if (ocrWords) {
+          container = buildOcrTextLayer(ocrWords, viewport.width, viewport.height, { layer: styles.textLayer, end: styles.endOfContent }, scale)
+        } else {
+          container = document.createElement('div')
+          container.className = styles.textLayer
+          container.style.setProperty('--total-scale-factor', String(scale))
+          const layer = new pdfjs.TextLayer({
+            textContentSource: page.streamTextContent(),
+            container,
+            viewport,
+          })
+          textLayer = layer
+          await layer.render()
+          if (cancelled) return
+          // pdf.js "endOfContent": a sentinel the selection can end in, so dragging through empty
+          // areas does not make the selection jump to the end of the page.
+          const end = document.createElement('div')
+          end.className = styles.endOfContent
+          container.append(end)
+        }
         textHost.replaceChildren(container)
         textHost.style.transform = ''
         page.cleanup()
@@ -260,7 +279,24 @@ function PdfPageViewImpl({
       renderTask?.cancel()
       textLayer?.cancel()
     }
-  }, [near, doc, pageNumber, scale, scrollRoot])
+  }, [near, doc, pageNumber, scale, scrollRoot, fileId])
+
+  // Text of this page was just recognised: swap in the OCR text layer over the canvas that is already there.
+  useEffect(() => {
+    const textHost = textHostRef.current
+    if (!ocrStamp || !fileId || !textHost) return
+    let cancelled = false
+    void getPageOcrWords(fileId, pageNumber).then((words) => {
+      if (cancelled || !words || renderedScale.current === null) return
+      const g = geometry.current
+      textHost.replaceChildren(buildOcrTextLayer(words, g.w, g.h, { layer: styles.textLayer, end: styles.endOfContent }, g.scale))
+      textHost.style.transform = ''
+      setTextVersion((v) => v + 1)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [ocrStamp, fileId, pageNumber])
 
   // Free canvas memory when the page leaves the neighbourhood.
   useEffect(() => {

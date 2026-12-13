@@ -156,10 +156,6 @@
 .pages {
   font-variant-numeric: tabular-nums;
 }
-.more {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-subtle);
-}
 @media (max-width: 600px) {
   .card {
     padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);

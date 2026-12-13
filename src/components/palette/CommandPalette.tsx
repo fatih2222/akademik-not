@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useAllTags, useCollections } from '../../data'
+import { useCollections } from '../../data'
 import { foldTurkish, getSearchIndex } from '../../features/search'
 import { composeOptionsForPath, useNoteComposer } from '../compose'
 import { SourceFormDialog } from '../library/SourceFormDialog'
@@ -40,7 +40,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const toast = useToast()
   const { setTheme } = usePreferences()
   const [addSource, setAddSource] = useState(false)
-  const tags = useAllTags()
   const shelves = useCollections()
   const index = getSearchIndex()
   useSyncExternalStore(index.subscribe, index.getVersion)
@@ -89,8 +88,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const match = (s: string) => fold(s).includes(q)
     const out: Item[] = commands.filter((c) => match(`${c.label} ${c.keywords ?? ''}`))
     for (const s of shelves ?? []) if (match(s.name)) out.push({ id: `s-${s.id}`, group: 'Raflar', label: s.name, to: `/collections/${s.id}` })
-    for (const t of (tags ?? []).filter((t) => match(t.tag)).slice(0, 5))
-      out.push({ id: `t-${t.tag}`, group: 'Etiketler', label: `#${t.tag}`, hint: String(t.count), to: `/tags/${encodeURIComponent(t.tag)}` })
     try {
       let pdfs = 0
       for (const h of index.search({ query }).hits) {
@@ -105,7 +102,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     return out
     // index.getVersion() changes when the index updates
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, query, tags, shelves, index.getVersion(), composer, pathname, setTheme, toast])
+  }, [open, query, shelves, index.getVersion(), composer, pathname, setTheme, toast])
 
   const current = Math.min(active, Math.max(0, items.length - 1))
   useEffect(() => {
@@ -116,7 +113,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     if (!item) return
     onClose()
     if (item.to) {
-      if (item.group === 'Sonuçlar' || item.group === 'Etiketler' || item.group === 'Raflar')
+      if (item.group === 'Sonuçlar' || item.group === 'Raflar')
         pushRecent({ label: item.label, to: item.to, hint: item.hint })
       navigate(item.to)
     } else item.run?.()
@@ -148,7 +145,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               aria-expanded="true"
               aria-controls="palette-list"
               aria-activedescendant={items[current] ? `pal-${items[current].id}` : undefined}
-              placeholder="Not, kitap, etiket ara ya da komut yaz…"
+              placeholder="Not, kitap ara ya da komut yaz…"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value)

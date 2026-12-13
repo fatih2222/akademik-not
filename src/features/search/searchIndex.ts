@@ -13,7 +13,6 @@ export interface SearchParams {
   query: string
   kind?: NoteKind | ''
   sourceId?: string
-  tag?: string
   collectionId?: string
   sort?: SortMode
 }
@@ -26,7 +25,6 @@ export interface SearchHit {
   score: number
   ts: number
   kind?: NoteKind
-  tags: string[]
   sourceId?: string
   sourceTitle?: string
   page?: number
@@ -65,7 +63,6 @@ interface IndexDoc {
   type: HitType
   title: string
   body: string
-  tags: string
   meta: string
 }
 
@@ -98,10 +95,10 @@ const yieldToUi = () => new Promise<void>((r) => setTimeout(r, 0))
 
 function newMini(): MiniSearch<IndexDoc> {
   return new MiniSearch<IndexDoc>({
-    fields: ['title', 'body', 'tags', 'meta'],
+    fields: ['title', 'body', 'meta'],
     tokenize,
     processTerm: (t) => (keepTerm(t) ? t : null),
-    searchOptions: { boost: { title: 3, tags: 2, meta: 1.5 }, combineWith: 'AND' },
+    searchOptions: { boost: { title: 3, meta: 1.5 }, combineWith: 'AND' },
   })
 }
 
@@ -113,7 +110,6 @@ function noteDoc(n: Note, src: Source | undefined): IndexDoc {
     type: 'note',
     title: n.title,
     body: n.plainText,
-    tags: n.tags.join(' '),
     meta: [src?.title, src?.authors.join(' '), NOTE_KIND_LABELS[n.kind], pages].filter(Boolean).join(' '),
   }
 }
@@ -124,13 +120,12 @@ function sourceDoc(s: Source): IndexDoc {
     type: 'source',
     title: s.title,
     body: [s.publisher, s.year, s.isbn].filter((x) => x != null && x !== '').join(' '),
-    tags: s.tags.join(' '),
     meta: s.authors.join(' '),
   }
 }
 
 function pageDoc(p: PdfPageText): IndexDoc {
-  return { id: `p:${p.id}`, type: 'pdf', title: '', body: p.text, tags: '', meta: '' }
+  return { id: `p:${p.id}`, type: 'pdf', title: '', body: p.text, meta: '' }
 }
 
 type Db = typeof db
@@ -566,10 +561,6 @@ export class SearchIndex {
     const src = this.sourceOf(rec)
     if (p.kind && (rec.type !== 'note' || rec.note?.kind !== p.kind)) return false
     if (p.sourceId && src?.id !== p.sourceId) return false
-    if (p.tag) {
-      const tags = rec.type === 'note' ? rec.note!.tags : src?.tags
-      if (!tags?.includes(p.tag)) return false
-    }
     if (p.collectionId) {
       const cols = rec.type === 'note' ? rec.note!.collectionIds : src?.collectionIds
       if (!cols?.includes(p.collectionId)) return false
@@ -581,10 +572,6 @@ export class SearchIndex {
     if (f.kinds.length || f.sourceTypes.length) {
       const ok = rec.type === 'note' ? f.kinds.includes(rec.note!.kind) : !!src && f.sourceTypes.includes(src.type)
       if (!ok) return false
-    }
-    if (f.tags.length) {
-      const tags = (rec.type === 'note' ? rec.note!.tags : src?.tags)?.map(foldTurkish) ?? []
-      if (!f.tags.every((t) => tags.some((x) => x === t || x.startsWith(t)))) return false
     }
     if (f.sources.length) {
       if (!src) return false
@@ -610,7 +597,7 @@ export class SearchIndex {
   /** Searchable text of a record that is kept in memory (notes, sources). */
   private docTextOf(rec: Rec): string {
     const d = rec.type === 'note' ? noteDoc(rec.note!, this.sourceOf(rec)) : sourceDoc(rec.source!)
-    return `${d.title}\n${d.body}\n${d.tags}\n${d.meta}`
+    return `${d.title}\n${d.body}\n${d.meta}`
   }
 
   private toHit(rec: Rec, score: number, terms: string[], phrases: string[]): SearchHit {
@@ -625,7 +612,6 @@ export class SearchIndex {
         score,
         ts: n.updatedAt,
         kind: n.kind,
-        tags: n.tags,
         sourceId: src?.id,
         sourceTitle: src?.title,
         page: n.pageStart,
@@ -644,7 +630,6 @@ export class SearchIndex {
         title: s.title,
         score,
         ts: s.updatedAt,
-        tags: s.tags,
         sourceId: s.id,
         text: [s.authors.join(', '), s.publisher, s.year].filter((x) => x != null && x !== '').join(' · '),
         terms,
@@ -659,7 +644,6 @@ export class SearchIndex {
       title: src?.title ?? 'PDF',
       score,
       ts: src?.updatedAt ?? 0,
-      tags: src?.tags ?? [],
       sourceId: src?.id,
       sourceTitle: src?.title,
       fileId: pg.fileId,
@@ -693,10 +677,10 @@ export class SearchIndex {
     const { terms, phrases } = parseQuery(parsed.text)
     const sort = params.sort ?? 'relevance'
     const f = parsed.filters
-    const hasFilter = !!(params.kind || params.sourceId || params.tag || params.collectionId || parsed.hasOperators)
+    const hasFilter = !!(params.kind || params.sourceId || params.collectionId || parsed.hasOperators)
     const checkText = phrases.length > 0 || parsed.exclude.terms.length > 0 || parsed.exclude.phrases.length > 0
 
-    // Browse mode: no query terms => recent notes (and sources when filtering by source/tag/collection).
+    // Browse mode: no query terms => recent notes (and sources when filtering by source/collection).
     if (terms.length === 0 && phrases.length === 0) {
       const hits: SearchHit[] = []
       const noKindOnlyFilter = params.kind || (f.kinds.length > 0 && f.sourceTypes.length === 0)

@@ -31,7 +31,6 @@ import {
   validateSourceDraft,
   type SourceErrors,
 } from "./library/sourceValidation";
-import { TagInput } from "./TagInput";
 import {
   Button,
   Checkbox,
@@ -181,7 +180,6 @@ export function SourceForm({
   const [collectionIds, setCollectionIds] = useState<string[]>(
     initial?.collectionIds ?? [],
   );
-  const [tags, setTags] = useState<string[]>(initial?.tags ?? []);
   const [errors, setErrors] = useState<SourceErrors>({});
   const [saving, setSaving] = useState(false);
   const [lookupOpen, setLookupOpen] = useState(!!startWithLookup);
@@ -209,7 +207,6 @@ export function SourceForm({
         initial.rating ||
         initial.favorite
       ) ||
-      tags.length > 0 ||
       collectionIds.length > 0 ||
       sourceStatus(initial) !== "to-read" ||
       initial.type !== "book"
@@ -334,7 +331,6 @@ export function SourceForm({
           rating: rating || undefined,
           favorite,
           collectionIds,
-          tags,
         },
         coverChange,
       );
@@ -604,16 +600,6 @@ export function SourceForm({
                     Henüz raf yok. Raflar sayfasından oluşturabilirsiniz.
                   </p>
                 )}
-              </div>
-              <div
-                role="group"
-                aria-labelledby={`${uid}-tags`}
-                className={styles.stackSm}
-              >
-                <span id={`${uid}-tags`} className={styles.miniLabel}>
-                  Etiketler
-                </span>
-                <TagInput value={tags} onChange={setTags} />
               </div>
             </div>
           )}

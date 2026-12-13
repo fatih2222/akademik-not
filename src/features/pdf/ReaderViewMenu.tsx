@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { SegmentedControl, Switch } from '../../components/ui'
+import { Button, SegmentedControl, Switch } from '../../components/ui'
 import styles from './Reader.module.css'
 
 export type ReadMode = 'page' | 'scroll'
@@ -15,6 +15,8 @@ interface ReaderViewMenuProps {
   onNight: (on: boolean) => void
   highlightMode: boolean
   onHighlightMode: (on: boolean) => void
+  /** Text recognition of scanned pages. */
+  ocr?: { running: boolean; label: string | null; onPage: () => void; onBook: () => void; onStop: () => void }
   /** Extra controls at the bottom (e.g. the reading session). */
   extra?: ReactNode
 }
@@ -30,6 +32,7 @@ export function ReaderViewMenu({
   onNight,
   highlightMode,
   onHighlightMode,
+  ocr,
   extra,
 }: ReaderViewMenuProps) {
   return (
@@ -65,6 +68,28 @@ export function ReaderViewMenu({
           description="Seçilen metin hemen vurgulanır"
         />
       </div>
+      {ocr && (
+        <div className={styles.menuSection}>
+          <span className={styles.menuCaption}>Metin tanıma</span>
+          {ocr.running ? (
+            <div className={styles.menuExtra}>
+              {ocr.label && <span role="status">{ocr.label}</span>}
+              <Button size="sm" onClick={ocr.onStop}>
+                Durdur
+              </Button>
+            </div>
+          ) : (
+            <div className={styles.menuExtra}>
+              <Button size="sm" onClick={ocr.onPage}>
+                Bu sayfanın metnini tanı
+              </Button>
+              <Button size="sm" onClick={ocr.onBook}>
+                Tüm kitabı tanı
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       {extra && (
         <div className={styles.menuSection}>
           <span className={styles.menuCaption}>Okuma oturumu</span>

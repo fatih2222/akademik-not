@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { journalEdit, settleJournal } from '../notes/draftJournal'
-import { PageRangeInput } from '../notes/PageRangeInput'
-import { formatPageRange } from '../notes/pageRange'
 import { flushAllAutosaves, useAutosave, type SaveStatus } from '../notes/useAutosave'
 import { MovePageDialog } from '../pages'
-import { Button, CloseIcon, Dialog, DropdownMenu, Icon, IconButton, PlusIcon, useToast, type MenuItem } from '../ui'
+import { CloseIcon, DropdownMenu, Icon, IconButton, PlusIcon, useToast, type MenuItem } from '../ui'
 import { NoteEditor, type NoteEditorHandle } from '../../features/editor'
 import { createNote, db, discardNoteIfEmpty, getNote, pageLabel, useNotesBySource, type Note, type NoteKind } from '../../data'
 import { NotePicker } from './NotePicker'
+import { PanelMeta } from './PanelMeta'
 import { appendPageQuote, type QuoteRequest } from './quote'
 import { ResizeIcon } from './splitIcons'
 import styles from './split.module.css'
@@ -32,10 +31,11 @@ interface EditorProps {
   onRequestDone: (id: number) => void
   onJumpToPage?: (page: number) => void
   onOpenNote: (id: string) => void
+  onNoteChanged: () => void
 }
 
 /** Edits one note with the same autosave + journal pattern as NotePage. */
-function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onOpenNote }: EditorProps) {
+function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onOpenNote, onNoteChanged }: EditorProps) {
   const toast = useToast()
   const noteId = note.id
   const [title, setTitle] = useState(note.title)
@@ -114,7 +114,6 @@ function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onO
     onRequestDone(request.id)
   }, [request, save, onRequestDone])
 
-  const pages = formatPageRange(note.pageStart, note.pageEnd)
   return (
     <div
       className={styles.body}
@@ -152,24 +151,22 @@ function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onO
           }
         }}
       />
-      {(trail.length > 0 || pages) && (
-        <div className={styles.meta}>
-          {trail.length > 0 && (
-            <span className={styles.trail}>
-              Üst not:{' '}
-              {trail.map((c, i) => (
-                <span key={c.id}>
-                  {i > 0 && ' › '}
-                  <button type="button" className={styles.crumb} onClick={() => onOpenNote(c.id)}>
-                    {c.title}
-                  </button>
-                </span>
-              ))}
-            </span>
-          )}
-          {pages && <span className={styles.pages}>s. {pages}</span>}
-        </div>
-      )}
+      <div className={styles.meta}>
+        {trail.length > 0 && (
+          <span className={styles.trail}>
+            Üst not:{' '}
+            {trail.map((c, i) => (
+              <span key={c.id}>
+                {i > 0 && ' › '}
+                <button type="button" className={styles.crumb} onClick={() => onOpenNote(c.id)}>
+                  {c.title}
+                </button>
+              </span>
+            ))}
+          </span>
+        )}
+        <PanelMeta note={note} onSaved={onNoteChanged} />
+      </div>
       <div className={styles.status} aria-live="polite">
         {statusText(status)}
       </div>
@@ -186,53 +183,6 @@ function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onO
         }}
       />
     </div>
-  )
-}
-
-function PageRangeDialog({ note, onClose, onSaved }: { note: Note; onClose: () => void; onSaved: () => void }) {
-  const toast = useToast()
-  const [range, setRange] = useState<{
-    start: number | undefined
-    end: number | undefined
-    error: string | null
-  }>({
-    start: note.pageStart,
-    end: note.pageEnd,
-    error: null,
-  })
-  async function submit() {
-    if (range.error) return
-    const patch = { pageStart: range.start, pageEnd: range.end }
-    try {
-      journalEdit(note.id, patch)
-      const at = Date.now()
-      await db.notes.update(note.id, { ...patch, updatedAt: at })
-      settleJournal(note.id, at)
-      onSaved()
-      onClose()
-    } catch {
-      toast.error('Sayfa kaydedilemedi.')
-    }
-  }
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title="Sayfa aralığı"
-      size="sm"
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            Vazgeç
-          </Button>
-          <Button variant="primary" disabled={!!range.error} onClick={() => void submit()}>
-            Kaydet
-          </Button>
-        </>
-      }
-    >
-      <PageRangeInput start={range.start} end={range.end} onChange={(start, end, error) => setRange({ start, end, error })} />
-    </Dialog>
   )
 }
 
@@ -270,7 +220,7 @@ export function SideNotePanel({
   const toast = useToast()
   const notes = useNotesBySource(sourceId)
   const [current, setCurrent] = useState<Note | null | undefined>(undefined)
-  const [dialog, setDialog] = useState<'range' | 'move' | null>(null)
+  const [dialog, setDialog] = useState<'move' | null>(null)
   // While a new note is being created the open note is inert, so keystrokes never land in it.
   const [makingNote, setMakingNote] = useState(false)
   const [trail, setTrail] = useState<Crumb[]>([])
@@ -430,7 +380,6 @@ export function SideNotePanel({
   ]
   const moreItems: MenuItem[] = current
     ? [
-        { label: 'Sayfa aralığı…', onSelect: () => setDialog('range') },
         { label: 'Taşı…', onSelect: () => setDialog('move') },
         { label: 'Notu tam ekranda aç', to: `/notes/${current.id}` },
         { type: 'separator' },
@@ -495,15 +444,13 @@ export function SideNotePanel({
             onRequestDone={onRequestDone}
             onJumpToPage={onJumpToPage}
             onOpenNote={(id) => void select(id)}
+            onNoteChanged={() => void refresh()}
           />
         </div>
       ) : (
         <div className={styles.empty}>
           {current === undefined ? 'Yükleniyor…' : 'Bu kaynak için bir not seçin ya da yeni not oluşturun.'}
         </div>
-      )}
-      {dialog === 'range' && current && (
-        <PageRangeDialog note={current} onClose={() => setDialog(null)} onSaved={() => void refresh()} />
       )}
       {dialog === 'move' && current && (
         <MovePageDialog

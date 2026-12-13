@@ -1,4 +1,4 @@
-import { Button, TagIcon, TrashIcon } from '../ui'
+import { Button, TrashIcon } from '../ui'
 import { ShelfAddIcon } from './icons'
 import styles from './BulkBar.module.css'
 
@@ -8,13 +8,12 @@ interface Props {
   onSelectAll: () => void
   onClear: () => void
   onShelf: () => void
-  onTag: () => void
   onTrash: () => void
   onDone: () => void
 }
 
 /** Sticky action bar of the multi-select mode. */
-export function BulkBar({ count, total, onSelectAll, onClear, onShelf, onTag, onTrash, onDone }: Props) {
+export function BulkBar({ count, total, onSelectAll, onClear, onShelf, onTrash, onDone }: Props) {
   const none = count === 0
   return (
     <div className={styles.bar} role="region" aria-label="Toplu işlemler">
@@ -33,9 +32,6 @@ export function BulkBar({ count, total, onSelectAll, onClear, onShelf, onTag, on
       <div className={styles.actions}>
         <Button icon={<ShelfAddIcon size={18} />} disabled={none} onClick={onShelf}>
           Rafa ekle
-        </Button>
-        <Button icon={<TagIcon size={18} />} disabled={none} onClick={onTag}>
-          Etiket ekle
         </Button>
         <Button variant="danger" icon={<TrashIcon size={18} />} disabled={none} onClick={onTrash}>
           Çöp kutusuna taşı

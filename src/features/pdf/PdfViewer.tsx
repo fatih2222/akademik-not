@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { getPageInk, getPdfFile, savePageInk } from '../../data'
 import type { Note, PdfAnchor } from '../../data'
-import { CloseIcon, Icon, IconButton, SearchIcon, usePrompt, useToast } from '../../components/ui'
+import { Button, CloseIcon, Icon, IconButton, SearchIcon, usePrompt, useToast } from '../../components/ui'
 import { HIGHLIGHT_COLORS } from './colors'
 import { distance, isDoubleTap, midpoint, pinchRatio, placeFloatingBar, wheelZoomRatio, type Point, type Tap } from './gesture'
 import { getPdfIndexStatus, indexPdfText, subscribePdfIndexProgress } from './indexPdfText'
@@ -15,6 +15,7 @@ import { attachPenSelection } from './penSelect'
 import { canSpread, spreadFitDims, spreadLabel, spreadPages, spreadStart, spreadWindow, turnSpread } from './spread'
 import { useWakeLock } from './wakeLock'
 import { PdfPageView } from './PdfPageView'
+import { cancelOcr, getOcrState, ocrBook, ocrPage, subscribeOcr, type OcrState } from './ocrJob'
 import type { InkContext } from './InkLayer'
 import { InkToolbar } from './InkToolbar'
 import { isInkColor, type InkColor, type InkMode } from './ink'
@@ -229,7 +230,12 @@ function PdfViewerInner({
   const lastAnchor = useRef({ page: 1, frac: 0 })
   const skipAnchorRestore = useRef(false)
 
-  const search = usePdfSearch(doc, fileId, currentPage)
+  // Text recognition of scanned pages: job state, pages finished since opening (their text layers are
+  // rebuilt) and a counter that makes the in-reader search re-read the stored texts.
+  const [ocr, setOcr] = useState<OcrState>(getOcrState)
+  const [ocrStamps, setOcrStamps] = useState<Record<number, number>>({})
+  const [textRev, setTextRev] = useState(0)
+  const search = usePdfSearch(doc, fileId, currentPage, textRev)
 
   // ---- Load the document ----
   useEffect(() => {
@@ -314,6 +320,30 @@ function PdfViewerInner({
       cancelled = true
     }
   }, [doc, currentPage, sizes, onScreenSizes])
+
+  // ---- Text recognition progress; a run never outlives the open document ----
+  useEffect(() => {
+    if (!doc) return
+    let alive = true
+    const unsub = subscribeOcr((state, finished) => {
+      if (!alive) return
+      setOcr(state)
+      if (finished && finished.fileId === fileId) {
+        setOcrStamps((m) => ({ ...m, [finished.page]: (m[finished.page] ?? 0) + 1 }))
+        setTextRev((r) => r + 1)
+        void getPdfIndexStatus(fileId)
+          .then((status) => {
+            if (alive) setIndexInfo((i) => ({ ...i, status }))
+          })
+          .catch(() => undefined)
+      }
+    })
+    return () => {
+      alive = false
+      unsub()
+      cancelOcr()
+    }
+  }, [doc, fileId])
 
   // ---- Resumable text indexing (only missing pages), reported as progress ----
   useEffect(() => {
@@ -1098,11 +1128,41 @@ function PdfViewerInner({
 
   const searchQuery = searchOpen ? search.query : ''
   const scanned = indexInfo.status?.scannedLikely === true
-  const searchNote = scanned
-    ? 'Bu PDF taranmış görünüyor; içinde arama yapılamaz.'
-    : indexInfo.progress
-      ? `Metin dizinleniyor: ${indexInfo.progress[0]} / ${indexInfo.progress[1]}`
-      : null
+  const ocrHere = ocr.fileId === fileId
+  const ocrRunning = ocr.running && ocrHere
+  const ocrFailed = !ocr.running && ocrHere && ocr.error !== null
+  const recognizePage = () => {
+    if (doc) ocrPage(fileId, doc, currentPage)
+  }
+  const recognizeBook = () => {
+    if (doc) void ocrBook(fileId, doc, currentPage)
+  }
+  const searchNote = ocrRunning
+    ? `Metin tanınıyor: ${Math.min(ocr.done, ocr.total)} / ${ocr.total} sayfa`
+    : ocrFailed
+      ? ocr.error === 'network'
+        ? 'Metin tanınamadı: ilk kullanımda dil verisi için internet gerekir.'
+        : 'Metin tanınamadı. Yeniden deneyin.'
+      : scanned
+        ? 'Bu PDF taranmış görünüyor; içinde arama yapılamaz.'
+        : indexInfo.progress
+          ? `Metin dizinleniyor: ${indexInfo.progress[0]} / ${indexInfo.progress[1]}`
+          : null
+  const searchNoteActions =
+    ocrRunning ? (
+      <Button size="sm" onClick={cancelOcr}>
+        Durdur
+      </Button>
+    ) : scanned || ocrFailed ? (
+      <>
+        <Button size="sm" onClick={recognizePage}>
+          Metni tanı
+        </Button>
+        <Button size="sm" onClick={recognizeBook}>
+          Tüm kitabı tanı
+        </Button>
+      </>
+    ) : null
   const label = numPages === 0 ? '– / –' : spreadOn ? spreadLabel(shownPages, numPages) : `${currentPage} / ${numPages}`
   const lastShown = shownPages[shownPages.length - 1] ?? currentPage
 
@@ -1124,6 +1184,8 @@ function PdfViewerInner({
         searchQuery={searchQuery}
         activeMatch={search.active?.page === p ? search.active.index : -1}
         activeSerial={search.serial}
+        fileId={fileId}
+        ocrStamp={ocrStamps[p] ?? 0}
       />
     )
   }
@@ -1214,12 +1276,17 @@ function PdfViewerInner({
                   highlightMode={highlightMode}
                   onHighlightMode={changeHighlightMode}
                   extra={menuExtra}
+                  ocr={
+                    scanned || ocrRunning || ocrFailed
+                      ? { running: ocrRunning, label: searchNote, onPage: recognizePage, onBook: recognizeBook, onStop: cancelOcr }
+                      : undefined
+                  }
                 />
               )}
             </span>
           </div>
         </div>
-        {searchOpen && <ReaderSearchBar search={search} inputRef={searchInputRef} onClose={closeSearch} note={searchNote} />}
+        {searchOpen && <ReaderSearchBar search={search} inputRef={searchInputRef} onClose={closeSearch} note={searchNote} noteActions={searchNoteActions} />}
       </header>
 
       <div ref={stageWrapRef} className={styles.stageWrap}>

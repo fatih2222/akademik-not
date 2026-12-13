@@ -101,12 +101,21 @@ test('panel: one-row header, long titles wrap, sub-notes and the tree picker', a
   await opts.nth(1).click()
   await expect(page.getByRole('textbox', { name: 'Not başlığı' })).toHaveValue('Alt not bir')
 
-  // ⋯ menu: page range through the single-field entry.
+  // Properties line: page range edited in place (Enter saves, Esc cancels), no "Sayfa aralığı…" in the ⋯ menu.
   await panel(page).getByRole('button', { name: 'Not menüsü' }).click()
-  await page.getByRole('menuitem', { name: 'Sayfa aralığı…' }).click()
-  await page.getByRole('textbox', { name: 'Sayfa' }).fill('s. 3–5')
-  await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
-  await expect(panel(page).getByText('s. 3–5')).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Sayfa aralığı…' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await panel(page).getByRole('button', { name: 'Sayfa ekle' }).or(panel(page).getByRole('button', { name: /^s\. / })).click()
+  const range = panel(page).getByRole('textbox', { name: 'Sayfa' })
+  await expect(range).toBeFocused()
+  await range.fill('s. 7')
+  await range.press('Escape')
+  await expect(range).toHaveCount(0)
+  await panel(page).getByRole('button', { name: /^s\. |Sayfa ekle/ }).click()
+  await panel(page).getByRole('textbox', { name: 'Sayfa' }).fill('s. 3–5')
+  await panel(page).getByRole('textbox', { name: 'Sayfa' }).press('Enter')
+  await expect(panel(page).getByRole('button', { name: 's. 3–5' })).toBeVisible()
+  await expectPanelClean(page)
   expect(errors).toEqual([])
 })
 

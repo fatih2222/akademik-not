@@ -4,7 +4,6 @@ import { isQuotaError, STORAGE_FULL_MESSAGE } from '../shell/storageFull'
 import { createNote, db, type NoteKind } from '../../data'
 import { plainTextToDoc } from '../notes/content'
 import { splitTitleBody } from '../notes/autoTitle'
-import { parseHashtags } from '../notes/hashtags'
 import { useToast } from '../ui'
 
 /** Options for creating a note through the single, app-wide "+ Not" entry point. */
@@ -57,7 +56,7 @@ export function NoteComposerProvider({ children }: { children: ReactNode }) {
             pageStart,
             pageEnd,
             collectionIds: opts.collectionIds ?? [],
-            ...(text ? { title: text.title, tags: parseHashtags(body), content: plainTextToDoc(text.body), plainText: text.body } : {}),
+            ...(text ? { title: text.title, content: plainTextToDoc(text.body), plainText: text.body } : {}),
           })
           navigate(`/notes/${note.id}`)
         } catch (e) {

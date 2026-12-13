@@ -2,7 +2,7 @@ import { memo, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { NOTE_KIND_LABELS, type NoteKind, type Source } from '../../data'
 import { formatPages, snippet } from '../../lib/format'
-import { BranchIcon, CheckIcon, Chip, Icon, cx } from '../ui'
+import { BranchIcon, CheckIcon, Icon, cx } from '../ui'
 import { displayTitle } from './autoTitle'
 import { relativeDay } from './dates'
 import { noteDisplayParts } from './noteDisplay'
@@ -10,8 +10,6 @@ import { PinIcon } from './icons'
 import type { NoteLike } from './noteListing'
 import { SourceMini } from './SourceMini'
 import styles from './NoteCard.module.css'
-
-const MAX_TAGS = 3
 
 interface Props {
   note: NoteLike
@@ -25,7 +23,7 @@ interface Props {
   onToggle?: (id: string) => void
 }
 
-/** One note in a list: kind accent bar, title, 2-line excerpt, source with cover, page, tags, pin. */
+/** One note in a list: kind accent bar, title, 2-line excerpt, source with cover, page, pin. */
 export const NoteCard = memo(function NoteCard({ note, source, hideSource, parentLabel, selectMode, selected, onToggle }: Props) {
   const pages = formatPages(note.pageStart, note.pageEnd)
   const parts = noteDisplayParts(note, displayTitle(note))
@@ -57,12 +55,6 @@ export const NoteCard = memo(function NoteCard({ note, source, hideSource, paren
         <div className={styles.meta}>
           {!hideSource && source && <SourceMini source={source} />}
           {pages && <span className={styles.pages}>{pages}</span>}
-          {note.tags.slice(0, MAX_TAGS).map((t) => (
-            <Chip key={t} tag size="sm">
-              {t}
-            </Chip>
-          ))}
-          {note.tags.length > MAX_TAGS && <span className={styles.more}>+{note.tags.length - MAX_TAGS}</span>}
         </div>
       </div>
     </>

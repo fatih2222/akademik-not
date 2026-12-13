@@ -15,7 +15,7 @@ async function pageFor(noteId: string, numbering: boolean): Promise<{ input: Not
   const data = await loadExportData({ kind: 'note', noteId })
   const doc = buildDocument(
     { title: data.title, exportedAt: new Date(), sources: data.sources, looseNotes: data.looseNotes, linkTitles: data.linkTitles },
-    { style: 'apa', grouping: 'source', includePages: true, includeTags: true, numbering },
+    { style: 'apa', grouping: 'source', includePages: true, numbering },
   )
   const note = doc.sections[0]?.notes[0] ?? doc.sections[0]?.sub?.[0]?.notes[0]
   if (!note) throw new Error('Not bulunamadı.')

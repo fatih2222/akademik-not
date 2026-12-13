@@ -72,7 +72,7 @@ function noteToMd(note: ExportNote, base: number): string {
   const title = note.title || (note.kindLabel ? '' : 'Başlıksız not')
   const text = note.kindLabel ? `${note.kindLabel}${title ? `: ${escapeMd(title)}` : ''}` : escapeMd(title)
   const head = `${note.number ? `${note.number} ` : ''}${text}`
-  const meta = [note.pages, note.sourceTitle && escapeMd(note.sourceTitle), note.tags.length && `Etiketler: ${note.tags.map(escapeMd).join(', ')}`]
+  const meta = [note.pages, note.sourceTitle && escapeMd(note.sourceTitle)]
     .filter(Boolean)
     .join(' · ')
   const parts = [`${hashes} ${head}`]

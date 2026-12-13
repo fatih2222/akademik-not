@@ -53,7 +53,6 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
   const [style, setStyle] = useState<CitationStyle>('apa')
   const [grouping, setGrouping] = useState<Grouping>('source')
   const [includePages, setIncludePages] = useState(true)
-  const [includeTags, setIncludeTags] = useState(true)
   const [numbering, setNumbering] = useState(true)
   const [includeChildren, setIncludeChildren] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -79,7 +78,7 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
       const data = await loadExportData(scope, { includeChildren })
       const doc = buildDocument(
         { title: data.title, exportedAt: new Date(), sources: data.sources, looseNotes: data.looseNotes, linkTitles: data.linkTitles },
-        { style, grouping: isShelf && hasSources ? grouping : 'source', includePages, includeTags, numbering },
+        { style, grouping: isShelf && hasSources ? grouping : 'source', includePages, numbering },
       )
       if (format === 'pdf') {
         // Lazy: the HTML renderer and print helper stay out of the main bundle.
@@ -148,7 +147,6 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
         )}
 
         <Checkbox label="Sayfa numaralarını ekle" checked={includePages} onChange={(e) => setIncludePages(e.target.checked)} />
-        <Checkbox label="Etiketleri ekle" checked={includeTags} onChange={(e) => setIncludeTags(e.target.checked)} />
         <Checkbox label="Başlıkları numaralandır" checked={numbering} onChange={(e) => setNumbering(e.target.checked)} />
         {isShelf && <Checkbox label="Alt notları da ekle" checked={includeChildren} onChange={(e) => setIncludeChildren(e.target.checked)} />}
       </div>

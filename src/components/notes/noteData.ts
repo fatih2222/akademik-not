@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, trashNotesWithSubpages, type Collection, type Note, type Source } from '../../data'
+import { db, trashNotesWithSubpages, type Collection, type Note } from '../../data'
 import type { NoteLike } from './noteListing'
-import { dedupeTags, sameTag, tagKey } from './tags'
 
 const alive = (r: { deletedAt?: number | null }) => !r.deletedAt
 /** Excerpts only need the start of the text; keeps list memory small. */
@@ -35,32 +34,6 @@ export function usePinnedNotes(limit = 6): NoteLike[] | undefined {
       .slice(0, limit)
       .map(toNoteLike)
   }, [limit])
-}
-
-export interface TagData {
-  /** Every stored spelling that is equivalent to the requested tag. */
-  variants: string[]
-  notes: NoteLike[]
-  sources: Source[]
-}
-
-/** Notes and sources carrying a tag, matching all case variants ("Felsefe" = "felsefe"). */
-export function useTagData(tag: string): TagData | undefined {
-  return useLiveQuery(async () => {
-    const key = tagKey(tag)
-    const [noteTags, sourceTags] = await Promise.all([
-      db.notes.orderBy('tags').uniqueKeys(),
-      db.sources.orderBy('tags').uniqueKeys(),
-    ])
-    const variants = [...new Set([tag, ...[...noteTags, ...sourceTags].map(String).filter((t) => tagKey(t) === key)])]
-    const [notes, sources] = await Promise.all([
-      db.notes.where('tags').anyOf(variants).distinct().filter(alive).toArray(),
-      db.sources.where('tags').anyOf(variants).distinct().filter(alive).toArray(),
-    ])
-    notes.sort((a, b) => b.updatedAt - a.updatedAt)
-    sources.sort((a, b) => b.updatedAt - a.updatedAt)
-    return { variants, notes: notes.map(toNoteLike), sources }
-  }, [tag])
 }
 
 export interface ShelfCount {
@@ -120,52 +93,4 @@ export async function addNotesToCollection(
       n.updatedAt = now
     })
   return targets.length
-}
-
-/** Adds tags (case-insensitively deduplicated) to many notes. */
-export async function addTagsToNotes(ids: string[], tags: string[]): Promise<void> {
-  const now = Date.now()
-  await db.notes
-    .where('id')
-    .anyOf(ids)
-    .modify((n: Note) => {
-      const next = dedupeTags([...n.tags, ...tags])
-      if (next.length === n.tags.length) return
-      n.tags = next
-      n.updatedAt = now
-    })
-}
-
-/**
- * Renames/merges a tag on every note and source (trashed ones too) in one transaction.
- * `from` lists all spellings to replace; `to` is the final spelling.
- */
-export async function renameTag(from: string[], to: string): Promise<void> {
-  const now = Date.now()
-  const replace = (tags: string[]) => dedupeTags(tags.map((t) => (from.some((f) => sameTag(f, t)) ? to : t)))
-  await db.transaction('rw', [db.notes, db.sources, db.concepts], async () => {
-    // Carry concept descriptions over to the new tag (keep an existing one on the target).
-    const target = await db.concepts.get(to)
-    for (const f of from) {
-      if (f === to) continue
-      const c = await db.concepts.get(f)
-      if (!c) continue
-      if (!target?.description?.trim()) await db.concepts.put({ ...c, tag: to, updatedAt: now })
-      await db.concepts.delete(f)
-    }
-    await db.notes
-      .where('tags')
-      .anyOf(from)
-      .modify((n: Note) => {
-        n.tags = replace(n.tags)
-        n.updatedAt = now
-      })
-    await db.sources
-      .where('tags')
-      .anyOf(from)
-      .modify((s: Source) => {
-        s.tags = replace(s.tags)
-        s.updatedAt = now
-      })
-  })
 }

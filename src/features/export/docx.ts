@@ -111,7 +111,7 @@ function noteParagraphs(note: ExportNote): Paragraph[] {
   const title = note.title || (note.kindLabel ? '' : 'Başlıksız not')
   const text = note.kindLabel ? `${note.kindLabel}${title ? `: ${title}` : ''}` : title
   const head = `${note.number ? `${note.number} ` : ''}${text}`
-  const meta = [note.pages, note.sourceTitle, note.tags.length ? `Etiketler: ${note.tags.join(', ')}` : undefined]
+  const meta = [note.pages, note.sourceTitle]
     .filter(Boolean)
     .join(' · ')
   const out = [new Paragraph({ heading: HEADINGS[Math.min(5, 2 + (note.depth ?? 0))], children: [new TextRun({ text: head })] })]

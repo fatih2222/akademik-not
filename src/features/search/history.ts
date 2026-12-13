@@ -15,8 +15,6 @@ export interface SearchFilters {
   k?: string
   /** Source id. */
   s?: string
-  /** Tag. */
-  g?: string
   /** Collection id. */
   c?: string
   /** 'newest' or empty. */
@@ -38,7 +36,7 @@ export interface StorageLike {
   setItem(key: string, value: string): void
 }
 
-const FILTER_KEYS: (keyof SearchFilters)[] = ['k', 's', 'g', 'c', 'o', 't']
+const FILTER_KEYS: (keyof SearchFilters)[] = ['k', 's', 'c', 'o', 't']
 
 /** Drops empty filter values. */
 export function cleanFilters(f: SearchFilters): SearchFilters {

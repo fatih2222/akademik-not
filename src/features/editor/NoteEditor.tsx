@@ -13,6 +13,8 @@ import { Icon, IconButton, usePrompt, useToast } from '../../components/ui'
 import { createPage } from '../../data/pages'
 import { toEditorDoc } from './content'
 import { BoldIcon, FocusIcon, HighlightIcon, ItalicIcon, LinkIcon } from './editorIcons'
+import { BlockHandle } from './BlockHandle'
+import { BlockKeys } from './blockKeys'
 import { Drawing } from './drawingNode'
 import { EditorToolbar } from './EditorToolbar'
 import { normalizeLinkUrl } from './linkUrl'
@@ -79,6 +81,7 @@ export function NoteEditor({ value, onChange, placeholder, noteId, onOpenSubpage
   const linkKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false)
   const [focusMode, setFocusMode] = useState(readFocusMode)
   const lastPointer = useRef('')
+  const boxRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     onChangeRef.current = onChange
@@ -189,6 +192,7 @@ export function NoteEditor({ value, onChange, placeholder, noteId, onOpenSubpage
       TableCell,
       TaskList,
       TaskItem.configure({ nested: true }),
+      BlockKeys,
       PageQuote,
       Drawing,
       Subpage.configure({
@@ -333,7 +337,10 @@ export function NoteEditor({ value, onChange, placeholder, noteId, onOpenSubpage
   return (
     <div className={`${styles.root} ${focusMode ? styles.focusMode : ''}`}>
       <EditorToolbar editor={editor} onLink={() => void editLink()} onEditPageQuote={() => void askPageNumber()} />
-      <EditorContent editor={editor} className={styles.content} />
+      <div ref={boxRef} className={styles.contentBox} data-block-box="">
+        <EditorContent editor={editor} className={styles.content} />
+        {editor.isEditable && <BlockHandle editor={editor} boxRef={boxRef} />}
+      </div>
       <BubbleBar editor={editor} onLink={() => void editLink()} />
       <NoteLinkMenu editor={editor} noteId={noteId} keyHandlerRef={linkKeyRef} />
       <SlashMenu

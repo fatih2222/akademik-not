@@ -24,7 +24,7 @@ describe('search history', () => {
   it('saves, de-duplicates, persists and removes searches', () => {
     const s = mem()
     const h = createSearchHistory(s)
-    const a = h.save({ name: 'Kant', query: 'kant', filters: { k: 'quote', g: '' } })!
+    const a = h.save({ name: 'Kant', query: 'kant', filters: { k: 'quote', c: '' } })!
     expect(a.filters).toEqual({ k: 'quote' })
     expect(h.save({ name: 'Yeni ad', query: 'kant', filters: { k: 'quote' } })!.id).toBe(a.id)
     expect(h.getSaved()).toHaveLength(1)

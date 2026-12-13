@@ -3,17 +3,6 @@ import { autoTitle, firstSentence } from './autoTitle'
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim()
 
-/** Removes `#tag` tokens that are shown as tag chips; other hashtags stay. */
-export function stripShownHashtags(text: string, tags: readonly string[]): string {
-  if (tags.length === 0) return norm(text)
-  const shown = new Set(tags.map((t) => t.toLocaleLowerCase('tr')))
-  const out = text.replace(/(^|[\s(])#([\p{L}\p{N}_-]+)/gu, (m, pre: string, tag: string) => {
-    const t = tag.replace(/[-_]+$/, '').toLocaleLowerCase('tr')
-    return shown.has(t) ? pre : m
-  })
-  return norm(out)
-}
-
 /**
  * True when the title is an automatic one that just repeats the start of the body (its first
  * sentence, possibly cut with an ellipsis). A typed title that happens to be the body's first
@@ -29,13 +18,13 @@ export function titleRepeatsBody(title: string, body: string): boolean {
   return lower(autoTitle(body)) === t || lower(firstSentence(body)) === t
 }
 
-/** What a list item shows: an optional title line plus the (tag-free) body text. */
+/** What a list item shows: an optional title line plus the body text. */
 export function noteDisplayParts(
-  note: { title: string; plainText: string; tags: readonly string[] },
+  note: { title: string; plainText: string },
   displayTitle: string,
 ): { title: string | null; body: string } {
-  const body = stripShownHashtags(note.plainText, note.tags)
-  const title = stripShownHashtags(displayTitle, note.tags)
+  const body = norm(note.plainText)
+  const title = norm(displayTitle)
   if (!body) return { title: title || null, body: '' }
   return { title: titleRepeatsBody(title, body) ? null : title, body }
 }

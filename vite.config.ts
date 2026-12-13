@@ -44,6 +44,13 @@ export default defineConfig(({ command, isPreview }) => ({
             handler: 'CacheFirst',
             options: { cacheName: 'pdf-cmaps', expiration: { maxEntries: 200 } },
           },
+          {
+            // tesseract.js worker + wasm core from jsdelivr: kept so OCR works offline after first use
+            // (language data is cached by tesseract itself in IndexedDB).
+            urlPattern: ({ url }) => url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('tesseract'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'tesseract', expiration: { maxEntries: 20 }, cacheableResponse: { statuses: [0, 200] } },
+          },
         ],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,

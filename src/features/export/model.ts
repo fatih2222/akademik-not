@@ -37,8 +37,6 @@ export interface ExportNote {
   kindLabel: string
   /** "s. 12–14", only when page numbers are included. */
   pages?: string
-  /** Only when tags are included. */
-  tags: string[]
   /** Set in date grouping, where notes from several sources share one list. */
   sourceTitle?: string
   blocks: Block[]
@@ -75,7 +73,7 @@ export interface ExportDocument {
 
 export type NoteLike = Pick<
   Note,
-  'title' | 'kind' | 'content' | 'plainText' | 'pageStart' | 'pageEnd' | 'createdAt' | 'tags'
+  'title' | 'kind' | 'content' | 'plainText' | 'pageStart' | 'pageEnd' | 'createdAt'
 > &
   Partial<Pick<Note, 'id' | 'parentId' | 'position' | 'pdfAnchor'>>
 
@@ -100,7 +98,6 @@ export interface ExportOptions {
   style: CitationStyle
   grouping: 'source' | 'date'
   includePages: boolean
-  includeTags: boolean
   /** Add tree numbers to note titles (default true). Titles that already start with a number never get one. */
   numbering?: boolean
   /** Filled by buildDocument from ExportInput.linkTitles. */
@@ -400,7 +397,6 @@ function toExportNote(n: NoteLike, opts: ExportOptions, extra: PlaceExtra = {}):
     title,
     kindLabel: KIND_LABELS[n.kind],
     pages: opts.includePages ? pageRange(n.pageStart, n.pageEnd) : undefined,
-    tags: opts.includeTags ? [...n.tags] : [],
     sourceTitle: extra.sourceTitle,
     blocks: noteBlocks(n.content, n.plainText, { includePages: opts.includePages, linkTitles: opts.linkTitles }),
     depth: extra.depth ?? 0,

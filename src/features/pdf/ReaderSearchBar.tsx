@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon, Icon, IconButton, SearchIcon } from '../../components/ui'
 import type { PdfSearchState } from './usePdfSearch'
 import styles from './Reader.module.css'
@@ -9,10 +9,12 @@ interface ReaderSearchBarProps {
   onClose: () => void
   /** OCR / indexing notice, if any. */
   note: string | null
+  /** Buttons next to the notice (e.g. text recognition). */
+  noteActions?: ReactNode
 }
 
 /** In-document search strip under the top bar. */
-export function ReaderSearchBar({ search, inputRef, onClose, note }: ReaderSearchBarProps) {
+export function ReaderSearchBar({ search, inputRef, onClose, note, noteActions }: ReaderSearchBarProps) {
   const q = search.query.trim()
   const count = q
     ? search.searching && search.total === 0
@@ -56,9 +58,12 @@ export function ReaderSearchBar({ search, inputRef, onClose, note }: ReaderSearc
         <IconButton label="Aramayı kapat (Esc)" icon={<Icon icon={CloseIcon} />} onClick={onClose} />
       </div>
       {note && (
-        <p className={styles.searchNote} role="status">
-          {note}
-        </p>
+        <div className={styles.searchNoteRow}>
+          <p className={styles.searchNote} role="status">
+            {note}
+          </p>
+          {noteActions}
+        </div>
       )}
     </div>
   )

@@ -38,7 +38,7 @@ const titles = new Map([
 
 describe('filterNotes / kindCounts', () => {
   const list = [
-    note({ kind: 'quote', sourceId: 'sA', tags: ['Felsefe'], pinned: true }),
+    note({ kind: 'quote', sourceId: 'sA', pinned: true }),
     note({ kind: 'thought', sourceId: 'sB', collectionIds: ['c1'] }),
     note({ kind: 'quote' }),
   ]
@@ -48,7 +48,6 @@ describe('filterNotes / kindCounts', () => {
     expect(filterNotes(list, { sourceId: 'sA' })).toHaveLength(1)
     expect(filterNotes(list, { sourceId: 'none' })).toHaveLength(1)
     expect(filterNotes(list, { collectionId: 'c1' })).toHaveLength(1)
-    expect(filterNotes(list, { tag: 'felsefe' })).toHaveLength(1)
     expect(filterNotes(list, { pinnedOnly: true })).toHaveLength(1)
     expect(filterNotes(list, {})).toHaveLength(3)
   })

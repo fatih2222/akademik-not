@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from '../components/Layout'
 import { lazyWithRetry } from '../components/shell/lazyWithRetry'
 import { HomePage } from '../pages/HomePage'
@@ -8,7 +8,6 @@ import { SourcesPage } from '../pages/SourcesPage'
 import { SourceDetailPage } from '../pages/SourceDetailPage'
 import { CollectionsPage } from '../pages/CollectionsPage'
 import { CollectionDetailPage } from '../pages/CollectionDetailPage'
-import { TagPage } from '../pages/TagPage'
 import { TrashPage } from '../pages/TrashPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { RouteFallback } from '../components/shell/RouteFallback'
@@ -50,7 +49,7 @@ export function App() {
         />
         <Route path="collections" element={<CollectionsPage />} />
         <Route path="collections/:id" element={<CollectionDetailPage />} />
-        <Route path="tags/:tag" element={<TagPage />} />
+        <Route path="tags/*" element={<Navigate to="/notes" replace />} />
         <Route
           path="pdf/:fileId"
           element={

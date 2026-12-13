@@ -1,0 +1,69 @@
+/* The handle lives in the left gutter of the editor box (see .contentBox in NoteEditor.module.css). */
+.handle {
+  position: absolute;
+  left: 0;
+  /* 32px: a comfortable finger/stylus target on the tablet. */
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--color-text-tertiary, var(--color-text-secondary));
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  z-index: 2;
+  transition: opacity var(--duration-fast, 120ms) var(--ease-standard, ease);
+}
+
+.handle:hover,
+.handle[aria-expanded='true'] {
+  color: var(--color-text);
+  background: var(--fill-hover);
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--color-accent, currentColor);
+  outline-offset: -2px;
+}
+
+.drop {
+  position: absolute;
+  left: 32px;
+  right: 0;
+  height: 3px;
+  margin-top: -1.5px;
+  background: var(--color-accent, #2f6fed);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.menuLabel {
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+@media print {
+  .handle,
+  .drop {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .handle {
+    transition: none;
+  }
+}

@@ -1,20 +1,16 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createNote, createSource, db, getNote } from '../../data'
-import { addNotesToCollection, addTagsToNotes, renameTag, toNoteLike, trashNotes } from './noteData'
+import { createNote, db, getNote } from '../../data'
+import { addNotesToCollection, toNoteLike, trashNotes } from './noteData'
 
 beforeEach(async () => {
   await Promise.all([db.notes.clear(), db.sources.clear(), db.collections.clear(), db.deletions.clear()])
 })
 
 describe('bulk note edits', () => {
-  it('adds tags without case duplicates and a shelf once', async () => {
-    const a = await createNote({ tags: ['Felsefe'] })
+  it('adds a shelf once', async () => {
+    const a = await createNote()
     const b = await createNote()
-    await addTagsToNotes([a.id, b.id], ['felsefe', 'Etik'])
-    expect((await getNote(a.id))!.tags).toEqual(['Felsefe', 'Etik'])
-    expect((await getNote(b.id))!.tags).toEqual(['felsefe', 'Etik'])
-
     await addNotesToCollection([a.id, b.id], 'c1')
     await addNotesToCollection([a.id], 'c1')
     expect((await getNote(a.id))!.collectionIds).toEqual(['c1'])
@@ -38,18 +34,6 @@ describe('bulk note edits', () => {
     expect(done.sort()).toEqual([a.id, b.id].sort())
     expect((await getNote(a.id))!.deletedAt).toBeTruthy()
     expect(await trashNotes([a.id])).toEqual([])
-  })
-
-  it('renames / merges a tag on notes and sources, deduplicating', async () => {
-    const n1 = await createNote({ tags: ['Felsefe', 'Etik'] })
-    const n2 = await createNote({ tags: ['felsefe', 'Etik'] })
-    const n3 = await createNote({ tags: ['Mantık'] })
-    const s = await createSource({ title: 'K', tags: ['felsefe'] })
-    await renameTag(['Felsefe', 'felsefe'], 'Etik')
-    expect((await getNote(n1.id))!.tags).toEqual(['Etik'])
-    expect((await getNote(n2.id))!.tags).toEqual(['Etik'])
-    expect((await getNote(n3.id))!.tags).toEqual(['Mantık'])
-    expect((await db.sources.get(s.id))!.tags).toEqual(['Etik'])
   })
 
   it('strips the editor document from list rows', async () => {

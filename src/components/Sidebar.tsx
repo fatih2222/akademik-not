@@ -19,13 +19,12 @@ import {
   SearchIcon,
   SettingsIcon,
   ShelfIcon,
-  TagIcon,
   TrashIcon,
   cx,
   type LucideIcon,
 } from './ui'
 import { BookOpenIcon } from './ui/icons'
-import { useLibraryCounts, useTagGroups } from './useCounts'
+import { useLibraryCounts } from './useCounts'
 import { PageTree } from './pages'
 import styles from './Sidebar.module.css'
 
@@ -37,7 +36,6 @@ interface SidebarProps {
   onCloseDrawer?: () => void
 }
 
-const TAGS_PREVIEW = 12
 const MORE_KEY = 'sidebar-more-open'
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
 
@@ -78,7 +76,6 @@ function NavItem({
 }
 
 export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: SidebarProps) {
-  const tags = useTagGroups()
   const counts = useLibraryCounts()
   const composer = useNoteComposer()
   const [moreOpen, setMoreOpen] = useState(() => {
@@ -97,12 +94,9 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
       }
       return !o
     })
-  const [allTags, setAllTags] = useState(false)
 
   const { pathname } = useLocation()
   const quickNote = () => composer.open(composeOptionsForPath(pathname))
-
-  const shownTags = tags ? (allTags ? tags : tags.slice(0, TAGS_PREVIEW)) : []
 
   return (
     <div className={styles.root}>
@@ -156,7 +150,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
 
         {!collapsed && <PageTree />}
 
-        <div className={cx(styles.group, styles.tagGroup)}>
+        <div className={styles.group}>
           <button
             type="button"
             className={cx(styles.heading, styles.headingBtn, styles.label)}
@@ -175,36 +169,6 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
           )}
           {(moreOpen || collapsed) && (
             <NavItem to="/trash" icon={TrashIcon} label="Çöp Kutusu" count={counts.trash} collapsed={collapsed} />
-          )}
-          {moreOpen && (
-            <div className={styles.label}>
-              <div className={styles.moreSub}>
-                <TagIcon size={14} aria-hidden="true" /> Etiketler
-              </div>
-              {tags === undefined ? null : tags.length === 0 ? (
-                <div className={styles.empty}>Henüz etiket yok</div>
-              ) : (
-                <ul className={styles.tags}>
-                  {shownTags.map(({ tag, count }) => (
-                    <li key={tag}>
-                      <NavLink
-                        to={`/tags/${encodeURIComponent(tag)}`}
-                        className={({ isActive }) => cx(styles.link, styles.tagLink, isActive && styles.active)}
-                      >
-                        <span className={styles.hash}>#</span>
-                        <span className={styles.tagName}>{tag}</span>
-                        <span className={styles.tagCount}>{count}</span>
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {tags && tags.length > TAGS_PREVIEW && (
-                <button type="button" className={styles.more} onClick={() => setAllTags((v) => !v)}>
-                  {allTags ? 'Daha az göster' : `Tümünü göster (${tags.length})`}
-                </button>
-              )}
-            </div>
           )}
         </div>
       </nav>

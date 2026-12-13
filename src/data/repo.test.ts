@@ -10,12 +10,10 @@ import {
   deleteNote,
   deleteSource,
   getNote,
-  listAllTags,
   listCollections,
   listNotes,
   listNotesByCollection,
   listNotesBySource,
-  listNotesByTag,
   updateNote,
   updateSource,
   getSource,
@@ -58,12 +56,10 @@ describe('notes', () => {
     expect((await listNotesBySource(s.id)).map((n) => n.title)).toEqual(['early', 'late', 'nopage'])
   })
 
-  it('lists by tag and collection', async () => {
+  it('lists by collection', async () => {
     const c = await createCollection({ name: 'K' })
-    await createNote({ title: 'a', tags: ['x', 'y'], collectionIds: [c.id] })
-    await createNote({ title: 'b', tags: ['y'] })
-    expect((await listNotesByTag('y')).length).toBe(2)
-    expect((await listNotesByTag('x')).map((n) => n.title)).toEqual(['a'])
+    await createNote({ title: 'a', collectionIds: [c.id] })
+    await createNote({ title: 'b' })
     expect((await listNotesByCollection(c.id)).map((n) => n.title)).toEqual(['a'])
   })
 })
@@ -118,18 +114,5 @@ describe('collections', () => {
     expect((await db.collections.get(child.id))?.parentId).toBe(parent.id)
     expect((await getNote(n.id))?.collectionIds).toEqual([parent.id])
     expect((await getSource(s.id))?.collectionIds).toEqual([])
-  })
-})
-
-describe('tags', () => {
-  it('counts distinct tags across notes and sources', async () => {
-    await createNote({ tags: ['a', 'b', 'a'] })
-    await createNote({ tags: ['a'] })
-    await createSource({ title: 'S', tags: ['b', 'c'] })
-    expect(await listAllTags()).toEqual([
-      { tag: 'a', count: 2 },
-      { tag: 'b', count: 2 },
-      { tag: 'c', count: 1 },
-    ])
   })
 })

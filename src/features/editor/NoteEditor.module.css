@@ -116,6 +116,13 @@
   font: inherit;
 }
 
+/* Left gutter for the block handle: padding and a matching negative margin, so the text does not move. */
+.contentBox {
+  position: relative;
+  padding-left: 32px;
+  margin-left: -32px;
+}
+
 .content {
   padding: var(--space-6) 0 var(--space-4);
 }

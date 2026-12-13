@@ -111,7 +111,6 @@ describe('buildDocument and markdown', () => {
     pageStart: undefined,
     pageEnd: undefined,
     createdAt: Date.UTC(2026, 2, 1),
-    tags: ['felsefe'],
   }
   const notes: NoteLike[] = [
     { ...base, title: 'Son', pageStart: 30, content: doc([p(t('otuz'))]), plainText: 'otuz' },
@@ -139,7 +138,7 @@ describe('buildDocument and markdown', () => {
         },
       ],
     },
-    { style: 'apa', grouping: 'source', includePages: true, includeTags: true },
+    { style: 'apa', grouping: 'source', includePages: true },
   )
 
   it('orders notes by page and formats page ranges', () => {
@@ -149,7 +148,7 @@ describe('buildDocument and markdown', () => {
     expect(exported.sections[0].notes[1].pages).toBe('s. 30')
   })
 
-  it('drops pages and tags when those options are off', () => {
+  it('drops pages when the option is off', () => {
     const plain = buildDocument(
       {
         title: 'X',
@@ -157,17 +156,16 @@ describe('buildDocument and markdown', () => {
         looseNotes: [],
         sources: [{ id: 's', title: 'X', citable: { type: 'book', title: 'X', authors: [] }, notes }],
       },
-      { style: 'apa', grouping: 'source', includePages: false, includeTags: false },
+      { style: 'apa', grouping: 'source', includePages: false },
     )
     expect(plain.sections[0].notes[0].pages).toBeUndefined()
-    expect(plain.sections[0].notes[0].tags).toEqual([])
   })
 
   it('renders Markdown with blockquote, page range and bibliography', () => {
     const md = renderMarkdown(exported)
     expect(md).toContain('# Saf Aklın Eleştirisi')
     expect(md).toContain('### 1 İlk')
-    expect(md).toContain('_s. 12–14 · Etiketler: felsefe_')
+    expect(md).toContain('_s. 12–14_')
     expect(md).toContain('> Kant (s. 12)')
     expect(md).toContain('## Kaynakça')
     expect(md).toContain('Kant')
@@ -184,7 +182,7 @@ describe('buildDocument and markdown', () => {
           { id: 'b', title: 'A', citable: { type: 'book', title: 'A', authors: ['Alfa Yazar'] }, notes: [notes[1]] },
         ],
       },
-      { style: 'apa', grouping: 'date', includePages: true, includeTags: false },
+      { style: 'apa', grouping: 'date', includePages: true },
     )
     expect(byDate.sections).toHaveLength(1)
     expect(byDate.sections[0].notes.map((n) => n.sourceTitle)).toEqual(['B', 'A'])
@@ -202,7 +200,7 @@ describe('sortNotes', () => {
 })
 
 function base(): NoteLike {
-  return { title: '', kind: 'free', content: null, plainText: '', createdAt: 0, tags: [] }
+  return { title: '', kind: 'free', content: null, plainText: '', createdAt: 0 }
 }
 
 describe('exportFileName', () => {

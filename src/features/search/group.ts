@@ -9,7 +9,6 @@ export interface PdfGroup {
   /** Best score among the document's page hits. */
   score: number
   ts: number
-  tags: string[]
   /** Best page hits (highest score first, then page order), at most `top`. */
   top: SearchHit[]
   /** All page hits of this document in page order. */
@@ -44,7 +43,6 @@ export function groupPdfHits(hits: SearchHit[], opts: { top?: number; sort?: 're
       title: first.title,
       score: byScore[0].score,
       ts: first.ts,
-      tags: first.tags,
       top: shown,
       all: [...list].sort((a, b) => (a.page ?? 0) - (b.page ?? 0)),
       more: Math.max(0, list.length - shown.length),

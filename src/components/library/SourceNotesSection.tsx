@@ -76,15 +76,6 @@ function NoteItem({ note }: { note: Note }) {
           <span className={styles.noteEmpty}>Boş not — açmak için dokunun</span>
         )}
       </Link>
-      {note.tags.length > 0 && (
-        <div className={styles.tags}>
-          {note.tags.map((t) => (
-            <Badge key={t} size="sm">
-              #{t}
-            </Badge>
-          ))}
-        </div>
-      )}
     </article>
   )
 }

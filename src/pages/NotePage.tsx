@@ -129,7 +129,6 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const [pageStart, setPageStart] = useState(initial.pageStart?.toString() ?? '')
   const [pageEnd, setPageEnd] = useState(initial.pageEnd?.toString() ?? '')
   const [pageError, setPageError] = useState(false)
-  const [tags, setTags] = useState(initial.tags)
   const [collectionIds, setCollectionIds] = useState(initial.collectionIds)
   const [metaOpen, setMetaOpen] = useState(readMetaOpen)
   const [quoteOpen, setQuoteOpen] = useState(false)
@@ -148,9 +147,9 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const [blank, setBlank] = useState(() => !initial.title.trim() && !initial.plainText.trim() && !initial.pdfAnchor)
   const [editorDoc, setEditorDoc] = useState<unknown>(initial.content)
   const [editorRev, setEditorRev] = useState(0)
-  const latest = useRef({ title, kind, sourceId, tags, collectionIds, pageStart, pageEnd, content: initial.content, plainText: initial.plainText })
+  const latest = useRef({ title, kind, sourceId, collectionIds, pageStart, pageEnd, content: initial.content, plainText: initial.plainText })
   useEffect(() => {
-    latest.current = { ...latest.current, title, kind, sourceId, tags, collectionIds, pageStart, pageEnd }
+    latest.current = { ...latest.current, title, kind, sourceId, collectionIds, pageStart, pageEnd }
   })
 
   const errorToast = useRef<string | null>(null)
@@ -198,7 +197,6 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         title: n.title,
         kind: n.kind,
         sourceId: n.sourceId,
-        tags: n.tags,
         collectionIds: n.collectionIds,
         pageStart: n.pageStart?.toString() ?? '',
         pageEnd: n.pageEnd?.toString() ?? '',
@@ -208,7 +206,6 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
       setTitle(n.title)
       setKind(n.kind)
       setSourceId(n.sourceId)
-      setTags(n.tags)
       setCollectionIds(n.collectionIds)
       setPageStart(n.pageStart?.toString() ?? '')
       setPageEnd(n.pageEnd?.toString() ?? '')
@@ -247,7 +244,6 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
       title: l.title,
       kind: l.kind,
       sourceId: l.sourceId,
-      tags: l.tags,
       collectionIds: l.collectionIds,
       content: l.content,
       plainText: l.plainText,
@@ -384,7 +380,6 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
       plainText: current.plainText,
       pageStart: current.pageStart,
       pageEnd: current.pageEnd,
-      tags: current.tags,
       collectionIds: current.collectionIds,
     })
     toast.success('Not çoğaltıldı.')
@@ -588,7 +583,6 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         pageStart={pageStart}
         pageEnd={pageEnd}
         pageError={pageError}
-        tags={tags}
         collectionIds={collectionIds}
         onPages={updatePages}
         open={metaOpen}
@@ -615,11 +609,6 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
           pageStart={pageStart}
           pageEnd={pageEnd}
           onPages={updatePages}
-          tags={tags}
-          onTags={(t) => {
-            setTags(t)
-            save({ tags: t })
-          }}
           collectionIds={collectionIds}
           onCollections={(c) => {
             setCollectionIds(c)

@@ -11,8 +11,6 @@ interface ChipProps {
   onClick?: MouseEventHandler<HTMLElement>
   /** Renders as a router link. */
   to?: string
-  /** Prefix with "#" (tag style). */
-  tag?: boolean
   /** Accent color (e.g. collection color) shown as a dot. */
   color?: string
   icon?: ReactNode
@@ -24,7 +22,7 @@ interface ChipProps {
 }
 
 /**
- * Interactive pill: filter toggle (`selected` + `onClick`), link (`to`) or removable tag
+ * Interactive pill: filter toggle (`selected` + `onClick`), link (`to`) or removable chip
  * (`onRemove`). Static display: use `Badge`.
  */
 export function Chip({
@@ -32,7 +30,6 @@ export function Chip({
   selected,
   onClick,
   to,
-  tag,
   color,
   icon,
   onRemove,
@@ -51,7 +48,6 @@ export function Chip({
     <>
       {color && <span className={styles.dot} style={{ background: color } as CSSProperties} />}
       {icon}
-      {tag && <span className={styles.hash}>#</span>}
       <span className={styles.text}>{children}</span>
     </>
   )

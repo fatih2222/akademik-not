@@ -1,6 +1,5 @@
 import { NOTE_KINDS, NOTE_KIND_LABELS, type Note, type NoteKind } from '../../data/types'
 import { dayLabel, startOfDay } from './dates'
-import { sameTag } from './tags'
 
 /** A note without its (heavy) editor document: what lists need. */
 export type NoteLike = Omit<Note, 'content'>
@@ -26,7 +25,6 @@ export interface NoteFilters {
   /** A source id, or 'none' for notes without a source. */
   sourceId?: string | null
   collectionId?: string | null
-  tag?: string | null
   pinnedOnly?: boolean
 }
 
@@ -35,7 +33,6 @@ export function filterNotes<T extends NoteLike>(notes: readonly T[], f: NoteFilt
     if (f.kind && n.kind !== f.kind) return false
     if (f.sourceId === 'none' ? n.sourceId !== null : f.sourceId ? n.sourceId !== f.sourceId : false) return false
     if (f.collectionId && !n.collectionIds.includes(f.collectionId)) return false
-    if (f.tag && !n.tags.some((t) => sameTag(t, f.tag!))) return false
     if (f.pinnedOnly && !n.pinned) return false
     return true
   })

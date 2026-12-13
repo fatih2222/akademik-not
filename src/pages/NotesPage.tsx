@@ -2,16 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useNoteComposer } from '../components/compose'
 import { BulkBar } from '../components/notes/BulkBar'
-import { ShelfPickerDialog, TagPickerDialog } from '../components/notes/BulkDialogs'
+import { ShelfPickerDialog } from '../components/notes/BulkDialogs'
 import type { SourceRef } from '../components/notes/NoteGroupList'
 import { NoteTree } from '../components/notes/NoteTree'
-import { addNotesToCollection, addTagsToNotes, trashNotes, useNoteSummaries } from '../components/notes/noteData'
+import { addNotesToCollection, trashNotes, useNoteSummaries } from '../components/notes/noteData'
 import { folderFromParams, folderParam, inFolder, summarizeFolders, visibleSelection, type FolderKey } from '../components/notes/noteFolders'
 import { NOTE_SORT_LABELS, filterNotes, kindCounts, sortNotes, type NoteFilters, type NoteSort } from '../components/notes/noteListing'
 import { SourceCover } from '../components/notes/SourceMini'
 import { SelectIcon } from '../components/notes/icons'
-import { sameTag } from '../components/notes/tags'
-import { useTagGroups } from '../components/useCounts'
 import {
   Button,
   ButtonLink,
@@ -63,19 +61,17 @@ export function NotesPage() {
   const notes = useNoteSummaries()
   const sources = useSources()
   const collections = useCollections()
-  const tagGroups = useTagGroups()
 
   const folder = folderFromParams(params)
   const bookId = typeof folder === 'object' ? folder.sourceId : null
   const folderKey = folderParam(folder)
   const kind = params.get('tur') as NoteKind | null
   const shelfId = params.get('raf')
-  const tag = params.get('etiket')
   const query = params.get('q') ?? ''
   const sortParam = params.get('sirala') as NoteSort | null
   // Inside a book, notes read best in page order; elsewhere newest first.
   const sort: NoteSort = sortParam && SORTS.includes(sortParam) ? sortParam : bookId ? 'source' : 'updated'
-  const panelFilters = [shelfId, tag, sortParam].filter(Boolean).length
+  const panelFilters = [shelfId, sortParam].filter(Boolean).length
   const [filtersOpen, setFiltersOpen] = useState(panelFilters > 0)
 
   const update = useCallback(
@@ -105,17 +101,17 @@ export function NotesPage() {
   const summary = useMemo(() => summarizeFolders(notes ?? [], known), [notes, known])
   const book = bookId ? sourceMap.get(bookId) : undefined
 
-  const filters: NoteFilters = { kind: null, sourceId: null, collectionId: shelfId, tag, pinnedOnly: false }
-  // Notes of the folder after search/shelf/tag (kind chips count these).
+  const filters: NoteFilters = { kind: null, sourceId: null, collectionId: shelfId, pinnedOnly: false }
+  // Notes of the folder after search/shelf (kind chips count these).
   const inScope = useMemo(() => {
     const base = filterNotes(notes ?? [], filters).filter((n) => inFolder(n, folder, known))
     const words = fold(query).split(/\s+/).filter(Boolean)
     if (words.length === 0) return base
     return base.filter((n) => {
-      const hay = fold(`${n.title} ${n.plainText} ${n.tags.join(' ')} ${n.sourceId ? (sourceTitles.get(n.sourceId) ?? '') : ''}`)
+      const hay = fold(`${n.title} ${n.plainText} ${n.sourceId ? (sourceTitles.get(n.sourceId) ?? '') : ''}`)
       return words.every((w) => hay.includes(w))
     })
-  }, [notes, shelfId, tag, query, folderKey, known, sourceTitles]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [notes, shelfId, query, folderKey, known, sourceTitles]) // eslint-disable-line react-hooks/exhaustive-deps
   const counts = useMemo(() => kindCounts(inScope), [inScope])
   const activeKind = kind && NOTE_KINDS.includes(kind) ? kind : null
   const visible = useMemo(
@@ -127,7 +123,6 @@ export function NotesPage() {
   const [selectMode, setSelectMode] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [shelfDialog, setShelfDialog] = useState(false)
-  const [tagDialog, setTagDialog] = useState(false)
   const toggle = useCallback((id: string) => {
     setSelected((prev) => {
       const next = new Set(prev)
@@ -168,7 +163,7 @@ export function NotesPage() {
   useEffect(() => {
     foldersRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [folderKey, summary.books.length])
-  const listKey = [folderKey, activeKind, shelfId, tag, sort, query].join('|')
+  const listKey = [folderKey, activeKind, shelfId, sort, query].join('|')
   const total = notes?.length ?? 0
 
   return (
@@ -312,20 +307,8 @@ export function NotesPage() {
                       ))}
                     </Select>
                   </label>
-                  <label className={styles.sel}>
-                    <span>Etiket</span>
-                    <Select value={tag ?? ''} onChange={(e) => update({ etiket: e.target.value || null })}>
-                      <option value="">Tümü</option>
-                      {tag && !(tagGroups ?? []).some((g) => sameTag(g.tag, tag)) && <option value={tag}>{tag}</option>}
-                      {(tagGroups ?? []).map((g) => (
-                        <option key={g.tag} value={g.tag}>
-                          {g.tag} ({g.count})
-                        </option>
-                      ))}
-                    </Select>
-                  </label>
                   {panelFilters > 0 && (
-                    <Button variant="ghost" onClick={() => update({ raf: null, etiket: null, sirala: null })}>
+                    <Button variant="ghost" onClick={() => update({ raf: null, sirala: null })}>
                       Temizle
                     </Button>
                   )}
@@ -348,12 +331,12 @@ export function NotesPage() {
             {visible.length === 0 ? (
               <EmptyState
                 icon={NotesIcon}
-                title={query || shelfId || tag || activeKind ? 'Bu ölçütlere uyan not yok' : 'Bu klasörde not yok'}
-                text={query || shelfId || tag || activeKind ? 'Aramayı ya da süzgeçleri değiştirerek tekrar deneyin.' : undefined}
+                title={query || shelfId || activeKind ? 'Bu ölçütlere uyan not yok' : 'Bu klasörde not yok'}
+                text={query || shelfId || activeKind ? 'Aramayı ya da süzgeçleri değiştirerek tekrar deneyin.' : undefined}
                 compact
                 action={
-                  query || shelfId || tag || activeKind ? (
-                    <Button variant="secondary" onClick={() => update({ q: null, raf: null, etiket: null, tur: null })}>
+                  query || shelfId || activeKind ? (
+                    <Button variant="secondary" onClick={() => update({ q: null, raf: null, tur: null })}>
                       Temizle
                     </Button>
                   ) : undefined
@@ -386,7 +369,6 @@ export function NotesPage() {
           onSelectAll={() => setSelected(new Set(visible.map((n) => n.id)))}
           onClear={() => setSelected(new Set())}
           onShelf={() => setShelfDialog(true)}
-          onTag={() => setTagDialog(true)}
           onTrash={() => void bulkTrash()}
           onDone={exitSelect}
         />
@@ -399,17 +381,6 @@ export function NotesPage() {
           const total = await addNotesToCollection(ids, cid, { withSubnotes })
           setShelfDialog(false)
           toast.success(`${total} not rafa eklendi.`)
-          exitSelect()
-        }}
-      />
-      <TagPickerDialog
-        open={tagDialog}
-        count={ids.length}
-        onClose={() => setTagDialog(false)}
-        onSubmit={async (tags) => {
-          await addTagsToNotes(ids, tags)
-          setTagDialog(false)
-          toast.success(`${ids.length} nota etiket eklendi.`)
           exitSelect()
         }}
       />

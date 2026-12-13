@@ -72,7 +72,6 @@ async function seed(page: Page) {
       } as never,
       pageStart: 12,
       pageEnd: 14,
-      tags: ['felsefe'],
     })
     await d.createNote({ sourceId: 'psrc', kind: 'thought', title: 'İkinci', plainText: 'ikinci not metni', pageStart: 30 })
     return a.id as string
@@ -125,7 +124,6 @@ test('note menu "PDF olarak kaydet" prints just that note', async ({ page }) => 
   expect(html).toContain('Düşünceler içeriksiz boştur.')
   expect(html).toContain('Kant')
   expect(html).toContain('s. 12–14')
-  expect(html).toContain('felsefe')
   expect(html).not.toContain('ikinci not metni')
 })
 

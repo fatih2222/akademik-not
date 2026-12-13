@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { db } from '../../data'
+import { db, putIndexedTexts } from '../../data'
 import type { PdfPageText } from '../../data'
 import { computeIndexStatus, type PdfIndexStatus } from './indexStatus'
 import { joinTextItems } from './text'
@@ -72,7 +72,7 @@ async function runIndex(fileId: string, options: IndexPdfTextOptions): Promise<v
     let batch: PdfPageText[] = []
     const flush = async () => {
       if (batch.length === 0) return
-      await db.pdfPageTexts.bulkPut(batch)
+      await putIndexedTexts(batch)
       indexed += batch.length
       batch = []
       emit({ fileId, indexedPages: indexed, pageCount: numPages, done: indexed >= numPages })

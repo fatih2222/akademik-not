@@ -3,7 +3,6 @@ import { IconButton, InfoIcon } from '../../components/ui'
 import styles from './SearchPage.module.css'
 
 const ROWS: { syntax: string; meaning: string }[] = [
-  { syntax: 'etiket:felsefe', meaning: 'Bu etikete sahip kayıtlar' },
   { syntax: 'tür:alıntı', meaning: 'Not türü (alıntı, düşünce, özet, serbest) veya kaynak türü (kitap, makale, pdf)' },
   { syntax: 'kaynak:"Saf Aklın"', meaning: 'Başlığında bu ifade geçen kaynağın kayıtları' },
   { syntax: 'yazar:kant', meaning: 'Yazarı bu ada sahip kaynakların kayıtları' },
@@ -62,7 +61,7 @@ export function SyntaxHelp() {
             </tbody>
           </table>
           <p className={styles.popoverNote}>
-            İşleçler birlikte kullanılabilir: <code>kant etiket:ahlak -kuram sayfa:10-50</code>
+            İşleçler birlikte kullanılabilir: <code>kant tür:alıntı -kuram sayfa:10-50</code>
           </p>
         </div>
       )}

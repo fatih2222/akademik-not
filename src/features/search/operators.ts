@@ -1,7 +1,6 @@
 /**
  * Search operators, parsed from the raw query string (pure, no I/O):
  *
- *   etiket:felsefe          note/source has this tag (also etiket:"iki kelime")
  *   tür:alıntı              note kind (alıntı, düşünce, özet, serbest) or source type (kitap, makale, pdf, diğer)
  *   kaynak:"Saf Aklın"      source title contains the text
  *   yazar:kant              a source author contains the text
@@ -16,8 +15,6 @@ import type { NoteKind, SourceType } from '../../data/types'
 import { foldTurkish, tokenize } from './text'
 
 export interface OperatorFilters {
-  /** Folded tags. */
-  tags: string[]
   kinds: NoteKind[]
   sourceTypes: SourceType[]
   /** Folded source title fragments. */
@@ -39,11 +36,9 @@ export interface ParsedInput {
   hasOperators: boolean
 }
 
-export const emptyFilters = (): OperatorFilters => ({ tags: [], kinds: [], sourceTypes: [], sources: [], authors: [], pages: null })
+export const emptyFilters = (): OperatorFilters => ({ kinds: [], sourceTypes: [], sources: [], authors: [], pages: null })
 
-const KEY_ALIASES: Record<string, 'tag' | 'kind' | 'source' | 'author' | 'page'> = {
-  etiket: 'tag',
-  tag: 'tag',
+const KEY_ALIASES: Record<string, 'kind' | 'source' | 'author' | 'page'> = {
   tur: 'kind',
   kaynak: 'source',
   yazar: 'author',
@@ -91,9 +86,6 @@ export function parseSearchInput(raw: string): ParsedInput {
         continue
       }
       switch (key) {
-        case 'tag':
-          filters.tags.push(folded.replace(/^#/, ''))
-          break
         case 'kind': {
           const kind = KIND_BY_NAME.get(folded)
           const type = TYPE_BY_NAME.get(folded)

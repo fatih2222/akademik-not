@@ -10,9 +10,8 @@ describe('parseSearchInput', () => {
     expect(p.hasOperators).toBe(false)
   })
   it('parses every operator and keeps the rest as free text', () => {
-    const p = parseSearchInput('zaman etiket:Felsefe tür:alıntı kaynak:"Saf Aklın" yazar:KANT sayfa:40-60 -kuram')
+    const p = parseSearchInput('zaman tür:alıntı kaynak:"Saf Aklın" yazar:KANT sayfa:40-60 -kuram')
     expect(p.text).toBe('zaman')
-    expect(p.filters.tags).toEqual(['felsefe'])
     expect(p.filters.kinds).toEqual(['quote'])
     expect(p.filters.sources).toEqual(['saf aklin'])
     expect(p.filters.authors).toEqual(['kant'])
@@ -27,22 +26,26 @@ describe('parseSearchInput', () => {
     expect(p.filters.kinds).toEqual(['thought'])
     expect(p.filters.pages).toEqual({ from: 40, to: 7 }) // intersection of 7 and 40-60 is empty
   })
-  it('handles excluded phrases and quoted tags', () => {
-    const p = parseSearchInput('kant -"saf akıl" etiket:"iki kelime" -ışık')
+  it('handles excluded phrases', () => {
+    const p = parseSearchInput('kant -"saf akıl" -ışık')
     expect(p.text).toBe('kant')
     expect(p.exclude.phrases).toEqual(['saf akil'])
     expect(p.exclude.terms).toEqual(['isik'])
-    expect(p.filters.tags).toEqual(['iki kelime'])
   })
   it('reports bad values; unknown keys and mid-word dashes stay free text', () => {
-    const p = parseSearchInput('tür:bogus sayfa:abc -etiket:x ön-yargı http://x')
-    expect(p.invalid).toEqual(['tür:bogus', 'sayfa:abc', '-etiket:x'])
+    const p = parseSearchInput('tür:bogus sayfa:abc ön-yargı http://x')
+    expect(p.invalid).toEqual(['tür:bogus', 'sayfa:abc'])
     expect(p.text).toBe('ön-yargı http://x')
+  })
+  it('treats #word and the old etiket: key as plain text', () => {
+    const p = parseSearchInput('#felsefe etiket:ahlak')
+    expect(p.text).toBe('#felsefe etiket:ahlak')
+    expect(p.hasOperators).toBe(false)
   })
 })
 
 const hit = (o: Partial<SearchHit>): SearchHit => ({
-  key: 'p:x', type: 'pdf', link: '', title: 'T', score: 1, ts: 1, tags: [], text: '', terms: [], phrases: [], ...o,
+  key: 'p:x', type: 'pdf', link: '', title: 'T', score: 1, ts: 1, text: '', terms: [], phrases: [], ...o,
 })
 
 describe('groupPdfHits', () => {

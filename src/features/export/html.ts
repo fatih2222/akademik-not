@@ -111,7 +111,7 @@ const levelFor = (base: number, depth: number | undefined) => Math.min(6, base +
 function noteHtml(note: ExportNote): string {
   const level = levelFor(3, note.depth)
   const head = noteHead(note)
-  const meta = [note.pages, note.sourceTitle, note.tags.length ? `Etiketler: ${note.tags.join(', ')}` : undefined]
+  const meta = [note.pages, note.sourceTitle]
     .filter(Boolean)
     .map((m) => escapeHtml(m!))
     .join(' · ')
@@ -255,7 +255,7 @@ export interface NotePageInput {
 
 function notePageHtml(item: NotePageInput, pageBreak: boolean): string {
   const { note } = item
-  const meta = [note.pages, note.tags.length ? `Etiketler: ${note.tags.join(', ')}` : undefined]
+  const meta = [note.pages]
     .filter(Boolean)
     .map((m) => escapeHtml(m!))
     .join(' · ')
@@ -271,7 +271,7 @@ function notePageHtml(item: NotePageInput, pageBreak: boolean): string {
   )
 }
 
-/** A single note as its own page: note title as h1, optional citation line, pages/tags, tree, body. */
+/** A single note as its own page: note title as h1, optional citation line, pages, tree, body. */
 export function renderNoteHtml(note: ExportNote, title: string, citation?: string, tree?: NoteTreeInfo): string {
   printedIds = new Set(note.id ? [note.id] : [])
   return page(title, notePageHtml({ note, title, citation, tree }, false))

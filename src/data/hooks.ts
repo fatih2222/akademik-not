@@ -11,17 +11,14 @@ import {
 import { listTrash } from './trash'
 import {
   getCollection,
-  getConcept,
   getNote,
   listBacklinks,
   getSource,
   getSourceByPdfFileId,
-  listAllTags,
   listCollections,
   listNotes,
   listNotesByCollection,
   listNotesBySource,
-  listNotesByTag,
   listRecentNotes,
   listSources,
 } from './repo'
@@ -36,8 +33,6 @@ export const useNote = (id: string | undefined) =>
   useLiveQuery(async () => (id ? ((await getNote(id)) ?? null) : null), [id])
 export const useNotesBySource = (sourceId: string | undefined) =>
   useLiveQuery(() => (sourceId ? listNotesBySource(sourceId) : []), [sourceId])
-export const useNotesByTag = (tag: string | undefined) =>
-  useLiveQuery(() => (tag ? listNotesByTag(tag) : []), [tag])
 export const useNotesByCollection = (collectionId: string | undefined) =>
   useLiveQuery(() => (collectionId ? listNotesByCollection(collectionId) : []), [collectionId])
 
@@ -55,10 +50,6 @@ export const useCollection = (id: string | undefined) =>
 export const useBacklinks = (noteId: string | undefined) =>
   useLiveQuery(() => (noteId ? listBacklinks(noteId) : []), [noteId])
 /** Concept record of a tag; `null` when none saved yet. */
-export const useConcept = (tag: string | undefined) =>
-  useLiveQuery(async () => (tag ? ((await getConcept(tag)) ?? null) : null), [tag])
-
-export const useAllTags =() => useLiveQuery(() => listAllTags(), [])
 
 /** Notes of a PDF file that carry a pdfAnchor (highlights). */
 export const usePdfHighlights = (sourceId: string | undefined) =>

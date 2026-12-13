@@ -63,9 +63,9 @@ export async function deleteNote(id: string): Promise<void> {
   await purgeNote(id)
 }
 
-/** True when a note holds nothing worth keeping: no title, blank text, no pdf anchor, no tags. */
-export function isNoteEmpty(note: Pick<Note, 'title' | 'plainText' | 'pdfAnchor' | 'tags'>): boolean {
-  return !note.title.trim() && !note.plainText.trim() && !note.pdfAnchor && note.tags.length === 0
+/** True when a note holds nothing worth keeping: no title, blank text, no pdf anchor. */
+export function isNoteEmpty(note: Pick<Note, 'title' | 'plainText' | 'pdfAnchor'>): boolean {
+  return !note.title.trim() && !note.plainText.trim() && !note.pdfAnchor
 }
 
 /**
@@ -151,11 +151,6 @@ export async function listNotesBySource(sourceId: string): Promise<Note[]> {
     if (pa !== pb) return pa < pb ? -1 : 1
     return a.createdAt - b.createdAt
   })
-}
-
-export async function listNotesByTag(tag: string): Promise<Note[]> {
-  const notes = (await db.notes.where('tags').equals(tag).toArray()).filter(alive)
-  return notes.sort((a, b) => b.createdAt - a.createdAt)
 }
 
 export async function listNotesByCollection(collectionId: string): Promise<Note[]> {

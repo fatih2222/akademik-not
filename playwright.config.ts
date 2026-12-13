@@ -17,7 +17,7 @@ const PORT = Number(process.env.PW_PORT) || 4174
 const DEV = process.env.PW_DEV === '1'
 // Specs that seed data through /src imports need the dev server; the build run skips them.
 const SIZES = /sizes\.spec\.ts/
-const DEV_ONLY = /hunt-(library2?|notes|print|compose|subpage)\.spec\.ts/
+const DEV_ONLY = /hunt-(library2?|notes|print|compose|subpage|ocr)\.spec\.ts/
 const BASE = `http://localhost:${PORT}${DEV ? '/' : '/akademik-not/'}`
 
 // Smoke tests against the production build (service worker on), in Android-tablet emulation.

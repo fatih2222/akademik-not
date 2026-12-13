@@ -135,7 +135,7 @@ test('sub-note inherits source; meta panel; backlinks', async ({ page }) => {
   expect(errs).toEqual([])
 })
 
-test('note menu: trash right after typing, undo restores text; meta panel tags/page', async ({ page }) => {
+test('note menu: trash right after typing, undo restores text; meta panel', async ({ page }) => {
   const errs = watch(page)
   await newNote(page)
   await page.getByRole('textbox', { name: 'Başlık' }).fill('Silinecek')
@@ -158,7 +158,12 @@ test('meta panel sits in a right column on the landscape tablet', async ({ page,
   await newNote(page)
   await page.getByRole('button', { name: 'Kaynak ekle' }).click()
   const editor = (await page.locator('.ProseMirror').boundingBox())!
-  const panel = (await page.getByText('Etiketler', { exact: true }).boundingBox())!
+  const panel = (await page.getByText('Raflar', { exact: true }).boundingBox())!
   expect(panel.x).toBeGreaterThan(editor.x + editor.width - 20)
   expect(panel.y).toBeLessThan(editor.y + 300)
+})
+
+test('old /tags/* links land on the notes page', async ({ page }) => {
+  await page.goto('./tags/felsefe')
+  await expect(page).toHaveURL(/\/notes$/)
 })

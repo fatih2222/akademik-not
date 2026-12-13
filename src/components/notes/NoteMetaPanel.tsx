@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { NOTE_KINDS, NOTE_KIND_LABELS, useCollections, type NoteKind } from '../../data'
-import { TagInput } from '../TagInput'
 import { Chip, Select, cx } from '../ui'
 import { PageRangeInput } from './PageRangeInput'
 import { SourcePicker } from './SourcePicker'
@@ -16,8 +15,6 @@ interface Props {
   pageStart: string
   pageEnd: string
   onPages: (start: number | undefined, end: number | undefined, error: string | null) => void
-  tags: string[]
-  onTags: (tags: string[]) => void
   collectionIds: string[]
   onCollections: (ids: string[]) => void
 }
@@ -29,7 +26,6 @@ interface SummaryProps {
   pageEnd: string
   /** Set while the page field holds invalid text: the line then says so instead of showing the old value. */
   pageError?: boolean
-  tags: string[]
   collectionIds: string[]
   open: boolean
   onToggle: () => void
@@ -43,7 +39,7 @@ function toNum(s: string): number | undefined {
 }
 
 /**
- * One quiet properties line under the title ("Kitap · s. 42 · Raf · #etiket"). Book, shelves and tags open the
+ * One quiet properties line under the title ("Kitap · s. 42 · Raf"). Book and shelves open the
  * info panel; the page range is edited in place.
  */
 export function NoteMetaSummary(p: SummaryProps) {
@@ -80,7 +76,6 @@ export function NoteMetaSummary(p: SummaryProps) {
           chip(p.pageError ? 'Sayfa hatalı' : pages ? `s. ${pages}` : 'Sayfa ekle', !pages && !p.pageError, () => setEditingPages(true), false)
         ))}
       {chip(shelfNames.length ? shelfNames.join(', ') : 'Raf ekle', shelfNames.length === 0, togglePanel)}
-      {chip(p.tags.length ? p.tags.map((t) => `#${t}`).join(' ') : 'Etiket ekle', p.tags.length === 0, togglePanel)}
     </div>
   )
 }
@@ -117,11 +112,6 @@ export function NoteMetaPanel(p: Props) {
 
         <div className={styles.field}>
           <PageRangeInput start={toNum(p.pageStart)} end={toNum(p.pageEnd)} onChange={p.onPages} />
-        </div>
-
-        <div className={styles.field}>
-          <span className={styles.label}>Etiketler</span>
-          <TagInput value={p.tags} onChange={p.onTags} aria-label="Etiket ekle" />
         </div>
 
         <div className={styles.field}>

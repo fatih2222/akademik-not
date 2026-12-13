@@ -76,7 +76,6 @@ export {
   Star as StarIcon,
   StickyNote as StickyNoteIcon,
   Sun as SunIcon,
-  Tag as TagIcon,
   Trash2 as TrashIcon,
   Undo2 as UndoIcon,
   Upload as UploadIcon,

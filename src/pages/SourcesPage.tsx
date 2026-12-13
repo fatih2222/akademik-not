@@ -28,7 +28,6 @@ import {
 import {
   SOURCE_TYPES,
   SOURCE_TYPE_LABELS,
-  useAllTags,
   useCollections,
   useLibraryStats,
   useSourcesFiltered,
@@ -43,10 +42,9 @@ interface StoredFilter {
   tab: StatusTab
   type: SourceType | 'all'
   collectionId: string
-  tag: string
 }
 
-const NO_FILTER: StoredFilter = { tab: DEFAULT_FILTER.tab, type: 'all', collectionId: '', tag: '' }
+const NO_FILTER: StoredFilter = { tab: DEFAULT_FILTER.tab, type: 'all', collectionId: '' }
 
 const TABS: Array<{ id: StatusTab; label: string }> = [
   { id: 'all', label: 'Tümü' },
@@ -74,8 +72,7 @@ const isStoredFilter = (v: unknown): v is StoredFilter => {
   return (
     TAB_IDS.includes(f.tab as StatusTab) &&
     (f.type === 'all' || SOURCE_TYPES.includes(f.type as SourceType)) &&
-    typeof f.collectionId === 'string' &&
-    typeof f.tag === 'string'
+    typeof f.collectionId === 'string'
   )
 }
 
@@ -86,19 +83,17 @@ export function SourcesPage() {
   const [sort, setSort] = usePersistentState<SourceSort>('akademik-not:library-sort', 'updated', 'local', isSort)
   const [filter, setFilter] = usePersistentState<StoredFilter>('akademik-not:library-filter', NO_FILTER, 'session', isStoredFilter)
   const [query, setQuery] = useState('')
-  const panelFilters = [filter.type !== 'all', !!filter.collectionId, !!filter.tag].filter(Boolean).length
+  const panelFilters = [filter.type !== 'all', !!filter.collectionId].filter(Boolean).length
   const [filtersOpen, setFiltersOpen] = useState(panelFilters > 0)
   const [dialog, setDialog] = useState<null | 'add'>(searchParams.has('add') ? 'add' : null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const stats = useLibraryStats()
   const collections = useCollections()
-  const tags = useAllTags()
   const noteCounts = useNoteCounts()
   const all = useSourcesFiltered({
     sort,
     collectionId: filter.collectionId || undefined,
-    tag: filter.tag || undefined,
   })
   const { busy, upload } = usePdfUpload({ onSingleAdded: (id) => navigate(`/sources/${id}`) })
 
@@ -107,7 +102,7 @@ export function SourcesPage() {
   const shown = all ? filterSources(all, { ...base, tab: filter.tab }) : undefined
 
   const isFiltered =
-    filter.tab !== 'all' || filter.type !== 'all' || !!filter.collectionId || !!filter.tag || query.trim() !== ''
+    filter.tab !== 'all' || filter.type !== 'all' || !!filter.collectionId || query.trim() !== ''
   const libraryEmpty = stats !== undefined && stats.sources === 0
 
   // Empty status tabs are hidden ("Tümü" and the active tab always stay).
@@ -231,19 +226,6 @@ export function SourcesPage() {
               {(collections ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label="Etiket"
-              className={styles.select}
-              value={filter.tag}
-              onChange={(e) => setFilter({ ...filter, tag: e.target.value })}
-            >
-              <option value="">Tüm etiketler</option>
-              {(tags ?? []).map((t) => (
-                <option key={t.tag} value={t.tag}>
-                  #{t.tag}
                 </option>
               ))}
             </Select>

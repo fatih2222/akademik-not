@@ -13,7 +13,7 @@ function docWith(blocks: ExportNote['blocks'], extra: Partial<ExportNote> = {}):
     title: 'Başlık',
     dateLabel: '1 Ocak 2026',
     bibliography: ['Kant, I. (1781). Saf Aklın Eleştirisi.'],
-    sections: [{ heading: 'Kitap', notes: [{ title: 'Not', kindLabel: 'Düşünce', tags: [], blocks, ...extra }] }],
+    sections: [{ heading: 'Kitap', notes: [{ title: 'Not', kindLabel: 'Düşünce', blocks, ...extra }] }],
   }
 }
 
@@ -24,8 +24,8 @@ describe('escapeHtml', () => {
 })
 
 describe('renderHtml', () => {
-  it('escapes title, headings, note text, tags and bibliography', () => {
-    const d = docWith([{ type: 'paragraph', runs: [{ text: '<script>alert(1)</script>' }] }], { tags: ['a&b'] })
+  it('escapes title, headings, note text and bibliography', () => {
+    const d = docWith([{ type: 'paragraph', runs: [{ text: '<script>alert(1)</script>' }] }])
     d.title = '<img src=x onerror=1>'
     d.sections[0].heading = '<h>'
     d.bibliography = ['<u>']
@@ -34,7 +34,6 @@ describe('renderHtml', () => {
     expect(html).not.toContain('<img')
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(html).toContain('<title>&lt;img src=x onerror=1&gt;</title>')
-    expect(html).toContain('a&amp;b')
     expect(html).toContain('&lt;u&gt;')
   })
 
@@ -57,11 +56,11 @@ describe('renderHtml', () => {
             runs: [{ text: 'a', bold: true }, { text: 'b', italic: true }, { text: 'c', underline: true }, { text: 'd', strike: true }, { text: '\n' }, { text: 'e' }],
           },
         ],
-        { pages: 's. 3–4', tags: ['x', 'y'] },
+        { pages: 's. 3–4' },
       ),
     )
     expect(html).toContain('<h3>Düşünce: Not</h3>')
-    expect(html).toContain('<p class="meta">s. 3–4 · Etiketler: x, y</p>')
+    expect(html).toContain('<p class="meta">s. 3–4</p>')
     expect(html).toContain('<strong>a</strong><em>b</em><u>c</u><s>d</s><br>e')
   })
 
@@ -114,11 +113,11 @@ describe('renderHtml', () => {
 
 describe('renderNoteHtml', () => {
   it('prints title, citation, meta and body of one note', () => {
-    const note: ExportNote = { title: 'N', kindLabel: 'Serbest', pages: 's. 2', tags: ['t'], blocks: [{ type: 'paragraph', runs: [{ text: 'Gövde' }] }] }
+    const note: ExportNote = { title: 'N', kindLabel: 'Serbest', pages: 's. 2', blocks: [{ type: 'paragraph', runs: [{ text: 'Gövde' }] }] }
     const html = renderNoteHtml(note, 'Not Başlığı', 'Kant (1781)')
     expect(html).toContain('<h1>Not Başlığı</h1>')
     expect(html).toContain('<p class="meta">Kant (1781)</p>')
-    expect(html).toContain('s. 2 · Etiketler: t')
+    expect(html).toContain('s. 2')
     expect(html).toContain('<p>Gövde</p>')
   })
 })
@@ -135,9 +134,9 @@ describe('model: tables and drawings in other formats', () => {
         title: 'T',
         exportedAt: new Date(2026, 0, 1),
         sources: [],
-        looseNotes: [{ title: 'n', kind: 'free', content, plainText: '', pageStart: null, pageEnd: null, createdAt: 1, tags: [] } as never],
+        looseNotes: [{ title: 'n', kind: 'free', content, plainText: '', pageStart: null, pageEnd: null, createdAt: 1 } as never],
       },
-      { style: 'apa', grouping: 'source', includePages: true, includeTags: true },
+      { style: 'apa', grouping: 'source', includePages: true },
     )
     const md = renderMarkdown(d)
     expect(md).toContain('a | b')

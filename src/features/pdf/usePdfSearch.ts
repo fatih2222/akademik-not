@@ -24,8 +24,9 @@ export interface PdfSearchState {
 /**
  * In-document search over the page texts (stored `pdfPageTexts` when present, otherwise extracted
  * from the document and cached). Turkish/diacritic-insensitive; scans pages sequentially.
+ * `textRev` changes when stored texts changed (a page was just recognised): caches are dropped and the search reruns.
  */
-export function usePdfSearch(doc: PDFDocumentProxy | null, fileId: string, currentPage: number): PdfSearchState {
+export function usePdfSearch(doc: PDFDocumentProxy | null, fileId: string, currentPage: number, textRev = 0): PdfSearchState {
   const [query, setQuery] = useState('')
   const [counts, setCounts] = useState<Map<number, number>>(new Map())
   const [searching, setSearching] = useState(false)
@@ -43,7 +44,7 @@ export function usePdfSearch(doc: PDFDocumentProxy | null, fileId: string, curre
   useEffect(() => {
     foldedCache.current = new Map()
     stored.current = null
-  }, [doc, fileId])
+  }, [doc, fileId, textRev])
 
   const matches = useMemo(() => (hasQuery ? flattenMatches(counts) : []), [counts, hasQuery])
 
@@ -106,7 +107,7 @@ export function usePdfSearch(doc: PDFDocumentProxy | null, fileId: string, curre
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [query, doc, fileId])
+  }, [query, doc, fileId, textRev])
 
   const total = matches.length
   const next = useCallback(() => {

@@ -204,7 +204,7 @@ export function DevUiGallery() {
             <Chip onClick={() => undefined}>Seçili değil</Chip>
             <Chip color="#2f5d62">Raf</Chip>
             {chips.map((c) => (
-              <Chip key={c} tag onRemove={() => setChips(chips.filter((x) => x !== c))} removeLabel={`${c} kaldır`}>
+              <Chip key={c} onRemove={() => setChips(chips.filter((x) => x !== c))} removeLabel={`${c} kaldır`}>
                 {c}
               </Chip>
             ))}

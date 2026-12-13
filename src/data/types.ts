@@ -161,6 +161,19 @@ export interface PdfPageText {
   /** 1-based */
   page: number
   text: string
+  /** True when `text` was recognised from the page image (scanned PDF), not read from a text layer. */
+  ocr?: boolean
+  /** Word boxes of an OCR'd page (fractions of the page, 0..1), used to build a selectable text layer. */
+  ocrWords?: OcrWord[]
+}
+
+/** One recognised word: text plus its box as fractions of the page width/height. */
+export interface OcrWord {
+  t: string
+  x: number
+  y: number
+  w: number
+  h: number
 }
 
 /** Cover image blob, kept out of `sources` so lists stay light. */

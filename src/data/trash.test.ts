@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import {
   addPdf, cleanupEmptyNotes, createCollection, createNote, createSource, deleteCollection, deleteNote, discardNoteIfEmpty,
-  getNote, getSource, isNoteEmpty, listAllTags, listNotes, listNotesBySource, listRecentNotes, listSources,
+  getNote, getSource, isNoteEmpty, listNotes, listNotesBySource, listRecentNotes, listSources,
 } from './repo'
 import {
   emptyTrash, listTrash, purgeNote, purgeOldTrash, purgeSource, restoreNote, restoreSource, trashNote, trashSource,
@@ -20,13 +20,12 @@ beforeEach(async () => {
 const wait = (ms = 3) => new Promise((r) => setTimeout(r, ms))
 
 describe('trash: notes', () => {
-  it('trash hides from lists/tags, restore brings back, bumps updatedAt', async () => {
-    const n = await createNote({ title: 'a', tags: ['x'] })
-    await createNote({ title: 'b', tags: ['x'] })
+  it('trash hides from lists, restore brings back, bumps updatedAt', async () => {
+    const n = await createNote({ title: 'a' })
+    await createNote({ title: 'b' })
     await wait()
     await trashNote(n.id)
     expect((await listNotes()).map((x) => x.title)).toEqual(['b'])
-    expect(await listAllTags()).toEqual([{ tag: 'x', count: 1 }])
     const t = await getNote(n.id)
     expect(t?.deletedAt).toBeGreaterThan(0)
     expect(t!.updatedAt).toBeGreaterThan(n.updatedAt)
@@ -150,7 +149,6 @@ describe('empty notes', () => {
     const e = await createNote({ plainText: '  \n ' })
     expect(isNoteEmpty(e)).toBe(true)
     expect(isNoteEmpty({ ...e, title: 'x' })).toBe(false)
-    expect(isNoteEmpty({ ...e, tags: ['a'] })).toBe(false)
     expect(isNoteEmpty({ ...e, plainText: 'a' })).toBe(false)
     expect(isNoteEmpty({ ...e, pdfAnchor: { page: 1, rects: [], selectedText: '', color: '#fff' } })).toBe(false)
   })
@@ -227,7 +225,7 @@ describe('library helpers', () => {
 
   it('listSourcesFiltered filters and sorts', async () => {
     const a = await createSource({ title: 'Çiçek', authors: ['Zeynep'], year: 2000, status: 'reading', favorite: true })
-    const b = await createSource({ title: 'Ada', authors: ['Ali'], year: 2010, tags: ['t'], collectionIds: ['c'] })
+    const b = await createSource({ title: 'Ada', authors: ['Ali'], year: 2010, collectionIds: ['c'] })
     const c = await createSource({ title: 'Bina', authors: [] })
     const gone = await createSource({ title: 'Gone' })
     await trashSource(gone.id, { withNotes: false })
@@ -239,7 +237,6 @@ describe('library helpers', () => {
     expect(await ids({ status: 'reading' })).toEqual(['Çiçek'])
     expect(await ids({ status: 'to-read', sort: 'title' })).toEqual(['Ada', 'Bina'])
     expect(await ids({ favorite: true })).toEqual(['Çiçek'])
-    expect(await ids({ tag: 't' })).toEqual(['Ada'])
     expect(await ids({ collectionId: 'c' })).toEqual(['Ada'])
     expect(a.id && b.id && c.id).toBeTruthy()
   })
