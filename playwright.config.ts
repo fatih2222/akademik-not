@@ -35,6 +35,8 @@ export default defineConfig({
     { name: 'size-1200x640', use: magicpad(1200, 640), testMatch: SIZES },
     { name: 'size-1000x600', use: magicpad(1000, 600), testMatch: SIZES },
     { name: 'size-830x500', use: magicpad(830, 500), testMatch: SIZES },
+    // The installed app on the user's MagicPad 2 (Tanılama: 800x491, DPR 3.75).
+    { name: 'size-800x491', use: { ...magicpad(800, 491), deviceScaleFactor: 3.75 }, testMatch: SIZES },
   ],
   webServer: {
     command: DEV ? `npx vite --port ${PORT} --strictPort --bypass-lock` : `npx vite preview --port ${PORT} --strictPort`,
