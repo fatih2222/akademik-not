@@ -16,6 +16,7 @@ const magicpad = (width: number, height: number) => ({
 const PORT = Number(process.env.PW_PORT) || 4174
 const DEV = process.env.PW_DEV === '1'
 // Specs that seed data through /src imports need the dev server; the build run skips them.
+const SIZES = /sizes\.spec\.ts/
 const DEV_ONLY = /hunt-(library2?|notes|print|compose|subpage)\.spec\.ts/
 const BASE = `http://localhost:${PORT}${DEV ? '/' : '/akademik-not/'}`
 
@@ -26,10 +27,14 @@ export default defineConfig({
   use: { baseURL: BASE },
   projects: [
     // Default: Galaxy Tab S4 runs every spec except the MagicPad-specific one.
-    { name: 'tablet', use: { ...devices['Galaxy Tab S4'] }, testIgnore: DEV ? [/magicpad\.spec\.ts/] : [/magicpad\.spec\.ts/, DEV_ONLY] },
+    { name: 'tablet', use: { ...devices['Galaxy Tab S4'] }, testIgnore: DEV ? [/magicpad\.spec\.ts/, SIZES] : [/magicpad\.spec\.ts/, SIZES, DEV_ONLY] },
     // Honor MagicPad 2 (CSS viewport 1200x768 / 768x1200 at DPR 2.5).
     { name: 'magicpad-landscape', use: magicpad(1200, 768), testMatch: /(smoke|magicpad|hunt-.*)\.spec\.ts/, testIgnore: DEV ? [] : [DEV_ONLY] },
     { name: 'magicpad-portrait', use: magicpad(768, 1200), testMatch: /(smoke|magicpad|hunt-.*)\.spec\.ts/, testIgnore: DEV ? [] : [DEV_ONLY] },
+    // Proportional layout: the same pages at smaller landscape viewports (sizes.spec.ts only).
+    { name: 'size-1200x640', use: magicpad(1200, 640), testMatch: SIZES },
+    { name: 'size-1000x600', use: magicpad(1000, 600), testMatch: SIZES },
+    { name: 'size-830x500', use: magicpad(830, 500), testMatch: SIZES },
   ],
   webServer: {
     command: DEV ? `npx vite --port ${PORT} --strictPort --bypass-lock` : `npx vite preview --port ${PORT} --strictPort`,

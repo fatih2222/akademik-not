@@ -1,21 +1,35 @@
 import { useSyncExternalStore } from 'react'
 
-/** wide: permanent sidebar; mid (768-1100px): icon rail; narrow (<768px): off-canvas drawer. */
+/** wide: permanent sidebar; mid: icon rail; narrow: off-canvas drawer. Decided by the room left for content. */
 export type ViewportMode = 'wide' | 'mid' | 'narrow'
 
-const WIDE = '(min-width: 1101px)'
-const MID = '(min-width: 768px)'
+/** Same formula as --sidebar-width in global.css: clamp(220px, 22vw, 280px). */
+export function sidebarWidthFor(viewportWidth: number): number {
+  return Math.min(280, Math.max(220, viewportWidth * 0.22))
+}
+
+/** The full sidebar is used only while the content next to it keeps at least this much room. */
+const MIN_CONTENT = 620
+/** Below this the icon rail would squeeze the content too: use the drawer. */
+const MIN_RAIL_VIEWPORT = 768
+
+export function modeForWidth(width: number): ViewportMode {
+  if (width - sidebarWidthFor(width) >= MIN_CONTENT) return 'wide'
+  return width >= MIN_RAIL_VIEWPORT ? 'mid' : 'narrow'
+}
 
 function read(): ViewportMode {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'wide'
-  if (window.matchMedia(WIDE).matches) return 'wide'
-  return window.matchMedia(MID).matches ? 'mid' : 'narrow'
+  if (typeof window === 'undefined') return 'wide'
+  return modeForWidth(window.innerWidth)
 }
 
 function subscribe(cb: () => void) {
-  const lists = [window.matchMedia(WIDE), window.matchMedia(MID)]
-  lists.forEach((l) => l.addEventListener('change', cb))
-  return () => lists.forEach((l) => l.removeEventListener('change', cb))
+  window.addEventListener('resize', cb)
+  window.addEventListener('orientationchange', cb)
+  return () => {
+    window.removeEventListener('resize', cb)
+    window.removeEventListener('orientationchange', cb)
+  }
 }
 
 export function useViewportMode(): ViewportMode {

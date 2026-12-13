@@ -210,85 +210,81 @@
   display: none;
 }
 
-/* ---- Icon rail (>= 768px: desktop collapsed or tablet default) ---- */
-@media (min-width: 768px) {
-  .railToggle {
-    display: inline-flex;
-  }
-  [data-collapsed='true'] .head {
-    flex-direction: column;
-    padding: calc(var(--space-4) + var(--safe-top)) 0 var(--space-3);
-  }
-  [data-collapsed='true'] .nav {
-    padding-inline: var(--space-2);
-  }
-  [data-collapsed='true'] .quick {
-    display: flex;
-    justify-content: center;
-    padding-inline: 0;
-  }
-  [data-collapsed='true'] .brandText,
-  [data-collapsed='true'] .trail,
-  [data-collapsed='true'] .heading,
-  [data-collapsed='true'] .tagGroup > div {
-    display: none;
-  }
-  [data-collapsed='true'] .heading + a {
-    margin-top: 0;
-  }
-  [data-collapsed='true'] .group {
-    padding-top: var(--space-2);
-    border-top: 0.5px solid var(--hairline);
-  }
-  [data-collapsed='true'] .link {
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    min-height: 58px;
-    padding: var(--space-1) 0;
-    position: relative;
-    font-size: var(--font-size-2xs);
-    font-weight: 550;
-    text-align: center;
-  }
-  [data-collapsed='true'] .link > .label:not(.trail) {
-    flex: 0 0 auto;
-    max-width: 100%;
-  }
-  [data-collapsed='true'] .tagGroup > .label {
-    display: none;
-  }
-  [data-collapsed='true'] .countBadge {
-    display: none;
-  }
-  [data-collapsed='true'] .railTagIcon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 38px;
-    color: var(--color-text-muted);
-  }
-  [data-collapsed='true'] .footer {
-    padding-inline: var(--space-2);
-    text-align: center;
-  }
-  [data-collapsed='true'] .footerFull {
-    display: none;
-  }
-  [data-collapsed='true'] .footerRail {
-    display: flex;
-    justify-content: center;
-  }
+/* ---- Icon rail (every mode but the drawer: collapsed or tablet default) ---- */
+:global([data-mode]:not([data-mode='narrow'])) .railToggle {
+  display: inline-flex;
+}
+[data-collapsed='true'] .head {
+  flex-direction: column;
+  padding: calc(var(--space-4) + var(--safe-top)) 0 var(--space-3);
+}
+[data-collapsed='true'] .nav {
+  padding-inline: var(--space-2);
+}
+[data-collapsed='true'] .quick {
+  display: flex;
+  justify-content: center;
+  padding-inline: 0;
+}
+[data-collapsed='true'] .brandText,
+[data-collapsed='true'] .trail,
+[data-collapsed='true'] .heading,
+[data-collapsed='true'] .tagGroup > div {
+  display: none;
+}
+[data-collapsed='true'] .heading + a {
+  margin-top: 0;
+}
+[data-collapsed='true'] .group {
+  padding-top: var(--space-2);
+  border-top: 0.5px solid var(--hairline);
+}
+[data-collapsed='true'] .link {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 58px;
+  padding: var(--space-1) 0;
+  position: relative;
+  font-size: var(--font-size-2xs);
+  font-weight: 550;
+  text-align: center;
+}
+[data-collapsed='true'] .link > .label:not(.trail) {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+[data-collapsed='true'] .tagGroup > .label {
+  display: none;
+}
+[data-collapsed='true'] .countBadge {
+  display: none;
+}
+[data-collapsed='true'] .railTagIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  color: var(--color-text-muted);
+}
+[data-collapsed='true'] .footer {
+  padding-inline: var(--space-2);
+  text-align: center;
+}
+[data-collapsed='true'] .footerFull {
+  display: none;
+}
+[data-collapsed='true'] .footerRail {
+  display: flex;
+  justify-content: center;
 }
 
-/* ---- Drawer (< 768px) ---- */
-@media (max-width: 767.98px) {
-  .drawerClose {
-    display: inline-flex;
-  }
-  .head {
-    padding-top: calc(var(--space-3) + var(--safe-top));
-  }
+/* ---- Drawer (narrow mode) ---- */
+:global([data-mode='narrow']) .drawerClose {
+  display: inline-flex;
+}
+:global([data-mode='narrow']) .head {
+  padding-top: calc(var(--space-3) + var(--safe-top));
 }
 
 @media (pointer: coarse) {

@@ -30,7 +30,7 @@
   margin-bottom: var(--space-6);
 }
 /* Tablet landscape and wider: two columns */
-@media (min-width: 1000px) {
+@container main (min-width: 740px) {
   .grid {
     grid-template-columns: minmax(0, 1fr) 340px;
   }
@@ -196,12 +196,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
-@media (min-width: 1000px) {
+@container main (min-width: 740px) {
   .resumeTwo {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (min-width: 700px) and (max-width: 999px) {
+@container main (min-width: 560px) and (max-width: 739.98px) {
   .resumeTwo {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }

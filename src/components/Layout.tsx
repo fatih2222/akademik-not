@@ -11,7 +11,7 @@ import { useEditorShortcutShield, useMainScroll, useStartupTasks } from './shell
 import styles from './Layout.module.css'
 
 const COLLAPSED_KEY = 'akademik-not:sidebar-collapsed'
-// Tablet range (768-1100px): the rail is the default; this remembers an explicit "expanded" choice.
+// Icon-rail mode (not enough room for the full sidebar): the rail is the default; this remembers an explicit "expanded" choice.
 const RAIL_OPEN_KEY = 'akademik-not:sidebar-rail-open'
 
 function readFlag(key: string): boolean {
@@ -97,7 +97,7 @@ export function Layout() {
   }, [title])
 
   const collapsed = mode === 'wide' ? wideCollapsed : mode === 'mid' ? !railOpen : false
-  // Expanded sidebar floats over the content in the tablet range (no layout jump).
+  // Expanded sidebar floats over the content in rail mode (no layout jump); only when the user opens it.
   const overlay = mode === 'mid' && railOpen
   const drawerOpen = drawer && mode === 'narrow'
 

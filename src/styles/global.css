@@ -101,7 +101,7 @@
   --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Layout */
-  --sidebar-width: 256px;
+  --sidebar-width: clamp(220px, 22vw, 280px);
   --sidebar-width-collapsed: 84px;
   --topbar-height: 56px;
   --bottombar-height: 64px;

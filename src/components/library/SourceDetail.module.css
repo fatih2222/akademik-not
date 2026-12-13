@@ -212,7 +212,7 @@
 .detailInfo {
   min-width: 0;
 }
-@media (min-width: 1000px) {
+@container main (min-width: 740px) {
   .detailGrid {
     grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
     align-items: start;

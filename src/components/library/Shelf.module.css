@@ -169,7 +169,7 @@ li:first-child > .row::before {
 .num {
   text-align: end;
 }
-@media (max-width: 760px) {
+@container main (max-width: 600px) {
   .listHead {
     display: none;
   }
