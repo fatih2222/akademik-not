@@ -151,3 +151,14 @@ test('Kaydırma on a long book: canvas memory stays bounded far into the book', 
   expect(mpx).toBeLessThan(60)
   expect(errors).toEqual([])
 })
+
+test('Kaydırma fits the inner pages even when the cover is much smaller', async ({ page }) => {
+  await openPdf(page, makePdf(20, true, [], [250, 400]), 'kucuk-kapak.pdf')
+  await setMode(page, 'Kaydırma')
+  await goToPage(page, 10)
+  await page.waitForTimeout(800)
+  const box = (await page.locator('[data-page-number="10"]').boundingBox())!
+  const vw = page.viewportSize()!.width
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(vw)
+})

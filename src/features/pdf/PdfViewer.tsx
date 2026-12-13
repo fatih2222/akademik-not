@@ -23,6 +23,7 @@ import { penActive, penPressed, penReleased } from './penGuard'
 import { PdfSidebar, type SidebarTab } from './PdfSidebar'
 import { ContentsIcon, FullscreenExitIcon, FullscreenIcon, NotePanelIcon, PenIcon, ViewOptionsIcon } from './pdfIcons'
 import { loadSavedView, saveView } from './savedView'
+import { typicalPageWidth } from './pageWidth'
 import { markSelectingLayers, placeEndOfContent, readSelection, type ReadSelection } from './selection'
 import { usePdfSearch } from './usePdfSearch'
 import { ReaderBottomBar } from './ReaderBottomBar'
@@ -410,9 +411,15 @@ function PdfViewerInner({
     onSpreadWidth?.(besideWidth)
   }, [besideWidth, onSpreadWidth])
   useEffect(() => () => onSpreadWidth?.(null), [onSpreadWidth])
+  // Kaydırma fits the book's typical page width, not page 1: a small cover (or title page) would
+  // otherwise blow every other page up past the screen edges.
+  const scrollRefWidth = useMemo(
+    () => typicalPageWidth([...sizes, ...Object.values(onScreenSizes)]) ?? firstSize?.w ?? DEFAULT_SIZE.w,
+    [sizes, onScreenSizes, firstSize],
+  )
   const fitScale = paged
     ? pagedFitScale(area.w, area.h, fitDims.w, fitDims.h, PAGE_PAD, 0.1, 8)
-    : Math.max(0.1, Math.min(area.w - SCROLL_PAD * 2, MAX_READ_WIDTH) / (firstSize?.w ?? DEFAULT_SIZE.w))
+    : Math.max(0.1, Math.min(area.w - SCROLL_PAD * 2, MAX_READ_WIDTH) / scrollRefWidth)
   const scale = fitScale * zoom
   const zoomed = zoom > 1.01
   const ready = !!doc && sizes.length > 0 && area.w > 0 && area.h > 0

@@ -7,8 +7,8 @@ const LOREM =
  * A PDF with `n` pages. Each page shows "Sayfa N"; `a4` pages are A4 sized and full of text
  * (realistic for layout checks), otherwise small square pages (fast).
  */
-/** `rotated`: 1-based pages that carry /Rotate 90 (a sideways table page, as in printed books). */
-export function makePdf(n: number, a4 = false, rotated: number[] = []): Buffer {
+/** `cover`: a different size for page 1 (a small cover). `rotated`: 1-based pages that carry /Rotate 90 (a sideways table page, as in printed books). */
+export function makePdf(n: number, a4 = false, rotated: number[] = [], cover?: [number, number]): Buffer {
   const objs: string[] = []
   const pageIds = Array.from({ length: n }, (_, i) => 4 + i * 2)
   const [w, h] = a4 ? [595, 842] : [300, 300]
@@ -22,7 +22,7 @@ export function makePdf(n: number, a4 = false, rotated: number[] = []): Buffer {
       for (let l = 0; l < 44; l++) stream += ` (${LOREM.slice((l * 7) % 40, ((l * 7) % 40) + 88)}) Tj T*`
       stream += ' ET'
     }
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}]${rotated.includes(i + 1) ? ' /Rotate 90' : ''} /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`)
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${i === 0 && cover ? cover[0] : w} ${i === 0 && cover ? cover[1] : h}]${rotated.includes(i + 1) ? ' /Rotate 90' : ''} /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`)
     objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`)
   }
   let out = '%PDF-1.4\n'
