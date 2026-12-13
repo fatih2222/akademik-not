@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { NoteMetaPanel, NoteMetaSummary } from '../components/notes/NoteMetaPanel'
 import { readMetaOpen, writeMetaOpen } from '../components/notes/metaOpen'
 import { decideExternalChange } from '../components/notes/externalChange'
-import { noteToMarkdown } from '../components/notes/content'
+import { OcrCaptureDialog } from '../features/ocr'
+import { noteToMarkdown, plainTextToDoc } from '../components/notes/content'
 import { useAutosave, type SaveStatus } from '../components/notes/useAutosave'
 import { journalEdit, settleJournal } from '../components/notes/draftJournal'
 import { validatePageRange } from '../components/notes/pageRange'
@@ -136,6 +137,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const ancestors = useAncestors(noteId)
   const subpages = useSubpages(noteId)
   const [printOpen, setPrintOpen] = useState(false)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [ocrOpen, setOcrOpen] = useState(false)
   const createSubpage = useCreatePage()
   const [quoteText, setQuoteText] = useState('')
   const editorHandle = useRef<NoteEditorHandle | null>(null)
@@ -355,6 +358,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
       if (!(e.ctrlKey || e.metaKey) || !e.altKey || e.code !== 'KeyN') return
       e.preventDefault()
       e.stopPropagation()
+      // Keys typed while the new note loads must not land in this note's title or body.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       void (e.shiftKey ? shortcutRef.current.addSibling() : shortcutRef.current.addSubpage())
     }
     window.addEventListener('keydown', onKey, true)
@@ -439,6 +444,19 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
     }
   }
 
+  // Text read from a photo is appended to the end of the page.
+  function appendOcrText(text: string) {
+    setOcrOpen(false)
+    const paragraphs = plainTextToDoc(text) as { content?: unknown[] }
+    const cur = latest.current.content as { type?: string; content?: unknown[] } | null
+    const content = { type: 'doc', content: [...(cur?.content ?? []), ...(paragraphs.content ?? [])] }
+    const plain = [latest.current.plainText.trim(), text.trim()].filter(Boolean).join('\n\n')
+    latest.current = { ...latest.current, content, plainText: plain }
+    setBlank(false)
+    editorHandle.current?.setContent(content)
+    save({ content, plainText: plain, linkedNoteIds: extractLinkedNoteIds(content) })
+  }
+
   function openQuoteCard() {
     const plain = latest.current.plainText.trim()
     if (!plain) {
@@ -455,6 +473,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
     { label: 'Çoğalt', icon: <CopyIcon size={16} />, onSelect: () => void duplicate() },
     { label: 'Markdown olarak kopyala', icon: <FileTextIcon size={16} />, onSelect: () => void copyMarkdown() },
     { label: 'Alıntı kartı oluştur', icon: <FileTextIcon size={16} />, onSelect: openQuoteCard },
+    { label: 'Fotoğraftan ekle', icon: <FileTextIcon size={16} />, onSelect: () => setOcrOpen(true) },
     { label: 'PDF olarak kaydet', icon: <FileTextIcon size={16} />, onSelect: () => void printAsPdf() },
     { type: 'separator' },
     { label: 'Çöp kutusuna taşı', icon: <TrashIcon size={16} />, danger: true, onSelect: () => void moveToTrash() },
@@ -501,6 +520,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
         </div>
       </div>
 
+      <OcrCaptureDialog open={ocrOpen} onClose={() => setOcrOpen(false)} onUse={appendOcrText} />
       <PrintNoteDialog open={printOpen} onClose={() => setPrintOpen(false)} noteId={noteId} />
       <MovePageDialog
         noteId={noteId}
@@ -563,13 +583,14 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
       />
 
       <NoteMetaSummary
-        kind={kind}
         sourceId={sourceId}
         sourceTitle={source?.title}
         pageStart={pageStart}
         pageEnd={pageEnd}
         pageError={pageError}
         tags={tags}
+        collectionIds={collectionIds}
+        onPages={updatePages}
         open={metaOpen}
         controlsId={`${uid}-meta`}
         onToggle={() => {
@@ -612,7 +633,14 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
               PDF'te göster (s. {pdfPage})
             </Link>
           )}
-          {blank && !title.trim() && <TemplatePicker noteId={noteId} onApply={applyTemplate} />}
+          {blank && !title.trim() && (
+            <div className={styles.templates}>
+              <button type="button" className={styles.templateLink} aria-expanded={templatesOpen} onClick={() => setTemplatesOpen((o) => !o)}>
+                Şablon seç
+              </button>
+              {templatesOpen && <TemplatePicker noteId={noteId} onApply={applyTemplate} />}
+            </div>
+          )}
           <NoteEditor
             key={editorRev}
             editorRef={editorHandle}

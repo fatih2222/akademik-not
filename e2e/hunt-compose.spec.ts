@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Dev-server spec (seeds data through /src imports): note composer, single-field page range,
+// Dev-server spec (seeds data through /src imports): new note = empty page, single-field page range,
 // numbered titles, sub/sibling note shortcuts, move dialog keyboard, toast timing.
 
 function watch(page: Page) {
@@ -9,6 +9,7 @@ function watch(page: Page) {
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()) })
   return errs
 }
+const props = (page: Page) => page.getByRole('group', { name: 'Not özellikleri' })
 const dbNotes = (page: Page) =>
   page.evaluate(async () => {
     const d = await import('/src/data/index.ts')
@@ -22,41 +23,47 @@ async function seedBook(page: Page) {
   })
 }
 
-test('numbered title stays whole and is not repeated in the body', async ({ page }) => {
+test('+ Not opens an empty page with the title focused; leaving it untouched leaves nothing behind', async ({ page }) => {
   const errs = watch(page)
   await page.goto('./')
   await page.getByRole('button', { name: /^Not( ekle)?$/ }).first().click()
-  await page.getByRole('textbox', { name: 'Not', exact: true }).fill("1. Bölüm — Osmanlı'da Batılılaşma\nİlk paragraf burada. İkinci cümle.")
-  await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
+  await expect(page).toHaveURL(/\/notes\/./)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Başlık' })).toBeFocused()
+  // Untouched: go back, nothing is kept.
+  await page.goBack()
+  await expect.poll(async () => (await dbNotes(page)).length).toBe(0)
+  // Typed: title, Enter, body.
+  await page.getByRole('button', { name: /^Not( ekle)?$/ }).first().click()
+  await expect(page.getByRole('textbox', { name: 'Başlık' })).toBeFocused()
+  await page.keyboard.type("1. Bölüm — Osmanlı'da Batılılaşma")
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('İlk paragraf burada.')
   await expect.poll(async () => (await dbNotes(page)).length).toBe(1)
+  await expect.poll(async () => (await dbNotes(page))[0]?.plainText).toBe('İlk paragraf burada.')
   const [n] = await dbNotes(page)
   expect(n.title).toBe("1. Bölüm — Osmanlı'da Batılılaşma")
-  expect(n.plainText).toBe('İlk paragraf burada. İkinci cümle.')
   expect(errs).toEqual([])
 })
 
-test('page range is one field; Kaydet ve yenisi clears the page', async ({ page }) => {
+test('book page: + Not starts in that book; the page range is edited in place', async ({ page }) => {
   const errs = watch(page)
   const id = await seedBook(page)
   await page.goto(`./sources/${id}`)
   await page.getByRole('button', { name: /^Not( ekle)?$/ }).first().click()
-  const dialog = page.getByRole('dialog')
-  const pages = dialog.getByRole('textbox', { name: 'Sayfa' })
-  await expect(pages).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Başlık' })).toBeFocused()
+  await expect(props(page).getByRole('button', { name: 'Deneme Kitabı' })).toBeVisible()
+  await page.getByRole('button', { name: 'Sayfa ekle', exact: true }).click()
+  const pages = page.getByRole('textbox', { name: 'Sayfa' })
   await pages.fill('12-8')
-  await expect(dialog.getByText('Bitiş başlangıçtan küçük')).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Kaydet', exact: true })).toBeDisabled()
+  await expect(page.getByText('Bitiş başlangıçtan küçük')).toBeVisible()
   await pages.fill('s. 12 – 18')
-  await dialog.getByRole('textbox', { name: 'Not', exact: true }).fill('Birinci')
-  await dialog.getByRole('button', { name: 'Kaydet ve yenisi' }).click()
-  await expect(pages).toHaveValue('')
-  await dialog.getByRole('textbox', { name: 'Not', exact: true }).fill('İkinci')
-  await dialog.getByRole('button', { name: 'Kaydet', exact: true }).click()
-  await expect.poll(async () => (await dbNotes(page)).length).toBe(2)
-  const notes = await dbNotes(page)
-  const first = notes.find((n) => n.plainText === 'Birinci')!
-  expect([first.pageStart, first.pageEnd]).toEqual([12, 18])
-  expect(notes.find((n) => n.plainText === 'İkinci')!.pageStart).toBeUndefined()
+  await page.getByRole('button', { name: 'Tamam' }).click()
+  await expect(props(page).getByRole('button', { name: /s\. 12–18/ })).toBeVisible()
+  await page.getByRole('textbox', { name: 'Başlık' }).fill('Aralıklı')
+  await expect.poll(async () => (await dbNotes(page)).find((n) => n.title === 'Aralıklı')?.pageStart).toBe(12)
+  const n = (await dbNotes(page)).find((x) => x.title === 'Aralıklı')!
+  expect([n.sourceId, n.pageStart, n.pageEnd]).toEqual([id, 12, 18])
   expect(errs).toEqual([])
 })
 
@@ -68,12 +75,12 @@ test('note info panel takes 12–18 in a single field', async ({ page }) => {
     return (await d.createNote({ sourceId: sid, kind: 'quote', title: 'T', plainText: 'x', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] } })).id as string
   }, sourceId)
   await page.goto(`./notes/${noteId}`)
-  await page.getByRole('button', { name: /Deneme Kitabı/ }).first().click()
+  await props(page).getByRole('button', { name: 'Deneme Kitabı' }).click()
   await page.getByRole('textbox', { name: 'Sayfa' }).fill('12–18')
-  await expect(page.getByRole('button', { name: /s\. 12–18/ })).toBeVisible()
+  await expect(props(page).getByRole('button', { name: /s\. 12–18/ })).toBeVisible()
   await page.getByRole('textbox', { name: 'Sayfa' }).fill('abc')
   await expect(page.getByText('Örnek: 12 ya da 12–18').first()).toBeVisible()
-  await expect(page.getByRole('button', { name: /Sayfa hatalı/ })).toBeVisible()
+  await expect(props(page).getByRole('button', { name: /Sayfa hatalı/ })).toBeVisible()
   expect(errs).toEqual([])
 })
 
@@ -91,6 +98,7 @@ test('Ctrl+Alt+N adds a sub-note, Ctrl+Alt+Shift+N a sibling; move dialog works 
   await page.getByRole('textbox', { name: 'Başlık' }).click()
   await page.keyboard.press('Control+Alt+n')
   await expect(page).not.toHaveURL(new RegExp(ids.a))
+  await expect(page.getByRole('textbox', { name: 'Başlık' })).toHaveValue('')
   await expect(page.getByRole('textbox', { name: 'Başlık' })).toBeFocused()
   await page.keyboard.type('Alt not 1')
   await expect.poll(async () => (await dbNotes(page)).find((n) => n.title === 'Alt not 1')?.parentId).toBe(ids.a)
@@ -115,12 +123,15 @@ test('Ctrl+Alt+N adds a sub-note, Ctrl+Alt+Shift+N a sibling; move dialog works 
 
 test('toasts: capped at 8 s and touch focus does not hold them', async ({ page }) => {
   const errs = watch(page)
-  const id = await seedBook(page)
-  await page.goto(`./sources/${id}`)
-  await page.getByRole('button', { name: /^Not( ekle)?$/ }).first().click()
-  await page.getByRole('textbox', { name: 'Not', exact: true }).fill('Bildirim')
-  await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
-  const toast = page.getByRole('status').filter({ hasText: 'Not kaydedildi' })
+  await page.goto('./')
+  const noteId = await page.evaluate(async () => {
+    const d = await import('/src/data/index.ts')
+    return (await d.createNote({ title: 'Bildirim', plainText: 'x', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] } })).id as string
+  })
+  await page.goto(`./notes/${noteId}`)
+  await page.getByRole('button', { name: 'Not işlemleri' }).click()
+  await page.getByRole('menuitem', { name: 'Çöp kutusuna taşı' }).click()
+  const toast = page.getByRole('status').filter({ hasText: 'çöp kutusuna taşındı' })
   await expect(toast).toBeVisible()
   await expect(toast).toHaveCount(0, { timeout: 9_000 })
   expect(errs).toEqual([])

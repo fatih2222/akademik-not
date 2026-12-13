@@ -7,7 +7,6 @@ test('note links, backlinks, concept page, export and OCR dialogs', async ({ pag
   // Note A
   await page.goto('./')
   await page.getByRole('button', { name: /^Not( ekle)?$/ }).first().click()
-  await page.getByRole('button', { name: 'Tam ekranda aç' }).click()
   const editor = page.locator('.ProseMirror')
   await editor.click()
   await page.keyboard.type('Hedef not metni')
@@ -17,7 +16,6 @@ test('note links, backlinks, concept page, export and OCR dialogs', async ({ pag
   // Note B links to A via [[
   await page.goto('./')
   await page.getByRole('button', { name: /^Not( ekle)?$/ }).first().click()
-  await page.getByRole('button', { name: 'Tam ekranda aç' }).click()
   await editor.click()
   await page.keyboard.type('Bkz. [[Hedef')
   await page.getByRole('option', { name: /Hedef not metni/ }).first().click()
@@ -33,7 +31,7 @@ test('note links, backlinks, concept page, export and OCR dialogs', async ({ pag
   await page.getByRole('button', { name: /Kaynak ekle|Kitap ekle|Yeni kaynak/ }).first().click()
   await page.getByRole('dialog').getByRole('textbox', { name: /Başlık/ }).first().fill('Deneme Kitabı')
   await page.getByRole('button', { name: 'Kaynağı ekle' }).click()
-  await page.getByText('Deneme Kitabı').first().click()
+  await page.getByRole('main').getByText('Deneme Kitabı').first().click()
   await expect(page).toHaveTitle(/Deneme Kitabı/)
   await page.getByRole('button', { name: 'Diğer işlemler' }).click()
   await page.getByRole('menuitem', { name: 'Dışa aktar' }).click()

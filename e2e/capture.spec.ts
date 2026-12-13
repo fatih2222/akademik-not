@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('composer: auto title and #hashtags become tags', async ({ page }) => {
+test('new note on a book page: title, page and body are saved', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('./sources')
@@ -10,13 +10,15 @@ test('composer: auto title and #hashtags become tags', async ({ page }) => {
   await page.waitForTimeout(700)
   if (!/sources\/./.test(page.url())) await page.getByText('Huzur').first().click()
   await page.getByRole('main').getByRole('button', { name: /Not/ }).first().click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByRole('textbox', { name: /Sayfa/ }).fill('120')
-  await dialog.locator('textarea').fill('İstanbul bir rüyadır. #şehir #Zaman')
-  await dialog.getByRole('button', { name: 'Kaydet', exact: true }).click()
-  await expect(page.getByText('Not kaydedildi').first()).toBeVisible()
-  await expect(page.getByText('İstanbul bir rüyadır.').first()).toBeVisible()
-  await page.goto('./tags/' + encodeURIComponent('şehir'))
+  await expect(page).toHaveURL(/\/notes\/./)
+  await page.getByRole('button', { name: 'Sayfa ekle', exact: true }).click()
+  await page.getByRole('textbox', { name: /Sayfa/ }).fill('120')
+  await page.getByRole('textbox', { name: 'Başlık' }).click()
+  await page.keyboard.type('İstanbul')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('İstanbul bir rüyadır. #şehir #Zaman')
+  await expect(page.getByText('Kaydedildi')).toBeVisible()
+  await page.goto('./notes')
   await expect(page.getByText('İstanbul bir rüyadır.').first()).toBeVisible({ timeout: 15_000 })
   await page.goto('./notes')
   await expect(page.getByText('Başlıksız not')).toHaveCount(0)

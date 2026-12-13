@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { NOTE_KINDS, NOTE_KIND_LABELS, useCollections, type NoteKind } from '../../data'
 import { TagInput } from '../TagInput'
-import { Chip, ChevronDownIcon, Select, cx } from '../ui'
+import { Chip, Select, cx } from '../ui'
 import { PageRangeInput } from './PageRangeInput'
 import { SourcePicker } from './SourcePicker'
 import styles from './NoteMetaPanel.module.css'
@@ -22,16 +23,18 @@ interface Props {
 }
 
 interface SummaryProps {
-  kind: NoteKind
   sourceTitle?: string
   sourceId: string | null
   pageStart: string
   pageEnd: string
-  /** Set while the page field holds invalid text: the summary then says so instead of showing the old value. */
+  /** Set while the page field holds invalid text: the line then says so instead of showing the old value. */
   pageError?: boolean
   tags: string[]
+  collectionIds: string[]
   open: boolean
   onToggle: () => void
+  /** Page range edited in place (same parsing as the panel's field). */
+  onPages: (start: number | undefined, end: number | undefined, error: string | null) => void
   controlsId: string
 }
 
@@ -39,20 +42,46 @@ function toNum(s: string): number | undefined {
   return s ? Number.parseInt(s, 10) : undefined
 }
 
-/** One compact clickable line under the title ("Alıntı · Kaynak · s. 42 · #etiket") that toggles the panel. */
+/**
+ * One quiet properties line under the title ("Kitap · s. 42 · Raf · #etiket"). Book, shelves and tags open the
+ * info panel; the page range is edited in place.
+ */
 export function NoteMetaSummary(p: SummaryProps) {
+  const shelves = useCollections()
+  const [editingPages, setEditingPages] = useState(false)
   const pages = [p.pageStart, p.pageEnd].filter(Boolean).join('–')
-  const parts = [
-    NOTE_KIND_LABELS[p.kind],
-    p.sourceId ? (p.sourceTitle ?? 'Kaynak') : 'Kaynak ekle',
-    p.pageError ? 'Sayfa hatalı' : pages ? `s. ${pages}` : 'Sayfa ekle',
-    p.tags.length ? p.tags.map((t) => `#${t}`).join(' ') : 'Etiket ekle',
-  ]
-  return (
-    <button type="button" className={styles.summaryLine} aria-expanded={p.open} aria-controls={p.controlsId} onClick={p.onToggle}>
-      <span className={styles.summaryText}>{parts.join(' · ')}</span>
-      <ChevronDownIcon size={16} className={cx(styles.chev, p.open && styles.chevOpen)} aria-hidden="true" />
+  const shelfNames = (shelves ?? []).filter((c) => p.collectionIds.includes(c.id)).map((c) => c.name)
+  const chip = (label: string, empty: boolean, onClick: () => void, panel = true) => (
+    <button
+      type="button"
+      className={cx(styles.prop, empty && styles.propEmpty)}
+      {...(panel ? { 'aria-controls': p.controlsId, 'aria-expanded': p.open } : {})}
+      onClick={onClick}
+    >
+      {label}
     </button>
+  )
+  const togglePanel = () => {
+    setEditingPages(false)
+    p.onToggle()
+  }
+  return (
+    <div className={styles.props} role="group" aria-label="Not özellikleri">
+      {chip(p.sourceId ? (p.sourceTitle ?? 'Kaynak') : 'Kaynak ekle', !p.sourceId, togglePanel)}
+      {p.sourceId &&
+        (editingPages ? (
+          <span className={styles.pagesEdit}>
+            <PageRangeInput hideLabel start={toNum(p.pageStart)} end={toNum(p.pageEnd)} onChange={p.onPages} />
+            <button type="button" className={styles.prop} onClick={() => setEditingPages(false)}>
+              Tamam
+            </button>
+          </span>
+        ) : (
+          chip(p.pageError ? 'Sayfa hatalı' : pages ? `s. ${pages}` : 'Sayfa ekle', !pages && !p.pageError, () => setEditingPages(true), false)
+        ))}
+      {chip(shelfNames.length ? shelfNames.join(', ') : 'Raf ekle', shelfNames.length === 0, togglePanel)}
+      {chip(p.tags.length ? p.tags.map((t) => `#${t}`).join(' ') : 'Etiket ekle', p.tags.length === 0, togglePanel)}
+    </div>
   )
 }
 

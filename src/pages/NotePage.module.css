@@ -171,3 +171,23 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
 }
+
+/* "Şablon seç": one quiet line on a blank page; the picker only opens on request. */
+.templates {
+  margin-bottom: var(--space-2);
+}
+.templateLink {
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.templateLink:hover {
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}

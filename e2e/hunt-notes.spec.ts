@@ -9,7 +9,7 @@ function watch(page: Page) {
 async function newNote(page: Page) {
   await page.goto('./')
   await page.getByRole('button', { name: /^Not( ekle)?$/ }).first().click()
-  await page.getByRole('button', { name: 'Tam ekranda aç' }).click()
+  await expect(page).toHaveURL(/\/notes\/./)
   await expect(page.locator('.ProseMirror')).toBeVisible()
 }
 const dbNotes = (page: Page) => page.evaluate(async () => { const d = await import('/src/data/index.ts'); return (await d.db.notes.toArray()).map((n: any) => ({ id: n.id, title: n.title, plainText: n.plainText, sourceId: n.sourceId, deletedAt: n.deletedAt, content: n.content })) })
@@ -31,8 +31,8 @@ test('typing, reload mid typing, title', async ({ page }) => {
 test('empty note is discarded when leaving it', async ({ page }) => {
   const errs = watch(page)
   await newNote(page)
-  await page.getByRole('link', { name: /^Notlar/ }).first().click()
-  await expect(page).toHaveURL(/\/notes$/)
+  await page.goBack()
+  await expect(page).not.toHaveURL(/\/notes\/./)
   await expect.poll(async () => (await dbNotes(page)).length).toBe(0)
   expect(errs).toEqual([])
 })
@@ -124,7 +124,7 @@ test('sub-note inherits source; meta panel; backlinks', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Klasörler' }).getByRole('button', { name: /Kitap Bir/ }).click()
   await page.getByRole('button', { name: /Alfa.*alt not ekle/ }).click()
   await expect(page).toHaveURL(/notes\/./)
-  await expect(page.getByText('Kitap Bir').first()).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Not özellikleri' }).getByText('Kitap Bir')).toBeVisible()
   await page.locator('.ProseMirror').click()
   await page.keyboard.type('alt içerik [[')
   await page.keyboard.type('Alf')
@@ -149,14 +149,14 @@ test('note menu: trash right after typing, undo restores text; meta panel tags/p
   await expect(page.locator('.ProseMirror')).toContainText('önemli metin')
   await expect(page.getByRole('textbox', { name: 'Başlık' })).toHaveValue('Silinecek')
   // meta
-  await page.getByRole('button', { name: /Serbest/ }).click()
+  await page.getByRole('button', { name: 'Kaynak ekle' }).click()
   expect(errs).toEqual([])
 })
 
 test('meta panel sits in a right column on the landscape tablet', async ({ page, viewport }) => {
   test.skip(!viewport || viewport.width < 1100, 'landscape only')
   await newNote(page)
-  await page.getByRole('button', { name: /Serbest/ }).click()
+  await page.getByRole('button', { name: 'Kaynak ekle' }).click()
   const editor = (await page.locator('.ProseMirror').boundingBox())!
   const panel = (await page.getByText('Etiketler', { exact: true }).boundingBox())!
   expect(panel.x).toBeGreaterThan(editor.x + editor.width - 20)
