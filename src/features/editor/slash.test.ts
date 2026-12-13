@@ -23,7 +23,8 @@ describe('filterSlashItems', () => {
   it('is Turkish-insensitive and prefers prefixes', () => {
     expect(labels('baslik')).toEqual(['Başlık 1', 'Başlık 2', 'Başlık 3'])
     expect(labels('ALINTI')[0]).toBe('Alıntı')
-    expect(labels('sayfa')[0]).toBe('Sayfa alıntısı')
+    expect(labels('sayfa').slice(0, 2)).toEqual(['Sayfa', 'Sayfa alıntısı'])
+    expect(labels('page')[0]).toBe('Sayfa')
     expect(labels('ayirici')).toEqual(['Ayırıcı'])
   })
   it('matches keywords and returns nothing for gibberish', () => {

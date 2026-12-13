@@ -9,6 +9,7 @@ export {
   CodeBlockIcon,
   ColumnIcon,
   DividerIcon,
+  FileTextIcon,
   FocusIcon,
   Heading1Icon,
   Heading2Icon,

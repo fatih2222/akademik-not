@@ -550,3 +550,50 @@
     padding-bottom: 40vh;
   }
 }
+
+/* ---- Sub-page rows (Notion page rows inside the body) ---- */
+.subpage {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  margin: var(--space-1) 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--duration-fast) var(--ease);
+}
+
+.subpage:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+
+.subpageIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-subtle);
+}
+
+.subpageLabel {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
+}
+
+.subpageMissing {
+  color: var(--color-text-subtle);
+}
+
+.subpageMissing .subpageLabel {
+  text-decoration: line-through;
+}
+
+:global(.ProseMirror-selectednode).subpage {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}

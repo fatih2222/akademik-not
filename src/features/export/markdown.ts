@@ -12,6 +12,7 @@ function wrap(text: string, mark: string): string {
 function runToMd(run: Run): string {
   if (run.text === '\n') return '  \n'
   if (run.missing) return escapeMd(run.text)
+  if (run.row) return escapeMd(run.text)
   if (run.noteLink) return `[[${escapeMd(run.text)}]]`
   let t = escapeMd(run.text)
   if (run.bold) t = wrap(t, '**')

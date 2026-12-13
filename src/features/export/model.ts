@@ -18,6 +18,8 @@ export interface Run {
   noteLink?: string
   /** The linked note no longer exists (text is "(silinmiş not)"). */
   missing?: boolean
+  /** The run is a sub-page row (`subpage` node): printed as the title with "→", plain text in Markdown/DOCX. */
+  row?: boolean
 }
 
 export type Block =
@@ -139,6 +141,7 @@ const BLOCK_TYPES = new Set([
   'codeBlock',
   'horizontalRule',
   'table',
+  'subpage',
 ])
 
 const isNode = (v: unknown): v is JsonNode => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -272,6 +275,13 @@ function nodeBlocks(node: JsonNode, opts: ConvertOptions): Block[] {
       return []
     case 'table':
       return tableOf(node, opts)
+    case 'subpage': {
+      const id = typeof node.attrs?.noteId === 'string' ? node.attrs.noteId : ''
+      const title = opts.linkTitles?.get(id)
+      if (!opts.linkTitles || !id) return []
+      if (title === undefined) return [{ type: 'paragraph', runs: [{ text: '(silinmiş sayfa)', italic: true, missing: true }] }]
+      return title.trim() ? [{ type: 'paragraph', runs: [{ text: title, noteLink: id, row: true }] }] : []
+    }
     case 'drawing': {
       const strokes = sanitizeStrokes(node.attrs?.strokes)
       return strokes.length > 0 ? [{ type: 'drawing', strokes, height: clampHeight(node.attrs?.height) }] : []

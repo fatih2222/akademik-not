@@ -83,11 +83,20 @@ async function hasLivingSubpages(id: string): Promise<boolean> {
   return (await db.notes.where('parentId').equals(id).filter((k) => !k.deletedAt).count()) > 0
 }
 
+/** An empty page that its parent shows as a row (a `subpage` node) is kept, so the row never points at nothing. */
+async function isReferencedByParentRow(n: Note): Promise<boolean> {
+  if (!n.parentId) return false
+  const parent = await db.notes.get(n.parentId)
+  if (!parent || parent.deletedAt) return false
+  const json = JSON.stringify(parent.content ?? null)
+  return json.includes('"subpage"') && json.includes(n.id)
+}
+
 /** Removes the note if it is empty: hard delete (+ tombstone) when it never held content, else trash. Returns true when removed. */
 export async function discardNoteIfEmpty(id: string, now = Date.now()): Promise<boolean> {
   return db.transaction('rw', [db.notes, db.deletions], async () => {
     const n = await db.notes.get(id)
-    if (!n || n.deletedAt || !isNoteEmpty(n) || (await hasLivingSubpages(id))) return false
+    if (!n || n.deletedAt || !isNoteEmpty(n) || (await hasLivingSubpages(id)) || (await isReferencedByParentRow(n))) return false
     if (neverUsed(n)) {
       await db.notes.delete(id)
       await writeTombstone('notes', id, now)
@@ -104,7 +113,7 @@ export async function cleanupEmptyNotes(olderThanMs: number, now = Date.now()): 
     const cutoff = now - olderThanMs
     const candidates = await db.notes.filter((n) => !n.deletedAt && n.updatedAt <= cutoff && isNoteEmpty(n)).toArray()
     const stale: Note[] = []
-    for (const n of candidates) if (!(await hasLivingSubpages(n.id))) stale.push(n)
+    for (const n of candidates) if (!(await hasLivingSubpages(n.id)) && !(await isReferencedByParentRow(n))) stale.push(n)
     for (const n of stale) {
       if (neverUsed(n)) {
         await db.notes.delete(n.id)

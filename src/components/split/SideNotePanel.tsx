@@ -175,6 +175,8 @@ function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onO
       <NoteEditor
         key={rev}
         editorRef={editorHandle}
+        noteId={noteId}
+        onOpenSubpage={onOpenNote}
         value={content}
         placeholder="Notunuzu buraya yazın…"
         onChange={(c, plainText) => {

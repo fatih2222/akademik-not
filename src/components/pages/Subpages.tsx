@@ -1,21 +1,29 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
-import { pageLabel, useSubpages } from '../../data'
+import { db, pageLabel, useSubpages } from '../../data'
+import { childrenWithoutRow, extractSubpageRowIds } from '../../features/editor/subpage'
 import { ChevronRightIcon, FileTextIcon, PlusIcon } from '../ui'
 import { useCreatePage } from './PageTree'
 import styles from './Subpages.module.css'
 
-/** "Alt sayfalar" under a note: its child pages and a button to add one. */
+/**
+ * Under a note: the child pages that have no row in its body ("Alt sayfalar") and a button to add one.
+ * Children that already appear as a row in the body are not repeated here.
+ */
 export function Subpages({ noteId }: { noteId: string }) {
   const subs = useSubpages(noteId)
+  // The saved body of this note (the editor autosaves, so this follows the rows within a moment).
+  const rowIds = useLiveQuery(async () => extractSubpageRowIds((await db.notes.get(noteId))?.content), [noteId])
   const createPage = useCreatePage()
-  if (subs === undefined) return null
+  if (subs === undefined || rowIds === undefined) return null
+  const loose = childrenWithoutRow(subs, rowIds)
   return (
     <section className={styles.root} aria-label="Alt sayfalar">
-      {subs.length > 0 && (
+      {loose.length > 0 && (
         <>
-          <h2 className={styles.heading}>Alt sayfalar · {subs.length}</h2>
+          <h2 className={styles.heading}>Alt sayfalar · {loose.length}</h2>
           <ul className={styles.list}>
-            {subs.map((n) => (
+            {loose.map((n) => (
               <li key={n.id}>
                 <Link to={`/notes/${n.id}`} className={styles.item}>
                   <FileTextIcon size={16} className={styles.icon} aria-hidden="true" />

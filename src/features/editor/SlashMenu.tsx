@@ -7,6 +7,7 @@ import {
   BulletListIcon,
   CodeBlockIcon,
   DividerIcon,
+  FileTextIcon,
   Heading1Icon,
   Heading2Icon,
   Heading3Icon,
@@ -30,6 +31,7 @@ const ICONS: Record<string, LucideIcon> = {
   ordered: OrderedListIcon,
   task: TaskListIcon,
   quote: QuoteIcon,
+  page: FileTextIcon,
   pageQuote: PageQuoteIcon,
   code: CodeBlockIcon,
   table: TableIcon,
@@ -46,6 +48,7 @@ const DESCRIPTIONS: Record<string, string> = {
   ordered: '1, 2, 3 şeklinde liste',
   task: 'İşaretlenebilir görevler',
   quote: 'Alıntı bloğu',
+  page: 'Bu notun içinde yeni alt sayfa',
   pageQuote: 'Sayfa numaralı alıntı (— s. 42)',
   code: 'Kod bloğu',
   table: '3×3 tablo',
@@ -76,11 +79,13 @@ export interface SlashMenuProps {
   editor: Editor
   /** Called after "Sayfa alıntısı" was inserted so the page can be asked for. */
   onPageQuote: () => void
+  /** Creates a sub-page at the caret; without it (no note id) the "Sayfa" command is hidden. */
+  onNewPage?: () => void
   /** Filled with a keydown handler the editor calls first (arrows / Enter / Esc while open). */
   keyHandlerRef: MutableRefObject<(e: KeyboardEvent) => boolean>
 }
 
-export function SlashMenu({ editor, onPageQuote, keyHandlerRef }: SlashMenuProps) {
+export function SlashMenu({ editor, onPageQuote, onNewPage, keyHandlerRef }: SlashMenuProps) {
   const slash = useEditorState({ editor, selector: ({ editor: e }) => readSlash(e) })
   const [dismissedAt, setDismissedAt] = useState<number | null>(null)
   const [activeState, setActiveState] = useState({ key: '', index: 0 })
@@ -90,7 +95,8 @@ export function SlashMenu({ editor, onPageQuote, keyHandlerRef }: SlashMenuProps
   if (slash === null && dismissedAt !== null) setDismissedAt(null)
 
   const open = slash !== null && dismissedAt !== slash.from
-  const items = open ? filterSlashItems(SLASH_ITEMS, slash.query) : []
+  const available = useMemo(() => (onNewPage ? SLASH_ITEMS : SLASH_ITEMS.filter((i) => i.id !== 'page')), [onNewPage])
+  const items = open ? filterSlashItems(available, slash.query) : []
   const visible = open && items.length > 0
   const key = slash ? `${slash.from}:${slash.query}` : ''
   const active = activeState.key === key ? Math.min(activeState.index, Math.max(0, items.length - 1)) : 0
@@ -144,6 +150,10 @@ export function SlashMenu({ editor, onPageQuote, keyHandlerRef }: SlashMenuProps
         break
       case 'quote':
         base.setBlockquote().run()
+        break
+      case 'page':
+        base.run()
+        onNewPage?.()
         break
       case 'pageQuote':
         base.setNode('pageQuote').run()

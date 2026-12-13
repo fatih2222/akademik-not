@@ -9,7 +9,8 @@ import TextAlign from '@tiptap/extension-text-align'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { useNavigate } from 'react-router-dom'
-import { Icon, IconButton, usePrompt } from '../../components/ui'
+import { Icon, IconButton, usePrompt, useToast } from '../../components/ui'
+import { createPage } from '../../data/pages'
 import { toEditorDoc } from './content'
 import { BoldIcon, FocusIcon, HighlightIcon, ItalicIcon, LinkIcon } from './editorIcons'
 import { Drawing } from './drawingNode'
@@ -20,6 +21,7 @@ import { NoteLink } from './noteLink'
 import { NoteLinkMenu } from './NoteLinkMenu'
 import { PageQuote, parsePageNumber } from './pageQuote'
 import { SlashMenu } from './SlashMenu'
+import { Subpage } from './subpage'
 import { keepSelection, MOD } from './toolbarUtils'
 import styles from './NoteEditor.module.css'
 
@@ -29,6 +31,8 @@ export interface NoteEditorProps {
   placeholder?: string
   /** Id of the note being edited; excluded from the `[[` suggestions. */
   noteId?: string
+  /** Opens a sub-page after "/sayfa" created it (default: navigate to /notes/:id). The side panel overrides this. */
+  onOpenSubpage?: (id: string) => void
   /** Imperative handle for programmatic edits (e.g. quotes sent from the PDF split view). */
   editorRef?: Ref<NoteEditorHandle>
 }
@@ -59,10 +63,12 @@ function readFocusMode(): boolean {
   }
 }
 
-export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: handleRef }: NoteEditorProps) {
+export function NoteEditor({ value, onChange, placeholder, noteId, onOpenSubpage, editorRef: handleRef }: NoteEditorProps) {
   const prompt = usePrompt()
+  const toast = useToast()
   const navigate = useNavigate()
   const navigateRef = useRef(navigate)
+  const openSubpageRef = useRef<(id: string) => void>((id) => navigate(`/notes/${id}`))
   const onChangeRef = useRef(onChange)
   const tipRef = useRef<Editor | null>(null)
   const promptRef = useRef(prompt)
@@ -78,7 +84,8 @@ export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: ha
     onChangeRef.current = onChange
     promptRef.current = prompt
     navigateRef.current = navigate
-  }, [onChange, prompt, navigate])
+    openSubpageRef.current = onOpenSubpage ?? ((id) => navigate(`/notes/${id}`))
+  }, [onChange, prompt, navigate, onOpenSubpage])
 
   /** Emit the current document if there are unreported changes. */
   const flush = useCallback(() => {
@@ -123,6 +130,24 @@ export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: ha
     }
   }, [])
 
+  /** "/sayfa": creates a child note, puts a row for it at the caret and opens it. */
+  const newSubpage = useCallback(async () => {
+    const e = tipRef.current
+    if (!e || !noteId) return
+    try {
+      const { note } = await createPage(noteId)
+      if (e.isDestroyed) return
+      e.chain()
+        .focus()
+        .insertContent([{ type: 'subpage', attrs: { noteId: note.id } }, { type: 'paragraph' }])
+        .run()
+      flush()
+      openSubpageRef.current(note.id)
+    } catch {
+      toast.error('Sayfa oluşturulamadı.')
+    }
+  }, [noteId, flush, toast])
+
   const askPageNumber = useCallback(async () => {
     const e = tipRef.current
     if (!e) return
@@ -166,6 +191,13 @@ export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: ha
       TaskItem.configure({ nested: true }),
       PageQuote,
       Drawing,
+      Subpage.configure({
+        onOpen: (id) => openSubpageRef.current(id),
+        className: styles.subpage,
+        missingClassName: styles.subpageMissing,
+        iconClassName: styles.subpageIcon,
+        labelClassName: styles.subpageLabel,
+      }),
       NoteLink.configure({
         onNavigate: (id) => navigateRef.current(`/notes/${id}`),
         className: styles.noteLink,
@@ -304,7 +336,12 @@ export function NoteEditor({ value, onChange, placeholder, noteId, editorRef: ha
       <EditorContent editor={editor} className={styles.content} />
       <BubbleBar editor={editor} onLink={() => void editLink()} />
       <NoteLinkMenu editor={editor} noteId={noteId} keyHandlerRef={linkKeyRef} />
-      <SlashMenu editor={editor} keyHandlerRef={slashKeyRef} onPageQuote={() => void askPageNumber()} />
+      <SlashMenu
+        editor={editor}
+        keyHandlerRef={slashKeyRef}
+        onPageQuote={() => void askPageNumber()}
+        onNewPage={noteId ? () => void newSubpage() : undefined}
+      />
       <EditorFooter editor={editor} focusMode={focusMode} onToggleFocus={toggleFocus} />
     </div>
   )

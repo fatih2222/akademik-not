@@ -15,6 +15,7 @@ export const SLASH_ITEMS: SlashItemDef[] = [
   { id: 'ordered', label: 'Numaralı liste', keywords: ['numarali', 'sirali', 'ordered'] },
   { id: 'task', label: 'Yapılacaklar', keywords: ['gorev', 'todo', 'checkbox', 'kontrol'] },
   { id: 'quote', label: 'Alıntı', keywords: ['alinti', 'quote', 'blockquote'] },
+  { id: 'page', label: 'Sayfa', keywords: ['sayfa', 'alt sayfa', 'alt', 'page', 'subpage'] },
   { id: 'pageQuote', label: 'Sayfa alıntısı', keywords: ['sayfa', 'alinti', 'kaynak', 'page'] },
   { id: 'code', label: 'Kod', keywords: ['kod', 'code', 'blok'] },
   { id: 'table', label: 'Tablo', keywords: ['tablo', 'table'] },

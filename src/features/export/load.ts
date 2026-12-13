@@ -10,6 +10,7 @@ import {
   pageLabel,
   type Note,
 } from '../../data'
+import { extractSubpageRowIds } from '../editor/subpage'
 import type { ExportSourceInput } from './model'
 
 export type ExportScope =
@@ -33,7 +34,7 @@ export interface LoadOptions {
 /** Titles of the notes linked from `notes`, collected with a single bulk read. */
 async function loadLinkTitles(notes: readonly Pick<Note, 'content'>[]): Promise<Map<string, string>> {
   const ids = new Set<string>()
-  for (const n of notes) for (const id of extractLinkedNoteIds(n.content)) ids.add(id)
+  for (const n of notes) for (const id of [...extractLinkedNoteIds(n.content), ...extractSubpageRowIds(n.content)]) ids.add(id)
   const titles = new Map<string, string>()
   if (ids.size === 0) return titles
   const found = await db.notes.bulkGet([...ids])
