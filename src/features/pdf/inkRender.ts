@@ -3,11 +3,13 @@ import type { InkStroke } from '../../data'
 import { HIGHLIGHTER_ALPHA, INK_VARS, isInkColor, type InkColor } from './ink'
 
 /** Most pixels a page overlay canvas may hold (keeps zoomed-in pages cheap). */
-const MAX_PIXELS = 12_000_000
+// Tablets share GPU memory with the whole system: two pages of ink plus the pages themselves must
+// stay far below what freezes the device.
+const MAX_PIXELS = 4_000_000
 
 export function overlayPixelScale(dpr: number, w: number, h: number): number {
   const area = Math.max(1, w * h)
-  return Math.max(0.25, Math.min(dpr || 1, Math.sqrt(MAX_PIXELS / area)))
+  return Math.max(0.25, Math.min(Math.min(2, dpr || 1), Math.sqrt(MAX_PIXELS / area)))
 }
 
 /** Resolve the CSS color of every ink color name against `el` (theme aware). */
