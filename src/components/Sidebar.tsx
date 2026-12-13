@@ -147,9 +147,9 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
           <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<span className={styles.kbdHint}><Kbd>{IS_APPLE ? '⌘ K' : 'Ctrl K'}</Kbd></span>} collapsed={collapsed} />
           <NavItem to="/settings" icon={SettingsIcon} label="Ayarlar" collapsed={collapsed} />
           {collapsed && !onCloseDrawer && (
-            <button type="button" className={cx(styles.link, styles.linkBtn)} onClick={onToggleCollapsed} title="Sayfalar">
+            <button type="button" className={cx(styles.link, styles.linkBtn)} onClick={onToggleCollapsed} title="Kitaplar ve notlar: menüyü açar" aria-label="Kitaplar ve notlar">
               <Icon icon={FileTextIcon} size={19} className={styles.linkIcon} />
-              <span className={styles.label}>Sayfalar</span>
+              <span className={styles.label}>Notlarım</span>
             </button>
           )}
         </div>
