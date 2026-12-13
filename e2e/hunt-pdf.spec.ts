@@ -162,3 +162,41 @@ test('Kaydırma fits the inner pages even when the cover is much smaller', async
   expect(box.x).toBeGreaterThanOrEqual(0)
   expect(box.x + box.width).toBeLessThanOrEqual(vw)
 })
+
+test('keyboard paging keeps working after jumping to a page and after closing the view menu', async ({ page }) => {
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(20, true), 'klavye-deneme.pdf')
+  await setMode(page, 'Sayfa')
+  await goToPage(page, 10)
+  const reader = page.getByLabel('PDF okuyucu')
+  await expect(reader).toBeFocused()
+  const before = Number(await reader.getAttribute('data-current-page'))
+  await page.keyboard.press('PageDown')
+  await expect.poll(async () => Number(await reader.getAttribute('data-current-page'))).toBeGreaterThan(before)
+  await setMode(page, 'Kaydırma')
+  await expect(reader).toBeFocused()
+  expect(errors).toEqual([])
+})
+
+test('pages without ink hold no page-sized ink canvases, also zoomed in (memory)', async ({ page }) => {
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(30, true), 'bellek-deneme.pdf')
+  await setMode(page, 'Sayfa')
+  await goToPage(page, 12)
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+=')
+  await page.waitForTimeout(1200)
+  const big = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-ink-layer] canvas')].filter((c) => (c as HTMLCanvasElement).width * (c as HTMLCanvasElement).height > 10_000).length,
+  )
+  expect(big).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('the note panel plus button leaves the cursor in the new note title', async ({ page }) => {
+  await openPdf(page, makePdf(5, true), 'plus-odak-deneme.pdf')
+  await page.getByRole('button', { name: 'Not paneli', exact: true }).click()
+  await page.getByRole('complementary', { name: 'Not paneli' }).getByRole('button', { name: 'Yeni not' }).first().click()
+  await expect(page.getByLabel('Not başlığı')).toBeFocused()
+  await page.keyboard.type('abc')
+  await expect(page.getByLabel('Not başlığı')).toHaveValue('abc')
+})

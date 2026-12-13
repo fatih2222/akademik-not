@@ -21,7 +21,9 @@ export function PageHeader({ title, subtitle, breadcrumbs, actions, leading, met
       <div className={styles.row}>
         {leading && <div className={styles.leading}>{leading}</div>}
         <div className={styles.text}>
-          <h1 className={styles.title}>{title}</h1>
+          <h1 className={styles.title} title={typeof title === 'string' ? title : undefined}>
+            {title}
+          </h1>
           {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
           {meta && <div className={styles.meta}>{meta}</div>}
         </div>

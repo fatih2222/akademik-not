@@ -32,6 +32,10 @@
   font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
 }
 .counts {
   display: flex;

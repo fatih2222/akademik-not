@@ -34,6 +34,7 @@
 }
 .root[data-portrait='true'] .panel {
   width: auto;
+  max-width: none; /* the landscape 65% cap would leave a grey strip beside the bottom sheet */
   height: 45%;
   border-left: 0;
   border-top: 0.5px solid var(--hairline);

@@ -190,6 +190,8 @@ interface PanelProps {
   sourceId: string
   request: QuoteRequest | null
   onRequestDone: (id: number) => void
+  /** Show this note (a tapped highlight in the reader) instead of leaving the book. */
+  openRequest?: { id: number; noteId: string } | null
   onClose: () => void
   onJumpToPage?: (page: number) => void
   /** Fires when the note shown in the panel changes. */
@@ -208,6 +210,7 @@ export function SideNotePanel({
   sourceId,
   request,
   onRequestDone,
+  openRequest,
   onClose,
   onJumpToPage,
   onNoteChange,
@@ -258,6 +261,7 @@ export function SideNotePanel({
   /** A new book note (top level, or under `parentId`) on the page the reader is looking at. */
   const make = useCallback(
     async (parentId: string | null) => {
+      let created = false
       setMakingNote(true)
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       try {
@@ -269,11 +273,17 @@ export function SideNotePanel({
           ...(parentId ? { parentId, position: Date.now() } : {}),
         })
         await select(n.id)
+        created = true
       } catch {
         toast.error('Not oluşturulamadı.')
       } finally {
         setMakingNote(false)
       }
+      // The title is ready to type into (physical keyboard); wait for the editor to leave `inert`.
+      if (created)
+        window.setTimeout(() => {
+          rootRef.current?.querySelector<HTMLTextAreaElement>('textarea[aria-label="Not başlığı"]')?.focus({ preventScroll: true })
+        }, 60)
     },
     [sourceId, select, toast, getPage],
   )
@@ -289,6 +299,7 @@ export function SideNotePanel({
 
   // First load: last used note of this source, else the first one.
   const started = useRef(false)
+  const handledOpen = useRef(0)
   useEffect(() => {
     if (started.current || notes === undefined) return
     started.current = true
@@ -299,8 +310,19 @@ export function SideNotePanel({
       /* ignore */
     }
     if (!id || !notes.some((n) => n.id === id)) id = notes[0]?.id ?? null
+    if (openRequest) {
+      handledOpen.current = openRequest.id
+      id = openRequest.noteId
+    }
     void select(id)
-  }, [notes, sourceId, select])
+  }, [notes, sourceId, select, openRequest])
+
+  // A highlight tapped in the reader while the panel is open.
+  useEffect(() => {
+    if (!openRequest || !started.current || handledOpen.current === openRequest.id) return
+    handledOpen.current = openRequest.id
+    void select(openRequest.noteId)
+  }, [openRequest, select])
 
   // A quote arrived but no note is open yet: make one.
   const creating = useRef(false)

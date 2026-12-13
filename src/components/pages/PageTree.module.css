@@ -141,6 +141,12 @@ button.twist:hover {
 .add:focus-visible {
   opacity: 1;
 }
+/* Touch-only devices use the long-press menu; a tablet with a trackpad or mouse attached keeps it. */
+@media (any-hover: none) {
+  .more {
+    display: none;
+  }
+}
 @media (pointer: coarse) {
   .root {
     --tree-row: 34px;

@@ -88,6 +88,9 @@
   background: transparent;
   border: none;
   border-bottom: 1px solid transparent;
+  resize: none;
+  overflow: hidden;
+  display: block;
   transition: border-color var(--duration) var(--ease);
 }
 .title:focus-visible {

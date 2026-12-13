@@ -270,3 +270,30 @@ test('an old pixel width becomes a fraction of the container once', async ({ pag
   expect(Number(await page.evaluate((k) => localStorage.getItem(k), FRACTION_KEY))).toBeGreaterThan(0.2)
   expect(errors).toEqual([])
 })
+
+test('tapping a highlight opens its note in the panel instead of leaving the book', async ({ page }) => {
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(4, true), 'vurgu-dokun-deneme.pdf')
+  await selectText(page, 1)
+  await page.getByRole('toolbar', { name: 'Seçim' }).getByRole('button', { name: 'Vurgula' }).click()
+  await expect(page.getByRole('complementary', { name: 'Not paneli' })).toHaveCount(0)
+  await page.evaluate(() => window.getSelection()?.removeAllRanges())
+  await expect(page.getByText('Vurgu eklendi')).toBeVisible()
+  await expect(page.getByText('Vurgu eklendi')).toHaveCount(0, { timeout: 15_000 }) // the toast covers the page top
+  const box = (await page.locator('[data-page-number="1"] [data-text-layer] span').first().boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(page.getByRole('complementary', { name: 'Not paneli' })).toBeVisible()
+  await expect(page.getByLabel('Not başlığı')).toHaveValue(/Sayfa 1/)
+  expect(new URL(page.url()).pathname).toMatch(/\/pdf\//)
+  expect(errors).toEqual([])
+})
+
+test('portrait: the note panel is a full-width bottom sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 1200 })
+  await openPdf(page, makePdf(4, true), 'dikey-panel-deneme.pdf')
+  await page.getByRole('button', { name: 'Not paneli', exact: true }).click()
+  await expect(panel(page)).toBeVisible()
+  const b = (await panel(page).boundingBox())!
+  expect(b.x).toBeLessThanOrEqual(1)
+  expect(Math.round(b.width)).toBeGreaterThanOrEqual(page.viewportSize()!.width - 1)
+})

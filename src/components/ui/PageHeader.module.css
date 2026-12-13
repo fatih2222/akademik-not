@@ -22,9 +22,13 @@
   margin: 0;
   font-size: clamp(1.75rem, 1.5rem + 1vw, 2.125rem);
   font-weight: 700;
-  line-height: 1.12;
+  line-height: 1.2;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
 }
 .subtitle {
   margin: var(--space-1) 0 0;

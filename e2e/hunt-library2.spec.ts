@@ -116,3 +116,38 @@ test('sidebar tree: books hold their notes, free notes sit under Notlar, drop on
   expect(sourceId).toBe(bookId)
   expect(errors).toEqual([])
 })
+
+test('home: the backup line does not touch the section heading below it; shelf names stay clamped', async ({ page }) => {
+  await page.goto('./')
+  await page.evaluate(async () => {
+    const d = await import('/src/data/index.ts')
+    await d.createCollection({ name: 'Çok uzun bir raf adı '.repeat(12) })
+    await d.createNote({ title: 'Merhaba', plainText: 'metin' })
+  })
+  await page.goto('./')
+  const banner = page.getByText('Henüz yedek yok')
+  await expect(banner).toBeVisible()
+  const line = await banner.locator('xpath=..').boundingBox()
+  const head = await page.getByRole('heading', { name: 'Kaldığın yerden devam' }).boundingBox()
+  expect(head!.y - (line!.y + line!.height)).toBeGreaterThanOrEqual(16)
+  await page.goto('./collections')
+  const name = page.locator('a[class*="card"] span[class*="name"]').first()
+  await expect(name).toBeVisible()
+  expect((await name.boundingBox())!.height).toBeLessThan(90)
+})
+
+test('book detail: a very long title is clamped to three lines (and keeps the full text in a tooltip)', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 640 })
+  await page.goto('./')
+  const long = 'Osmanlı’dan Cumhuriyet’e Türkiye’de Şehirleşme, İktisadî Dönüşüm ve Çağdaş Düşüncenin Gelişimi Üzerine Karşılaştırmalı Bir İnceleme Çığır Açan Ğüzel Bir Çalışma'
+  const id = await page.evaluate(async (t) => {
+    const d = await import('/src/data/index.ts')
+    return (await d.createSource({ title: t, authors: ['Şükrü Öğüt'], totalPages: 100 })).id
+  }, long)
+  await page.goto(`./sources/${id}`)
+  const h1 = page.getByRole('heading', { level: 1 })
+  await expect(h1).toHaveAttribute('title', long)
+  const lineHeight = await h1.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
+  expect((await h1.boundingBox())!.height).toBeLessThanOrEqual(lineHeight * 3 + 2)
+  await page.screenshot({ path: 'C:/Users/Fatih/AppData/Local/Temp/claude/s/559552418971/scratchpad/r4/c-longtitle.png' })
+})

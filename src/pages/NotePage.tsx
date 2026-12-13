@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isQuotaError, STORAGE_FULL_MESSAGE } from '../components/shell/storageFull'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { NoteMetaPanel, NoteMetaSummary } from '../components/notes/NoteMetaPanel'
@@ -363,7 +363,14 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   }, [])
 
   // A brand-new blank note (new sub-note, new page) starts with the cursor in its title.
-  const titleRef = useRef<HTMLInputElement>(null)
+  const titleRef = useRef<HTMLTextAreaElement>(null)
+  // The title is a one-row textarea that grows with its text, so long titles wrap instead of clipping.
+  useLayoutEffect(() => {
+    const el = titleRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [title])
   useEffect(() => {
     if (!initial.title.trim() && !initial.plainText.trim() && !initial.pdfAnchor) titleRef.current?.focus()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -553,8 +560,9 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
           </span>
         </Link>
       )}
-      <input
+      <textarea
         ref={titleRef}
+        rows={1}
         className={styles.title}
         placeholder="Başlıksız not"
         aria-label="Başlık"
@@ -572,8 +580,9 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
           }
         }}
         onChange={(e) => {
-          setTitle(e.target.value)
-          save({ title: e.target.value })
+          const next = e.target.value.replace(/\s*[\r\n]+\s*/g, ' ')
+          setTitle(next)
+          save({ title: next })
         }}
       />
 

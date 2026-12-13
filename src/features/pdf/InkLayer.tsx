@@ -54,14 +54,20 @@ export function InkLayer({ ink, page, width, height }: InkLayerProps) {
     const wrap = wrapRef.current
     if (!main || !live || !wrap || width <= 0 || height <= 0) return
     const scale = overlayPixelScale(window.devicePixelRatio || 1, width, height)
-    sizeCanvas(main, width, height, scale)
-    sizeCanvas(live, width, height, scale)
-    drawAll(main, strokes, width, height, scale, resolveInkColors(wrap))
+    // Memory: a page-sized canvas is only kept while it is needed (saved strokes / the pen is down
+    // in Kalem mode). Otherwise every page near the screen held two empty full-size bitmaps, and
+    // zoomed in (Sayfa mode) that was tens of megapixels for nothing.
+    if (strokes.length > 0) {
+      sizeCanvas(main, width, height, scale)
+      drawAll(main, strokes, width, height, scale, resolveInkColors(wrap))
+    } else sizeCanvas(main, 1, 1, 1)
+    if (active) sizeCanvas(live, width, height, scale)
+    else sizeCanvas(live, 1, 1, 1)
     if (staleLive.current) {
       staleLive.current = false
       live.getContext('2d')?.clearRect(0, 0, live.width, live.height)
     }
-  }, [strokes, width, height, ink.night])
+  }, [strokes, width, height, ink.night, active])
 
   // Pointer input.
   useEffect(() => {

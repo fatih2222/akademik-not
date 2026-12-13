@@ -113,7 +113,11 @@ export function BlockHandle({ editor, boxRef }: Props) {
       const g = measure(editor, box)
       geoRef.current = g
       setGeo(g)
-      setCaret(editor.view.hasFocus() ? blockIndexAt(editor.state.doc, editor.state.selection.head) : null)
+      // A drawing being edited holds focus outside the text view; its block stays the active one.
+      const editingEl = box.querySelector('[data-editing]')
+      if (editor.view.hasFocus()) setCaret(blockIndexAt(editor.state.doc, editor.state.selection.head))
+      else if (editingEl && editor.view.dom.contains(editingEl)) setCaret(blockIndexAt(editor.state.doc, editor.view.posAtDOM(editingEl, 0)))
+      else setCaret(null)
     })
   }, [editor, boxRef])
 
@@ -122,10 +126,12 @@ export function BlockHandle({ editor, boxRef }: Props) {
     const box = boxRef.current
     if (!box) return
     const onFocus = () => refresh()
-    const onBlur = () => setCaret(null)
+    const onBlur = () => refresh()
     editor.on('transaction', refresh)
     editor.on('focus', onFocus)
     editor.on('blur', onBlur)
+    const mo = new MutationObserver(() => refresh())
+    mo.observe(editor.view.dom, { attributes: true, attributeFilter: ['data-editing'], subtree: true })
     const ro = new ResizeObserver(() => refresh())
     ro.observe(editor.view.dom)
     window.addEventListener('resize', refresh)
@@ -137,6 +143,7 @@ export function BlockHandle({ editor, boxRef }: Props) {
       editor.off('focus', onFocus)
       editor.off('blur', onBlur)
       ro.disconnect()
+      mo.disconnect()
       window.removeEventListener('resize', refresh)
     }
   }, [editor, boxRef, refresh])

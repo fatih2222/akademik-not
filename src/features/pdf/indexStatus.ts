@@ -3,6 +3,11 @@ export interface PdfIndexStatus {
   pageCount: number
   /** True when (nearly) no page has a text layer: most likely a scanned PDF. */
   scannedLikely: boolean
+  /**
+   * A scan whose text recognition stopped half way (some pages OCR'd, others still empty): reading
+   * keeps offering "Metni tanı" so the run can be resumed after a stop or a reload.
+   */
+  ocrIncomplete?: boolean
 }
 
 /** A page with fewer trimmed characters than this counts as "no text". */

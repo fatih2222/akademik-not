@@ -501,6 +501,18 @@ function PdfViewerInner({
     if (!a || a === document.body) rootRef.current?.focus({ preventScroll: true })
   }, [doc])
 
+  // Closing a menu/sheet or the page-number field removes the focused element; focus then falls to
+  // <body> and the arrow/PageDown keys would silently stop working. Hand it back to the reader.
+  const refocusReader = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      const a = document.activeElement
+      if (!a || a === document.body) rootRef.current?.focus({ preventScroll: true })
+    })
+  }, [])
+  useEffect(() => {
+    if (!viewMenu && !sheetOpen) refocusReader()
+  }, [viewMenu, sheetOpen, refocusReader])
+
   const pageEl = useCallback(
     (n: number) => pagesRef.current?.querySelector<HTMLElement>(`[data-page-number="${n}"]`) ?? null,
     [],
@@ -1127,7 +1139,7 @@ function PdfViewerInner({
   }, [highlights])
 
   const searchQuery = searchOpen ? search.query : ''
-  const scanned = indexInfo.status?.scannedLikely === true
+  const scanned = indexInfo.status?.scannedLikely === true || indexInfo.status?.ocrIncomplete === true
   const ocrHere = ocr.fileId === fileId
   const ocrRunning = ocr.running && ocrHere
   const ocrFailed = !ocr.running && ocrHere && ocr.error !== null
@@ -1143,11 +1155,13 @@ function PdfViewerInner({
       ? ocr.error === 'network'
         ? 'Metin tanınamadı: ilk kullanımda dil verisi için internet gerekir.'
         : 'Metin tanınamadı. Yeniden deneyin.'
-      : scanned
-        ? 'Bu PDF taranmış görünüyor; içinde arama yapılamaz.'
-        : indexInfo.progress
-          ? `Metin dizinleniyor: ${indexInfo.progress[0]} / ${indexInfo.progress[1]}`
-          : null
+      : indexInfo.status?.ocrIncomplete
+        ? 'Bu PDF’nin bazı sayfalarının metni henüz tanınmadı; arama yalnızca tanınan sayfalarda çalışır.'
+        : scanned
+          ? 'Bu PDF taranmış görünüyor; içinde arama yapılamaz.'
+          : indexInfo.progress
+            ? `Metin dizinleniyor: ${indexInfo.progress[0]} / ${indexInfo.progress[1]}`
+            : null
   const searchNoteActions =
     ocrRunning ? (
       <Button size="sm" onClick={cancelOcr}>
@@ -1355,7 +1369,10 @@ function PdfViewerInner({
           canNext={ready && lastShown < numPages}
           onPrev={() => turnPage(-1)}
           onNext={() => turnPage(1)}
-          onGoTo={showPage}
+          onGoTo={(p) => {
+            showPage(p)
+            refocusReader()
+          }}
         />
       </footer>
 

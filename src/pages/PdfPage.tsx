@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeftIcon,
   ButtonLink,
@@ -39,7 +39,6 @@ function exitFullscreen() {
 }
 
 function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: string; pageParam: number | undefined }) {
-  const navigate = useNavigate()
   const toast = useToast()
   const highlights = usePdfHighlights(source.id)
   const portrait = usePortrait()
@@ -146,6 +145,16 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [setPanelOpen])
+  const [openReq, setOpenReq] = useState<{ id: number; noteId: string } | null>(null)
+  const openReqSeq = useRef(0)
+  const openHighlight = useCallback(
+    (noteId: string) => {
+      openReqSeq.current += 1
+      setPanelOpen(true)
+      setOpenReq({ id: openReqSeq.current, noteId })
+    },
+    [setPanelOpen],
+  )
   const quoteDone = useCallback((id: number) => setQuote((q) => (q && q.id === id ? null : q)), [])
   // Resume where the reader left off unless the URL asks for a page; fixed for this visit.
   // Crash guard: a mark is kept while a resumed page is opening. If it is still there on the next
@@ -313,6 +322,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           <SideNotePanel
             sourceId={source.id}
             request={quote}
+            openRequest={openReq}
             onRequestDone={quoteDone}
             onClose={() => setPanelOpen(false)}
             onJumpToPage={jumpToPage}
@@ -331,7 +341,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           initialPage={initialPage}
           highlights={highlights ?? []}
           onCreateHighlight={onCreateHighlight}
-          onHighlightClick={(noteId) => navigate(`/notes/${noteId}`)}
+          onHighlightClick={openHighlight}
           onPageChange={onPageChange}
           title={source.title}
           fullscreen={fullscreen}

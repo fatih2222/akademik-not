@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   createPage,
@@ -11,7 +11,7 @@ import {
   type PageNode,
 } from '../../data'
 import { useNoteComposer } from '../compose'
-import { ChevronRightIcon, FileTextIcon, PlusIcon, cx, useToast } from '../ui'
+import { ChevronRightIcon, FileTextIcon, MoreIcon, PlusIcon, cx, useToast } from '../ui'
 import { DragGhost } from './DragGhost'
 import { useRowMenu } from './useRowMenu'
 import { useTreeDrag } from './useTreeDrag'
@@ -183,6 +183,7 @@ export function PageTree() {
   const notesOpen = open.has(NOTES_GROUP)
 
   return (
+    <RowMenuContext.Provider value={rowMenu.open}>
     <div className={styles.root} ref={rootRef}>
       <div className={styles.head}>
         <button type="button" className={styles.groupToggle} aria-expanded={booksOpen} onClick={() => toggle(BOOKS_GROUP)}>
@@ -223,6 +224,7 @@ export function PageTree() {
       <DragGhost drag={dnd.drag} />
       {rowMenu.element}
     </div>
+    </RowMenuContext.Provider>
   )
 }
 
@@ -276,6 +278,9 @@ function BookRow({
   )
 }
 
+/** Opens the row menu of a note row at a screen position (right-click, keyboard, the "⋯" button). */
+const RowMenuContext = createContext<(id: string, x: number, y: number) => void>(() => {})
+
 function TreeRow({
   node,
   tree,
@@ -298,11 +303,24 @@ function TreeRow({
   const expanded = !!kids?.length && open.has(node.id)
   const drop = dnd.dropAt(node.id)
   const label = pageLabel(node)
+  const openMenu = useContext(RowMenuContext)
   return (
     <li role="treeitem" aria-expanded={kids?.length ? expanded : undefined} aria-selected={false}>
       <div
         className={cx(styles.row, branch && styles.branchRow, dnd.isDragging(node.id) && styles.dragging, drop === 'inside' && styles.dropInside, drop === 'before' && styles.dropBefore, drop === 'after' && styles.dropAfter)}
         {...dnd.rowProps(node.id, label)}
+        onContextMenu={(e) => {
+          // A touch long-press already went through the drag hook (it prevents the native menu).
+          if (e.defaultPrevented) return
+          e.preventDefault()
+          openMenu(node.id, e.clientX, e.clientY)
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return
+          e.preventDefault()
+          const r = (e.target as HTMLElement).getBoundingClientRect()
+          openMenu(node.id, r.left + 24, r.bottom)
+        }}
       >
         {kids?.length ? (
           <button type="button" className={styles.twist} onClick={() => onToggle(node.id)} aria-label={expanded ? 'Daralt' : 'Genişlet'}>
@@ -319,6 +337,20 @@ function TreeRow({
         </NavLink>
         <button type="button" data-quick="" className={styles.add} onClick={() => onAdd(node.id)} aria-label={`“${label}” içine alt sayfa ekle`} title="Alt sayfa ekle">
           <PlusIcon size={15} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          data-quick=""
+          className={cx(styles.add, styles.more)}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            openMenu(node.id, r.left, r.bottom + 4)
+          }}
+          aria-label={`“${label}” menüsü`}
+          title="Daha fazla"
+          aria-haspopup="menu"
+        >
+          <MoreIcon size={15} aria-hidden="true" />
         </button>
       </div>
       {expanded && kids && (

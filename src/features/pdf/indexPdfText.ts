@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { db, putIndexedTexts } from '../../data'
 import type { PdfPageText } from '../../data'
+import { pagesNeedingOcr } from '../../data/pdfOcr'
 import { computeIndexStatus, type PdfIndexStatus } from './indexStatus'
 import { joinTextItems } from './text'
 
@@ -131,8 +132,19 @@ export function indexPdfText(fileId: string, options: IndexPdfTextOptions = {}):
 export async function getPdfIndexStatus(fileId: string): Promise<PdfIndexStatus> {
   const file = await db.pdfFiles.get(fileId)
   const rows = await db.pdfPageTexts.where('fileId').equals(fileId).toArray()
-  return computeIndexStatus(
+  const status = computeIndexStatus(
     file?.pageCount ?? 0,
     rows.map((r) => r.text.trim().length),
   )
+  if (status.scannedLikely) return status
+  // Recognised pages carry text now, which hides the scan; judge by the pages that had none of their own.
+  const ocrRows = rows.filter((r) => r.ocr)
+  if (ocrRows.length === 0) return status
+  const own = computeIndexStatus(
+    file?.pageCount ?? 0,
+    rows.map((r) => (r.ocr ? 0 : r.text.trim().length)),
+  )
+  const todo = pagesNeedingOcr(file?.pageCount ?? 0, new Map(rows.map((r) => [r.page, r])))
+  const incomplete = own.scannedLikely && todo.length > 0
+  return incomplete ? { ...status, ocrIncomplete: true } : status
 }

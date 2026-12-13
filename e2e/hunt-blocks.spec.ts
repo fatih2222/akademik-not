@@ -117,3 +117,36 @@ test('a list item moves inside its list with the keyboard', async ({ page }) => 
   await page.keyboard.press('Alt+Shift+ArrowUp')
   await expect(page.locator('.ProseMirror ul > li')).toHaveText(['b', 'a'])
 })
+
+test('touch: the handle follows a drawing being edited and drags it', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 640 }, hasTouch: true })
+  const page = await ctx.newPage()
+  const errs: string[] = []
+  page.on('pageerror', (e) => errs.push(e.message))
+  await newNote(page)
+  await page.locator('.ProseMirror').click()
+  await page.keyboard.type('Bir')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/çiz')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Bitti' }).click()
+  await page.locator('.ProseMirror > p').last().click()
+  await page.keyboard.type('Üç')
+  const handle = page.locator('[data-block-handle]')
+  const drawing = page.locator('.ProseMirror > .node-drawing')
+  await page.getByRole('img', { name: 'Çizim' }).tap()
+  await expect(handle).toHaveCSS('opacity', '1')
+  const hb = (await handle.boundingBox())!
+  const db = (await drawing.boundingBox())!
+  expect(Math.abs(hb.y - db.y)).toBeLessThan(8)
+  const first = (await page.locator('.ProseMirror > p').first().boundingBox())!
+  const cdp = await ctx.newCDPSession(page)
+  const send = (type: string, x: number, y: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] })
+  const from = [hb.x + hb.width / 2, hb.y + hb.height / 2]
+  await send('touchStart', from[0], from[1])
+  for (let i = 1; i <= 12; i++) await send('touchMove', from[0] + 10, from[1] + ((first.y - 2 - from[1]) * i) / 12)
+  await send('touchEnd', from[0] + 10, first.y - 2)
+  await expect(page.locator('.ProseMirror > *').first()).toHaveClass(/node-drawing/)
+  expect(errs).toEqual([])
+  await ctx.close()
+})
