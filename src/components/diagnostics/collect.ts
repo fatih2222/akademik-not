@@ -9,6 +9,9 @@ export async function collectDiagnostics(): Promise<string> {
   add('Sürüm', typeof __APP_BUILD__ === 'string' ? __APP_BUILD__ : 'bilinmiyor')
   add('Zaman', new Date().toISOString())
   add('Tarayıcı', navigator.userAgent)
+  // The CSS size the app really gets (differs between a Chrome tab and the installed app).
+  add('Ekran', `${window.innerWidth}×${window.innerHeight} · DPR ${window.devicePixelRatio} · ekran ${screen.width}×${screen.height} · yazı ${getComputedStyle(document.documentElement).fontSize}`)
+  add('Açılış', matchMedia('(display-mode: standalone)').matches ? 'uygulama (ana ekrandan)' : 'tarayıcı sekmesi')
   add('Ekran modu', matchMedia('(display-mode: standalone)').matches ? 'uygulama (standalone)' : 'tarayıcı sekmesi')
   add('Çevrim içi', navigator.onLine)
   try {
