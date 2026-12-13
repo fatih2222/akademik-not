@@ -50,6 +50,8 @@ export interface PdfViewerProps {
    * report its width so the panel can take the rest of the screen.
    */
   spreadBesidePanel?: boolean
+  /** The reader fixed the panel's share of the width: the page(s) then follow the room they get. */
+  panelSized?: boolean
   onSpreadWidth?: (width: number | null) => void
   onTogglePanel?: () => void
   /** Full screen: top and bottom bars hide; a tap in the middle of the page shows them. */
@@ -81,6 +83,10 @@ const NIGHT_KEY = 'akademik-not:pdf-night'
 const HLMODE_KEY = 'akademik-not:pdf-highlight-mode'
 const SHEET_KEY = 'akademik-not:pdf-sheet-tab'
 const MODE_KEY = 'akademik-not:pdf-mode'
+/** A spread narrower than this beside the panel is not readable: one page is shown instead. */
+const SPREAD_READABLE_WIDTH = 560
+/** The least the note panel needs beside a single page. */
+const PANEL_FIT_MIN = 240
 const SPREAD_KEY = 'akademik-not:pdf-spread'
 const INK_KEY = 'akademik-not:pdf-ink'
 const EMPTY_NOTES: Note[] = []
@@ -150,6 +156,7 @@ function PdfViewerInner({
   onPageChange,
   panelOpen,
   spreadBesidePanel,
+  panelSized,
   onSpreadWidth,
   onTogglePanel,
   fullscreen = false,
@@ -325,7 +332,37 @@ function PdfViewerInner({
   const spreadAvailable = canSpread(pagedW, pagedH, firstSize)
   const portraitPages = !!firstSize && firstSize.h >= firstSize.w
   const besideSpread = paged && spreadPref && !!spreadBesidePanel && portraitPages && numPages > 1
-  const spreadOn = paged && spreadPref && numPages > 0 && (spreadAvailable || (besideSpread && pagedW >= 400))
+  // Beside the panel, by default: two pages at full height when the panel still gets at least
+  // max(20% of the width, 250px) and the spread is readable; otherwise one page at full height
+  // when the panel still fits; otherwise (very narrow) nothing is forced and the page just fits.
+  const [splitW, setSplitW] = useState(0)
+  useLayoutEffect(() => {
+    const splitRoot = stageWrapRef.current?.closest<HTMLElement>('[data-split-root]')
+    if (!splitRoot) return
+    const measure = () => setSplitW(splitRoot.clientWidth)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(splitRoot)
+    return () => ro.disconnect()
+  }, [])
+  const sizeOf = (p: number) => sizes[p - 1] ?? firstSize ?? DEFAULT_SIZE
+  const widthAtHeight = (d: { w: number; h: number }) => (d.h > 0 && pagedH > 0 ? Math.ceil((pagedH / d.h) * d.w + PAGE_PAD * 2 + 2) : 0)
+  const spreadW = widthAtHeight(spreadFitDims(spreadPages(spreadStart(currentPage, numPages), numPages).map(sizeOf)))
+  const singleW = widthAtHeight(sizeOf(currentPage))
+  const panelNeed = Math.max(splitW * 0.2, 250)
+  const besidePlan: 'spread' | 'single' | 'none' =
+    !besideSpread || panelSized || splitW <= 0 || spreadW <= 0
+      ? 'spread'
+      : spreadW >= SPREAD_READABLE_WIDTH && splitW - spreadW >= panelNeed
+        ? 'spread'
+        : splitW - singleW >= PANEL_FIT_MIN
+          ? 'single'
+          : 'none'
+  const spreadOn =
+    paged &&
+    spreadPref &&
+    numPages > 0 &&
+    (besideSpread && !panelSized ? besidePlan === 'spread' : spreadAvailable || (besideSpread && pagedW >= 520))
   const shownPages = useMemo(
     () => (spreadOn ? spreadPages(spreadStart(currentPage, numPages), numPages) : [currentPage]),
     [spreadOn, currentPage, numPages],
@@ -334,7 +371,7 @@ function PdfViewerInner({
   const fitDims = spreadOn ? spreadFitDims(shownPages.map((p) => sizes[p - 1] ?? curSize)) : curSize
   // Uses the pages actually on screen (a cover is often narrower than the text pages).
   const besideWidth =
-    besideSpread && spreadOn && fitDims.h > 0 && pagedH > 0
+    besideSpread && !panelSized && besidePlan !== 'none' && fitDims.h > 0 && pagedH > 0
       ? Math.ceil((pagedH / fitDims.h) * fitDims.w + PAGE_PAD * 2 + 2)
       : null
   // Height-fitted, so it does not depend on the panel width (no feedback loop).

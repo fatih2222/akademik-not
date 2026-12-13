@@ -18,6 +18,7 @@
   /* Default: about a third of a landscape tablet; with the spread kept at full size (below) the
      panel simply takes what is left, down to 240px. */
   width: clamp(340px, 36%, 460px);
+  max-width: 65%;
   border-left: 0.5px solid var(--hairline);
   display: flex;
   flex-direction: column;
@@ -44,13 +45,13 @@
 .root[data-fit-main] .panel {
   flex: 1 1 0;
   width: auto;
-  min-width: 240px;
+  min-width: max(20%, 240px);
 }
-/* The reader chose a width: fixed, but never so wide that the reading area drops under 480px. */
+/* The reader chose a share of the width (inline, in %): 20%-65%, so the reading area keeps 35%. */
 .root:not([data-portrait='true']) .panel[data-user-width] {
   flex: 0 0 auto;
-  min-width: 240px;
-  max-width: calc(100% - 480px);
+  min-width: max(20%, 240px);
+  max-width: 65%;
 }
 
 /* ---- resize mode (only while the "Paneli boyutlandır" button is pressed) ---- */
@@ -119,6 +120,7 @@
   padding: var(--space-2);
   border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
 }
+/* Slightly under rather than over: the buttons keep their size, the picker gives way. */
 .head > button {
   flex-shrink: 0;
 }
@@ -209,11 +211,55 @@
   width: 32px;
   height: 32px;
 }
+/* Narrow panel: ONE row (the editor moves the least used buttons into "⋯"); buttons share the width. */
+.body :global([role='toolbar'][data-compact]) {
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 2px;
+  justify-content: space-between;
+}
+.body :global([role='toolbar'][data-compact]) > * {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.body :global([role='toolbar'][data-compact]) button {
+  width: 100%;
+  min-width: 32px;
+  max-width: 40px;
+}
+.body :global([role='toolbar'][data-compact]) [role='separator'] {
+  display: none;
+}
 
-@container notepanel (max-width: 300px) {
+/* The panel's own width decides (not the window): tighter header and paddings, shorter title. */
+@container notepanel (max-width: 360px) {
+  .head {
+    gap: 2px;
+    padding: var(--space-1);
+  }
   .body {
     padding: var(--space-2);
   }
+  .title {
+    font-size: 1.0625rem;
+    max-height: calc(1.3em * 2 + var(--space-2));
+    overflow-y: hidden;
+  }
+  /* The full title shows while it is being edited. */
+  .title:focus {
+    max-height: calc(1.3em * 4 + var(--space-2));
+    overflow-y: auto;
+  }
+  .meta {
+    padding: 0 var(--space-1);
+  }
+  .resizeBar {
+    padding: var(--space-1);
+  }
+}
+@container notepanel (max-width: 300px) {
   .title {
     font-size: 1rem;
   }

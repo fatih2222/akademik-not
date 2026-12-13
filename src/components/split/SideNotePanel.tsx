@@ -132,6 +132,7 @@ function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onO
         rows={1}
         placeholder="Başlıksız not"
         aria-label="Not başlığı"
+        title={title || undefined}
         value={title}
         onChange={(e) => {
           const v = e.target.value.replace(/\n/g, ' ')

@@ -21,7 +21,7 @@ import {
   type PdfAnchor,
   type Source,
 } from '../data'
-import { SideNotePanel, SplitView, readPanelWidth, writePanelWidth, type QuoteRequest } from '../components/split'
+import { SideNotePanel, SplitView, readLegacyPanelPx, readPanelFraction, writePanelFraction, type QuoteRequest } from '../components/split'
 import { usePortrait } from '../components/shell/useViewportMode'
 import { ReadingSessionControl } from '../components/reading'
 import { PdfViewer } from '../features/pdf'
@@ -43,14 +43,17 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
   const toast = useToast()
   const highlights = usePdfHighlights(source.id)
   const portrait = usePortrait()
-  // Width of the two-page spread beside the open note panel; the panel takes the rest.
+  // Width of the page(s) beside the open note panel (spread or single page); the panel takes the rest.
   const [spreadWidth, setSpreadWidth] = useState<number | null>(null)
-  // Landscape only: the panel width the reader chose in resize mode (null = default layout).
-  const [panelWidth, setPanelWidthState] = useState<number | null>(readPanelWidth)
+  // Landscape only: the share of the width the reader gave the panel in resize mode (null = default layout).
+  const [panelFraction, setPanelFractionState] = useState<number | null>(readPanelFraction)
+  // An old pixel width, converted by the split view once it knows its width.
+  const [legacyPanelPx, setLegacyPanelPx] = useState<number | null>(readLegacyPanelPx)
   const [resizing, setResizing] = useState(false)
-  const setPanelWidth = useCallback((w: number | null) => {
-    setPanelWidthState(w)
-    writePanelWidth(w)
+  const setPanelFraction = useCallback((f: number | null) => {
+    setPanelFractionState(f)
+    setLegacyPanelPx(null)
+    writePanelFraction(f)
   }, [])
   // New highlights are filed under the note open in the panel (remembered; on by default).
   const underKey = 'akademik-not:reader-highlights-under'
@@ -250,10 +253,11 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
         open={panelOpen}
         portrait={portrait}
         mainWidth={panelOpen && !portrait ? spreadWidth : null}
-        panelWidth={portrait ? null : panelWidth}
+        panelFraction={portrait ? null : panelFraction}
+        legacyPanelPx={portrait ? null : legacyPanelPx}
         resizing={resizeActive}
-        onPanelWidth={setPanelWidth}
-        onResetPanelWidth={() => setPanelWidth(null)}
+        onPanelWidth={setPanelFraction}
+        onResetPanelWidth={() => setPanelFraction(null)}
         onResizeDone={() => setResizing(false)}
         panel={
           <SideNotePanel
@@ -289,6 +293,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
           }
           panelOpen={panelOpen}
           spreadBesidePanel={panelOpen && !portrait}
+          panelSized={panelFraction != null || legacyPanelPx != null}
           onSpreadWidth={setSpreadWidth}
           onTogglePanel={() => setPanelOpen((o) => !o)}
           menuExtra={<ReadingSessionControl source={source} getPage={getPage} />}

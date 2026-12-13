@@ -3,11 +3,15 @@ import { makePdf, openPdf, selectText, trackErrors } from './helpers/pdf'
 
 /** Plan A: the reader's note panel (narrow layout, sub-notes, resize mode). Landscape only. */
 const SHOTS = process.env.PANEL_SHOTS ?? ''
-const WIDTH_KEY = 'akademik-not:reader-panel-width'
+const FRACTION_KEY = 'akademik-not:reader-panel-fraction'
+const LEGACY_KEY = 'akademik-not:reader-panel-width'
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Not paneli' })
 const handle = (page: Page) => page.getByRole('separator', { name: 'Panel genişliği' })
 const panelWidth = async (page: Page) => Math.round((await panel(page).boundingBox())!.width)
+const splitWidth = async (page: Page) => Math.round((await page.locator('[data-split-root]').boundingBox())!.width)
+/** The panel width is stored as a share of the container, so pixels are compared within a pixel or two. */
+const near = (want: number, tol = 2) => (got: number) => Math.abs(got - want) <= tol
 
 async function openPanel(page: Page) {
   await page.getByRole('button', { name: 'Not paneli', exact: true }).click()
@@ -150,15 +154,21 @@ test('resize mode: handle only while pressed, keyboard and drag, remembered, Sı
   await expect(page.getByRole('button', { name: 'Sıfırla' })).toBeDisabled()
   await shot(page, 'resize-mode-default')
 
-  // Keyboard: Left widens by 16px, Shift+Left by 64px, Right narrows; clamped at 240px.
+  // Keyboard: Right narrows by 16px, Shift+Right by 64px, Left widens; clamped at the minimum share.
   await handle(page).focus()
-  await page.keyboard.press('ArrowLeft')
-  await expect.poll(() => panelWidth(page)).toBe(defaultWidth + 16)
-  await page.keyboard.press('Shift+ArrowLeft')
-  await expect.poll(() => panelWidth(page)).toBe(defaultWidth + 80)
+  await page.keyboard.press('ArrowRight')
+  const cw = await splitWidth(page)
+  const minPx = Math.max(cw * 0.2, 240)
+  await expect.poll(async () => near(defaultWidth - 16)(await panelWidth(page))).toBe(true)
+  await page.keyboard.press('Shift+ArrowRight')
+  await expect.poll(async () => near(Math.max(defaultWidth - 80, minPx))(await panelWidth(page))).toBe(true)
   await expect(page.getByRole('button', { name: 'Sıfırla' })).toBeEnabled()
   for (let i = 0; i < 20; i++) await page.keyboard.press('Shift+ArrowRight')
-  await expect.poll(() => panelWidth(page)).toBe(240)
+  await expect.poll(async () => near(minPx)(await panelWidth(page))).toBe(true)
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => near(minPx + 16)(await panelWidth(page))).toBe(true)
+  await page.keyboard.press('Shift+ArrowRight')
+  await expect.poll(async () => near(minPx)(await panelWidth(page))).toBe(true)
 
   // Drag: the pointer position is the panel's left edge.
   const hb = (await handle(page).boundingBox())!
@@ -180,10 +190,11 @@ test('resize mode: handle only while pressed, keyboard and drag, remembered, Sı
   // Bitti leaves the mode; the width stays and survives a reload.
   await page.getByRole('button', { name: 'Bitti' }).click()
   await expect(handle(page)).toHaveCount(0)
-  expect(await page.evaluate((k) => Number(localStorage.getItem(k)), WIDTH_KEY)).toBe(dragged)
+  const stored = await page.evaluate((k) => Number(localStorage.getItem(k)), FRACTION_KEY)
+  expect(Math.abs(stored * cw - dragged)).toBeLessThan(2)
   await page.reload()
   await expect(panel(page)).toBeVisible()
-  await expect.poll(() => panelWidth(page)).toBe(dragged)
+  await expect.poll(async () => near(dragged)(await panelWidth(page))).toBe(true)
 
   // Esc also leaves the mode; Sıfırla brings back the default layout and forgets the setting.
   await page.getByRole('button', { name: 'Paneli boyutlandır' }).click()
@@ -192,8 +203,8 @@ test('resize mode: handle only while pressed, keyboard and drag, remembered, Sı
   await expect(handle(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Paneli boyutlandır' }).click()
   await page.getByRole('button', { name: 'Sıfırla' }).click()
-  await expect.poll(() => panelWidth(page)).toBe(defaultWidth)
-  expect(await page.evaluate((k) => localStorage.getItem(k), WIDTH_KEY)).toBeNull()
+  await expect.poll(async () => near(defaultWidth)(await panelWidth(page))).toBe(true)
+  expect(await page.evaluate((k) => localStorage.getItem(k), FRACTION_KEY)).toBeNull()
   await shot(page, 'resize-mode-after-reset')
   await page.getByRole('button', { name: 'Bitti' }).click()
   expect(errors).toEqual([])
@@ -203,11 +214,11 @@ for (const w of [240, 290, 340]) {
   test(`panel at ${w}px: nothing clipped, buttons finger-sized, "/" menu stays inside`, async ({ page }) => {
     const errors = trackErrors(page)
     await openPdf(page, makePdf(4, true), `dar-${w}.pdf`)
-    await page.evaluate(([k, v]) => localStorage.setItem(k, String(v)), [WIDTH_KEY, w] as const)
+    await page.evaluate(([k, v]) => localStorage.setItem(k, String(v)), [LEGACY_KEY, w] as const)
     await page.reload()
     await openPanel(page).catch(() => undefined)
     await expect(panel(page)).toBeVisible()
-    await expect.poll(() => panelWidth(page)).toBe(w)
+    await expect.poll(async () => near(Math.max(w, (await splitWidth(page)) * 0.2), 3)(await panelWidth(page))).toBe(true)
     await newNote(page, 'Bölüm 2 — Osmanlı’da Batılılaşma ve modernleşme')
     const ed = page.locator('[data-note-panel] .ProseMirror')
     await ed.click()
@@ -237,3 +248,16 @@ for (const w of [240, 290, 340]) {
     expect(errors).toEqual([])
   })
 }
+
+test('an old pixel width becomes a fraction of the container once', async ({ page }) => {
+  const errors = trackErrors(page)
+  await openPdf(page, makePdf(6, true), 'eski.pdf')
+  await page.evaluate((k) => localStorage.setItem(k, '420'), LEGACY_KEY)
+  await page.reload()
+  await openPanel(page)
+  const cw = await splitWidth(page)
+  await expect.poll(async () => near(Math.min(420, cw * 0.65), 3)(await panelWidth(page))).toBe(true)
+  expect(await page.evaluate((k) => localStorage.getItem(k), LEGACY_KEY)).toBeNull()
+  expect(Number(await page.evaluate((k) => localStorage.getItem(k), FRACTION_KEY))).toBeGreaterThan(0.2)
+  expect(errors).toEqual([])
+})

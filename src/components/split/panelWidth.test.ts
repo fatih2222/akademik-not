@@ -1,22 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { MAIN_MIN, PANEL_MIN, clampPanelWidth, maxPanelWidth, stepPanelWidth } from './panelWidth'
+import { PANEL_MAX_FRACTION, PANEL_MIN_FRACTION, clampPanelFraction, fractionFromWidth, minPanelFraction, stepPanelFraction } from './panelWidth'
 
-describe('panel width', () => {
-  it('keeps the panel between 240px and what leaves 480px for the reader', () => {
-    expect(clampPanelWidth(100, 1200)).toBe(PANEL_MIN)
-    expect(clampPanelWidth(5000, 1200)).toBe(1200 - MAIN_MIN)
-    expect(clampPanelWidth(300.4, 1200)).toBe(300)
+describe('panel width as a fraction', () => {
+  it('keeps the panel between 20% and 65% of the container', () => {
+    expect(clampPanelFraction(0.1, 1200)).toBe(PANEL_MIN_FRACTION)
+    expect(clampPanelFraction(0.9, 1200)).toBe(PANEL_MAX_FRACTION)
+    expect(clampPanelFraction(0.4, 1200)).toBe(0.4)
   })
-  it('never goes below the minimum on a small container', () => {
-    expect(maxPanelWidth(600)).toBe(PANEL_MIN)
-    expect(clampPanelWidth(400, 600)).toBe(PANEL_MIN)
+  it('raises the minimum to 240px on a small container', () => {
+    expect(minPanelFraction(1200)).toBe(PANEL_MIN_FRACTION)
+    expect(minPanelFraction(800)).toBeCloseTo(0.3, 5)
+    expect(minPanelFraction(300)).toBe(PANEL_MAX_FRACTION)
+  })
+  it('converts an old pixel width', () => {
+    expect(fractionFromWidth(360, 1200)).toBeCloseTo(0.3, 5)
+    expect(fractionFromWidth(1000, 1200)).toBe(PANEL_MAX_FRACTION)
   })
   it('steps 16px, or 64px with Shift, wider to the left', () => {
-    expect(stepPanelWidth(300, 'wider', false, 1200)).toBe(316)
-    expect(stepPanelWidth(300, 'narrower', true, 1200)).toBe(PANEL_MIN)
-    expect(stepPanelWidth(300, 'wider', true, 1200)).toBe(364)
+    expect(stepPanelFraction(0.3, 'wider', false, 1200) * 1200).toBeCloseTo(376, 3)
+    expect(stepPanelFraction(0.3, 'wider', true, 1200) * 1200).toBeCloseTo(424, 3)
+    expect(stepPanelFraction(0.3, 'narrower', true, 1200) * 1200).toBeCloseTo(296, 3)
+    expect(stepPanelFraction(0.22, 'narrower', true, 1200)).toBe(PANEL_MIN_FRACTION)
   })
   it('rejects garbage', () => {
-    expect(clampPanelWidth(Number.NaN, 1200)).toBe(PANEL_MIN)
+    expect(clampPanelFraction(Number.NaN, 1200)).toBe(PANEL_MIN_FRACTION)
   })
 })

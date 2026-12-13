@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useEditorState } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
 import { DropdownMenu, Icon, IconButton, type MenuItem } from '../../components/ui'
@@ -37,6 +37,9 @@ import {
 import { useKeyboardInset } from './keyboardInset'
 import { HIGHLIGHT_COLORS, keepSelection, MOD } from './toolbarUtils'
 import styles from './NoteEditor.module.css'
+
+/** Column width under which the toolbar would need a second row. */
+const COMPACT_BELOW = 400
 
 interface Act {
   id: string
@@ -101,6 +104,19 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
   })
   const chain = () => editor.chain().focus()
   const inset = useKeyboardInset()
+  // Compact: when the toolbar's column is too narrow for every button (the side note panel), it
+  // stays ONE row with the most used buttons and moves the rest into the "⋯" menu.
+  const barRef = useRef<HTMLDivElement>(null)
+  const [compact, setCompact] = useState(false)
+  useLayoutEffect(() => {
+    const parent = barRef.current?.parentElement
+    if (!parent) return
+    const measure = () => setCompact(parent.clientWidth < COMPACT_BELOW)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(parent)
+    return () => ro.disconnect()
+  }, [])
   const [coarse] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches)
   // With the on-screen keyboard open the toolbar docks right above it (like iPadOS's shortcut bar).
   const docked = coarse && inset > 0 && s.focused
@@ -179,6 +195,7 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
     { label: 'Vurguyu kaldır', icon: <Icon icon={HighlightIcon} size={16} />, onSelect: () => chain().unsetHighlight().run() },
   ]
   const overflow: MenuItem[] = [
+    ...(compact ? [...toMenu([pageQuote, link, drawing]), { type: 'separator' } as MenuItem] : []),
     ...toMenu([underline, strike]),
     ...highlightItems,
     { type: 'separator' },
@@ -221,6 +238,8 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
         className={`${styles.toolbar} ${docked ? styles.toolbarDocked : ''}`}
         style={docked ? { bottom: inset } : undefined}
         role="toolbar"
+        ref={barRef}
+        data-compact={compact || undefined}
         aria-label="Biçimlendirme araç çubuğu"
       >
       <ActButton a={history[0]} />
@@ -231,9 +250,13 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
       {dropdown('Liste', listIcon, s.bullet || s.ordered || s.task, [bullet, ordered, task])}
       <Sep />
       <ActButton a={quote} />
-      <ActButton a={pageQuote} />
-      <ActButton a={link} />
-      <ActButton a={drawing} />
+      {!compact && (
+        <>
+          <ActButton a={pageQuote} />
+          <ActButton a={link} />
+          <ActButton a={drawing} />
+        </>
+      )}
       <DropdownMenu
         label="Diğer biçimlendirme araçları"
         items={overflow}
@@ -242,7 +265,7 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
             ref={ref}
             label="Diğer araçlar"
             icon={<Icon icon={MoreIcon} size={18} />}
-            pressed={s.underline || s.strike || s.highlight || s.code}
+            pressed={s.underline || s.strike || s.highlight || s.code || (compact && (s.pageQuote || s.link))}
             aria-haspopup="menu"
             aria-expanded={open}
             aria-controls={open ? id : undefined}
