@@ -66,7 +66,7 @@ test('a scanned page is recognised, searchable and selectable', async ({ page })
 
   // In-reader search finds the recognised text.
   await page.getByLabel('PDF içinde ara').fill('felsefe')
-  await expect(page.getByText('1 / 1')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('1 / 1', { exact: true })).toBeVisible({ timeout: 10_000 })
 
   // The text can be selected like a text PDF.
   await page.evaluate(() => {
