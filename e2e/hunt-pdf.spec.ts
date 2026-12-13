@@ -200,3 +200,16 @@ test('the note panel plus button leaves the cursor in the new note title', async
   await page.keyboard.type('abc')
   await expect(page.getByLabel('Not başlığı')).toHaveValue('abc')
 })
+
+test('in-book search: typing slowly keeps every letter in the field while matches are followed', async ({ page }) => {
+  await openPdf(page, makePdf(30, true), 'yavas-arama.pdf')
+  await page.getByRole('toolbar', { name: 'PDF araç çubuğu' }).getByRole('button', { name: 'Ara', exact: true }).click()
+  const input = page.getByLabel('PDF içinde ara')
+  await expect(input).toBeFocused()
+  for (const ch of 'metni') {
+    await page.keyboard.type(ch)
+    await page.waitForTimeout(900) // long enough for the search to run and jump to a match
+    await expect(input).toBeFocused()
+  }
+  await expect(input).toHaveValue('metni')
+})

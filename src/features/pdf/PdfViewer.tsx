@@ -75,6 +75,17 @@ const PAGE_PAD = 14
 const SCROLL_PAD = 16
 /** Widest a page gets in Kaydırma mode (CSS px). */
 const MAX_READ_WIDTH = 900
+
+/**
+ * Drops a text selection on the page, but never while the user types in a field (the search box):
+ * on Android Chrome removeAllRanges() also takes the caret out of the focused input, so the next
+ * keys of a search query went nowhere.
+ */
+function clearPageSelection(): void {
+  const a = document.activeElement
+  if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable)) return
+  window.getSelection()?.removeAllRanges()
+}
 /** Zoom is a multiple of the fitted size; it never goes below fit. */
 const MAX_ZOOM = 4
 const DOUBLE_TAP_ZOOM = 2
@@ -529,7 +540,7 @@ function PdfViewerInner({
   }, [spreadOn])
 
   const clearSelection = () => {
-    window.getSelection()?.removeAllRanges()
+    clearPageSelection()
     setPending(null)
   }
 
@@ -540,7 +551,7 @@ function PdfViewerInner({
       const cur = currentPageRef.current
       userMoved.current = true
       if (target === cur) return
-      window.getSelection()?.removeAllRanges()
+      clearPageSelection()
       setPending(null)
       setTurnDir(target > cur ? 1 : -1)
       setZoom(1)
@@ -940,7 +951,7 @@ function PdfViewerInner({
       for (const part of sel.parts) {
         onCreateHighlight({ page: part.page, rects: part.rects, selectedText: part.text, color: c }, comment)
       }
-      window.getSelection()?.removeAllRanges()
+      clearPageSelection()
       setPending(null)
       // The page reports the result with a single notice (see PdfPage.onCreateHighlight).
     },
@@ -1056,7 +1067,23 @@ function PdfViewerInner({
 
   const activePage = search.active?.page
   useEffect(() => {
-    if (searchOpen && activePage) showPage(activePage)
+    if (!searchOpen || !activePage) return
+    // Jumping to a match must never take the cursor out of the search field: the user is still
+    // typing ("h" finds matches before "ello" arrives). Keep it there through the page change.
+    const input = searchInputRef.current
+    const typing = !!input && document.activeElement === input
+    showPage(activePage)
+    if (!typing) return
+    const keep = () => {
+      if (input.isConnected && document.activeElement !== input) input.focus({ preventScroll: true })
+    }
+    keep()
+    const raf = window.requestAnimationFrame(keep)
+    const t = window.setTimeout(keep, 120)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      window.clearTimeout(t)
+    }
     // Follow the active match only (not mode/size changes).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchOpen, activePage, search.serial])
