@@ -1,40 +1,37 @@
+/* Borderless glyph buttons (iOS bar buttons): fill appears on press / hover, round shape. */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
+  border: 0;
+  border-radius: var(--radius-full);
   cursor: pointer;
   color: var(--color-text-muted);
   background: transparent;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    opacity var(--duration-fast) var(--ease-standard);
-}
-.btn:active:not(:disabled) {
-  opacity: 0.6;
-}
-.btn {
   touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    opacity var(--duration) var(--ease-spring),
+    transform var(--duration) var(--ease-spring);
 }
-/* Small icon buttons keep their look but get a full finger-sized hit area. */
-@media (pointer: coarse) {
-  .sm {
-    position: relative;
-  }
-  .sm::after {
-    content: '';
-    position: absolute;
-    inset: -6px;
-  }
+.btn:active:not(:disabled) {
+  transform: scale(0.92);
+  background: var(--fill-hover);
+  transition-duration: 60ms;
+}
+.btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 .sm {
@@ -46,34 +43,62 @@
   height: var(--touch-target);
 }
 .lg {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
 }
-.ghost:hover:not(:disabled) {
-  background: var(--fill-subtle);
-  color: var(--color-text);
+/* Small icon buttons keep their look but get a full finger-sized hit area. */
+@media (pointer: coarse) {
+  .sm::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
 }
+
 .secondary {
-  background: var(--fill-subtle);
+  background: var(--fill-input);
   color: var(--color-text);
-}
-.secondary:hover:not(:disabled) {
-  background: var(--fill-hover);
 }
 .primary {
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
-.primary:hover:not(:disabled) {
+.primary:active:not(:disabled) {
   background: var(--color-primary-hover);
 }
 .danger {
   color: var(--color-danger);
 }
-.danger:hover:not(:disabled) {
+.danger:active:not(:disabled) {
   background: var(--color-danger-soft);
 }
 .pressed {
   background: var(--color-primary-soft);
   color: var(--color-primary);
+}
+
+@media (hover: hover) {
+  .ghost:hover:not(:disabled) {
+    background: var(--fill-subtle);
+    color: var(--color-text);
+  }
+  .secondary:hover:not(:disabled) {
+    background: var(--fill-hover);
+  }
+  .primary:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
+  .danger:hover:not(:disabled) {
+    background: var(--color-danger-soft);
+  }
+  .pressed:hover:not(:disabled) {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
 }

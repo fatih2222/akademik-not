@@ -18,14 +18,20 @@
   color: var(--color-text);
   background: none;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 .option {
-  transition: background var(--duration-fast) var(--ease);
+  transition: background var(--duration-fast) var(--ease-standard);
 }
-.option:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+.option:active:not(:disabled) {
+  background: var(--fill-hover);
+}
+@media (hover: hover) {
+  .option:hover:not(:disabled) {
+    background: var(--fill-subtle);
+  }
 }
 .current {
   cursor: default;
@@ -33,7 +39,7 @@
 }
 .icon {
   flex-shrink: 0;
-  color: var(--color-text-subtle);
+  color: var(--color-primary);
 }
 .label {
   flex: 1;
@@ -53,7 +59,7 @@
   font-size: var(--font-size-sm);
 }
 .option:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  outline: none;
+  box-shadow: var(--focus-ring);
+  background: var(--fill-subtle);
 }

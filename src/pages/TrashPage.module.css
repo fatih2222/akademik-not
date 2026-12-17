@@ -56,7 +56,7 @@
   margin: var(--space-3) 0 0 var(--space-5);
   padding: var(--space-2) 0 0 var(--space-4);
   list-style: none;
-  border-left: 2px solid var(--color-border);
+  border-left: 0.5px solid var(--hairline);
 }
 .nested li {
   display: flex;

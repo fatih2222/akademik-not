@@ -35,7 +35,7 @@ export function ConfirmDialog({
       alert
       footer={
         <>
-          <Button variant="ghost" onClick={onCancel} data-autofocus={danger ? '' : undefined}>
+          <Button variant="secondary" onClick={onCancel} data-autofocus={danger ? '' : undefined}>
             {cancelLabel}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} data-autofocus={danger ? undefined : ''}>

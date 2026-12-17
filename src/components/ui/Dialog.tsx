@@ -16,8 +16,14 @@ export interface DialogProps {
   size?: 'sm' | 'md' | 'lg'
   /** Allow closing via Esc / backdrop click / close button (default true). */
   dismissable?: boolean
-  /** Role "alertdialog" for confirmations. */
+  /** Role 'alertdialog' for confirmations. */
   alert?: boolean
+  /**
+   * 'sheet' = iPad form sheet (title leading, close button, actions trailing);
+   * 'alert' = compact iOS alert (centered text, equal-width actions, no close button).
+   * Default: 'alert' when `alert` is set, otherwise 'sheet'.
+   */
+  variant?: 'sheet' | 'alert'
 }
 
 const FOCUSABLE =
@@ -37,7 +43,9 @@ export function Dialog({
   size = 'md',
   dismissable = true,
   alert,
+  variant,
 }: DialogProps) {
+  const layout = variant ?? (alert ? 'alert' : 'sheet')
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const descId = useId()
@@ -103,7 +111,7 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
-        className={cx(styles.panel, styles[size])}
+        className={cx(styles.panel, styles[size], layout === 'alert' && styles.alert)}
         onKeyDown={onKeyDown}
         onInput={(e) => {
           const t = e.target as HTMLElement
@@ -114,8 +122,16 @@ export function Dialog({
           <h2 id={titleId} className={styles.title}>
             {title}
           </h2>
-          {dismissable && (
-            <IconButton label="Kapat" icon={<CloseIcon size={18} />} size="sm" onClick={() => onClose()} tooltip={false} />
+          {dismissable && layout === 'sheet' && (
+            <IconButton
+              label="Kapat"
+              icon={<CloseIcon size={16} strokeWidth={2.5} />}
+              size="sm"
+              variant="secondary"
+              className={styles.close}
+              onClick={() => onClose()}
+              tooltip={false}
+            />
           )}
         </div>
         {description && (

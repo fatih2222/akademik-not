@@ -1,12 +1,12 @@
 .body { display: flex; flex-direction: column; gap: var(--space-3); }
-.hint { color: var(--text-muted, inherit); font-size: 0.9em; margin: 0; }
-.error { color: var(--danger, #b00020); margin: 0; }
-.stage { position: relative; align-self: center; max-width: 100%; touch-action: none; user-select: none; line-height: 0; }
+.hint { color: var(--color-text-muted); font-size: var(--font-size-sm); margin: 0; }
+.error { color: var(--color-danger); margin: 0; }
+.stage { position: relative; align-self: center; max-width: 100%; touch-action: none; user-select: none; line-height: 0; border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--card-shadow); }
 .stage img { max-width: 100%; max-height: 50vh; display: block; }
-.crop { position: absolute; border: 2px solid var(--accent, #d97706); background: rgba(217, 119, 6, 0.15); pointer-events: none; }
+.crop { position: absolute; border: 2px solid var(--color-primary); border-radius: 4px; background: color-mix(in srgb, var(--color-primary) 16%, transparent); box-shadow: 0 0 0 9999px rgb(0 0 0 / 28%); pointer-events: none; }
 .row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.lines { max-height: 38vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--border, #ddd); border-radius: 8px; padding: var(--space-2); }
-.line { text-align: left; background: none; border: 0; border-radius: 6px; padding: 8px 10px; font: inherit; color: inherit; cursor: pointer; min-height: 40px; }
-.line[aria-pressed='true'] { background: var(--accent-soft, rgba(217, 119, 6, 0.22)); }
+.lines { max-height: 38vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; background: var(--color-surface); border: 0.5px solid var(--hairline); border-radius: var(--radius-card); padding: var(--space-1); overscroll-behavior: contain; }
+.line { text-align: left; background: none; border: 0; border-radius: var(--radius-md); padding: 8px 12px; font: inherit; color: inherit; cursor: pointer; min-height: 40px; transition: background var(--duration-fast) var(--ease-standard); }
+.line[aria-pressed='true'] { background: var(--color-primary-soft); color: var(--color-primary); }
 .gap { margin-top: var(--space-2); }
 .file { display: none; }

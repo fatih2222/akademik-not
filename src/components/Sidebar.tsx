@@ -2,9 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { composeOptionsForPath, useNoteComposer } from './compose'
 import {
-  Badge,
-  Button,
-  ChevronDownIcon,
+  ChevronRightIcon,
   FileTextIcon,
   HomeIcon,
   CloseIcon,
@@ -63,14 +61,10 @@ function NavItem({
       title={collapsed ? label : undefined}
       className={({ isActive }) => cx(styles.link, isActive && styles.active)}
     >
-      <Icon icon={icon} size={19} className={styles.linkIcon} />
+      <Icon icon={icon} size={20} className={styles.linkIcon} />
       <span className={styles.label}>{label}</span>
       {hint && <span className={cx(styles.trail, styles.label)}>{hint}</span>}
-      {count != null && count > 0 && (
-        <Badge count size="sm" className={styles.countBadge}>
-          {count}
-        </Badge>
-      )}
+      {count != null && count > 0 && <span className={styles.count}>{count}</span>}
     </NavLink>
   )
 }
@@ -97,20 +91,21 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
 
   const { pathname } = useLocation()
   const quickNote = () => composer.open(composeOptionsForPath(pathname))
+  const rail = collapsed && !onCloseDrawer
 
   return (
     <div className={styles.root}>
       <div className={styles.head}>
         <NavLink to="/" className={styles.brand} aria-label="Akademik Not — Ana Sayfa">
           <span className={styles.logo}>
-            <BookOpenIcon size={20} strokeWidth={2} aria-hidden="true" />
+            <BookOpenIcon size={17} strokeWidth={2.1} aria-hidden="true" />
           </span>
           <span className={cx(styles.brandText, styles.label)}>Akademik Not</span>
         </NavLink>
         <IconButton
           className={styles.railToggle}
           label={collapsed ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'}
-          icon={collapsed ? <PanelOpenIcon size={18} /> : <PanelCloseIcon size={18} />}
+          icon={collapsed ? <PanelOpenIcon size={19} /> : <PanelCloseIcon size={19} />}
           size="sm"
           onClick={onToggleCollapsed}
         />
@@ -127,12 +122,15 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
 
       <nav className={styles.nav} aria-label="Ana gezinti">
         <div className={styles.quick}>
-          {collapsed && !onCloseDrawer ? (
-            <IconButton label="Not ekle" icon={<PlusIcon size={20} />} variant="primary" onClick={quickNote} data-quick="" />
+          {rail ? (
+            <button type="button" className={styles.quickRail} onClick={quickNote} data-quick="" aria-label="Not ekle" title="Not ekle">
+              <PlusIcon size={22} strokeWidth={2.25} aria-hidden="true" />
+            </button>
           ) : (
-            <Button variant="primary" icon={<PlusIcon size={18} />} block onClick={quickNote} data-quick="" className={styles.quickBtn}>
-              <span className={styles.label}>Not</span>
-            </Button>
+            <button type="button" className={styles.quickBtn} onClick={quickNote} data-quick="">
+              <PlusIcon size={18} strokeWidth={2.4} aria-hidden="true" />
+              <span>Not ekle</span>
+            </button>
           )}
         </div>
 
@@ -140,9 +138,9 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
           <NavItem to="/" end icon={HomeIcon} label="Ana Sayfa" collapsed={collapsed} />
           <NavItem to="/search" icon={SearchIcon} label="Ara" hint={<span className={styles.kbdHint}><Kbd>{IS_APPLE ? '⌘ K' : 'Ctrl K'}</Kbd></span>} collapsed={collapsed} />
           <NavItem to="/settings" icon={SettingsIcon} label="Ayarlar" collapsed={collapsed} />
-          {collapsed && !onCloseDrawer && (
+          {rail && (
             <button type="button" className={cx(styles.link, styles.linkBtn)} onClick={onToggleCollapsed} title="Kitaplar ve notlar: menüyü açar" aria-label="Kitaplar ve notlar">
-              <Icon icon={FileTextIcon} size={19} className={styles.linkIcon} />
+              <Icon icon={FileTextIcon} size={20} className={styles.linkIcon} />
               <span className={styles.label}>Notlarım</span>
             </button>
           )}
@@ -158,17 +156,15 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
             onClick={toggleMore}
           >
             <span>Daha fazla</span>
-            <ChevronDownIcon size={14} className={cx(styles.chev, !moreOpen && styles.chevClosed)} aria-hidden="true" />
+            <ChevronRightIcon size={14} strokeWidth={2.5} className={cx(styles.chev, moreOpen && styles.chevOpen)} aria-hidden="true" />
           </button>
           {(moreOpen || collapsed) && (
-            <>
+            <div className={styles.reveal}>
               <NavItem to="/sources" icon={LibraryIcon} label="Kitaplık" count={counts.sources} collapsed={collapsed} />
               <NavItem to="/notes" icon={NotesIcon} label="Tüm notlar" count={counts.notes} collapsed={collapsed} />
               <NavItem to="/collections" icon={ShelfIcon} label="Raflar" count={counts.collections} collapsed={collapsed} />
-            </>
-          )}
-          {(moreOpen || collapsed) && (
-            <NavItem to="/trash" icon={TrashIcon} label="Çöp Kutusu" count={counts.trash} collapsed={collapsed} />
+              <NavItem to="/trash" icon={TrashIcon} label="Çöp Kutusu" count={counts.trash} collapsed={collapsed} />
+            </div>
           )}
         </div>
       </nav>

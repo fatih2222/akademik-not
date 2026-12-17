@@ -128,7 +128,7 @@ export function DropdownMenu({ items, label, trigger, align = 'end' }: DropdownM
             id={id}
             role="menu"
             aria-label={label}
-            className={styles.menu}
+            className={cx(styles.menu, align === 'end' ? styles.alignEnd : styles.alignStart, pos.flip && styles.up)}
             style={{
               top: pos.flip ? undefined : pos.y,
               bottom: pos.flip ? window.innerHeight - pos.y : undefined,

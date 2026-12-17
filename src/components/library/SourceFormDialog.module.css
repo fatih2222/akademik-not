@@ -1,0 +1,31 @@
+/* PDF drop zone: the native file input styled as a dashed target. */
+.drop input[type='file'] {
+  width: 100%;
+  min-height: 88px;
+  padding: var(--space-5) var(--space-4);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  text-align: center;
+  cursor: pointer;
+  background: var(--color-primary-soft);
+  border: 1.5px dashed color-mix(in srgb, var(--color-primary) 45%, transparent);
+  border-radius: var(--radius-lg);
+  transition: background var(--duration-fast) var(--ease);
+}
+.drop input[type='file']::file-selector-button {
+  min-height: var(--touch-target);
+  margin-inline-end: var(--space-3);
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-weight: 590;
+  color: var(--color-on-primary);
+  cursor: pointer;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: var(--radius-control);
+}
+.drop input[type='file']:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}

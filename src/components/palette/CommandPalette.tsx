@@ -5,7 +5,25 @@ import { foldTurkish, getSearchIndex } from '../../features/search'
 import { composeOptionsForPath, useNoteComposer } from '../compose'
 import { SourceFormDialog } from '../library/SourceFormDialog'
 import { usePreferences } from '../preferences'
-import { Dialog, Kbd, SearchIcon, useToast } from '../ui'
+import {
+  Dialog,
+  DownloadIcon,
+  FileTextIcon,
+  HomeIcon,
+  Icon,
+  Kbd,
+  LibraryIcon,
+  MoonIcon,
+  NotesIcon,
+  PlusIcon,
+  SearchIcon,
+  SettingsIcon,
+  ShelfIcon,
+  SunIcon,
+  TrashIcon,
+  type LucideIcon,
+  useToast,
+} from '../ui'
 import { pushRecent, readLastOpened, readRecents } from './lastOpened'
 import styles from './palette.module.css'
 
@@ -20,6 +38,33 @@ interface Item {
 }
 
 const HIT_HINT = { note: 'Not', source: 'Kaynak', pdf: 'PDF' } as const
+
+const ICON_BY_ID: Record<string, LucideIcon> = {
+  'c-note': PlusIcon,
+  'c-book': LibraryIcon,
+  'c-theme-light': SunIcon,
+  'c-theme-sepia': SunIcon,
+  'c-theme-dark': MoonIcon,
+  'c-backup': DownloadIcon,
+  'c-pdf': FileTextIcon,
+  'g-home': HomeIcon,
+  'g-lib': LibraryIcon,
+  'g-notes': NotesIcon,
+  'g-shelves': ShelfIcon,
+  'g-trash': TrashIcon,
+  'g-settings': SettingsIcon,
+  all: SearchIcon,
+}
+
+/** A Spotlight-style leading glyph: fixed per command, by kind for search hits and recents. */
+function itemIcon(it: Item): LucideIcon {
+  const fixed = ICON_BY_ID[it.id]
+  if (fixed) return fixed
+  if (it.id.startsWith('s-')) return ShelfIcon
+  if (it.hint === 'Kaynak') return LibraryIcon
+  if (it.hint === 'PDF') return FileTextIcon
+  return NotesIcon
+}
 
 const fold = (s: string) => foldTurkish(s)
 
@@ -138,6 +183,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       {open && (
         <div className={styles.overlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
           <div className={styles.panel} role="dialog" aria-modal="true" aria-label="Komut paleti" onKeyDown={onKeyDown}>
+            <div className={styles.field}>
+            <SearchIcon size={22} strokeWidth={2} className={styles.fieldIcon} aria-hidden="true" />
             <input
               autoFocus
               className={styles.input}
@@ -152,6 +199,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 setActive(0)
               }}
             />
+            <span className={styles.esc} aria-hidden="true"><Kbd>Esc</Kbd></span>
+            </div>
             <ul id="palette-list" role="listbox" className={styles.list} ref={listRef}>
               {items.length === 0 && <li className={styles.empty}>Sonuç yok</li>}
               {items.map((it, i) => (
@@ -167,6 +216,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     onMouseMove={() => setActive(i)}
                     onClick={() => choose(it)}
                   >
+                    <span className={styles.glyph} aria-hidden="true">
+                      <Icon icon={itemIcon(it)} size={16} />
+                    </span>
                     <span className={styles.label}>{it.label}</span>
                     {it.hint && <span className={styles.hint}>{it.hint}</span>}
                   </button>

@@ -10,7 +10,8 @@
   border: 1px solid transparent;
   border-radius: var(--radius-full);
   padding: 3px var(--space-2);
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
 }
 .md {
   min-height: 22px;
@@ -26,9 +27,8 @@
   font-variant-numeric: tabular-nums;
 }
 .neutral {
-  background: var(--color-surface-alt);
+  background: var(--fill-input);
   color: var(--color-text-muted);
-  border-color: var(--color-border);
 }
 .primary {
   background: var(--color-primary-soft);
@@ -53,7 +53,6 @@
 .custom {
   background: color-mix(in srgb, var(--badge-color) 16%, var(--color-surface));
   color: color-mix(in srgb, var(--badge-color) 75%, var(--color-text));
-  border-color: color-mix(in srgb, var(--badge-color) 30%, transparent);
 }
 .remove {
   display: inline-flex;

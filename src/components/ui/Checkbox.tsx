@@ -17,7 +17,7 @@ export function Checkbox({ label, description, className, ref, ...rest }: Checkb
       <span className={styles.box}>
         <input {...rest} ref={ref} id={f.id} aria-describedby={f['aria-describedby']} type="checkbox" className={styles.input} />
         <span className={styles.mark} aria-hidden="true">
-          <CheckIcon size={14} strokeWidth={3} />
+          <CheckIcon size={13} strokeWidth={3.25} />
         </span>
       </span>
       <span className={styles.text}>

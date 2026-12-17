@@ -165,6 +165,7 @@ export function SourcesPage() {
         />
       ) : (
         <>
+          <div className={styles.stickyBar}>
           <Tabs
             aria-label="Okuma durumu"
             tabs={tabItems}
@@ -200,6 +201,7 @@ export function SourcesPage() {
                 { value: 'list', label: 'Liste' },
               ]}
             />
+          </div>
           </div>
           {filtersOpen && (
           <div className={styles.filterPanel}>

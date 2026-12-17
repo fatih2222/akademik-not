@@ -61,13 +61,16 @@ export function HomePage() {
 
       {emptyLibrary ? (
         <Card padding="lg" className={styles.welcome}>
+          <span className={styles.welcomeIcon} aria-hidden="true">
+            <LibraryIcon size={34} strokeWidth={1.5} />
+          </span>
           <h2 className={styles.welcomeTitle}>Hoş geldiniz</h2>
           <p className={styles.welcomeText}>İlk kitabınızı ekleyin, okurken notlarınızı kaydedin.</p>
           <div className={styles.welcomeActions}>
-            <ButtonLink to="/sources?add=1" variant="primary" icon={<PlusIcon size={18} />}>
+            <ButtonLink to="/sources?add=1" variant="primary" size="lg" icon={<PlusIcon size={18} />}>
               Kitap ekle
             </ButtonLink>
-            <Button variant="secondary" icon={<PlusIcon size={18} />} onClick={() => composer.open()}>
+            <Button variant="secondary" size="lg" icon={<PlusIcon size={18} />} onClick={() => composer.open()}>
               Not
             </Button>
           </div>

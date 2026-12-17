@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useInRouterContext, useLocation } from 'react-router-dom'
 import { cx } from './cx'
 import { CloseIcon, ErrorIcon, InfoIcon, SuccessIcon } from './icons'
 import { Icon } from './Icon'
@@ -21,9 +22,16 @@ const MERGE_MS = 4000
 const MAX_VISIBLE = 2
 /** No toast lives longer than this, whatever its options say. */
 const MAX_DURATION = 8000
+/** Defaults: short like iOS banners; longer when there is something to tap or read. */
+const DEFAULT_MS = 3000
+const ERROR_MS = 5000
+const ACTION_MS = 6000
+/** Toasts younger than this survive a route change (an action often shows one and then navigates). */
+const NAV_GRACE_MS = 1200
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
+  const inRouter = useInRouterContext()
 
   const dismiss = useCallback((id: string) => setItems((list) => list.filter((t) => t.id !== id)), [])
   const push = useCallback((tone: Tone, message: string, options?: ToastOptions) => {
@@ -40,6 +48,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return id
   }, [])
 
+  /** Route change: drop finished-looking toasts (no action, not sticky) that belong to the old page. */
+  const dismissStale = useCallback(() => {
+    const now = Date.now()
+    setItems((list) => {
+      const keep = list.filter((t) => t.duration === 0 || now - t.stamp < NAV_GRACE_MS)
+      return keep.length === list.length ? list : keep
+    })
+  }, [])
+
   const api = useMemo<ToastApi>(
     () => ({
       success: (m, o) => push('success', m, o),
@@ -53,6 +70,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
+      {inRouter && <RouteWatcher onChange={dismissStale} />}
       <div className={styles.viewport} aria-label="Bildirimler">
         {items.map((t) => (
           <ToastView key={t.id} item={t} onDismiss={() => dismiss(t.id)} />
@@ -62,9 +80,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
+function RouteWatcher({ onChange }: { onChange: () => void }) {
+  const { pathname } = useLocation()
+  const prev = useRef(pathname)
+  const cb = useRef(onChange)
+  useEffect(() => {
+    cb.current = onChange
+  })
+  useEffect(() => {
+    if (prev.current === pathname) return
+    prev.current = pathname
+    cb.current()
+  }, [pathname])
+  return null
+}
+
 function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: () => void }) {
   const { tone, message, action } = item
-  const requested = item.duration ?? (action ? 7000 : tone === 'error' ? 6000 : 4000)
+  const requested = item.duration ?? (action ? ACTION_MS : tone === 'error' ? ERROR_MS : DEFAULT_MS)
   const duration = requested ? Math.min(requested, MAX_DURATION) : 0
   const [paused, setPaused] = useState(false)
   const dismissRef = useRef(onDismiss)

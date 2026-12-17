@@ -1,32 +1,34 @@
+/* iOS/iPadOS buttons: rounded-rect, semibold label, press = shrink + dim with a spring release. */
 .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: 6px;
   font: inherit;
   font-weight: 590;
   line-height: 1.2;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius-control);
-  user-select: none;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard),
-    opacity var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
-}
-.button:active:not(:disabled) {
-  transform: scale(0.98);
-  opacity: 0.7;
-}
-.button {
   touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    opacity var(--duration) var(--ease-spring),
+    transform var(--duration) var(--ease-spring);
+}
+.button:active:not(:disabled, [aria-disabled='true']) {
+  transform: scale(0.97);
+  opacity: 0.72;
+  transition-duration: 60ms;
 }
 .button:focus-visible {
   outline: none;
@@ -34,8 +36,11 @@
 }
 .button:disabled,
 .button[aria-disabled='true'] {
-  opacity: 0.5;
+  opacity: 0.38;
   cursor: not-allowed;
+}
+.button :global(svg) {
+  flex-shrink: 0;
 }
 .label {
   min-width: 0;
@@ -52,9 +57,9 @@
 
 /* sizes */
 .sm {
-  min-height: 32px;
+  min-height: 30px;
   padding: 0 var(--space-3);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
 }
 .md {
@@ -64,9 +69,9 @@
 }
 .lg {
   min-height: 50px;
-  border-radius: 12px;
   padding: 0 var(--space-5);
-  font-size: var(--font-size-md);
+  border-radius: 14px;
+  font-size: 1.0625rem;
 }
 
 /* variants */
@@ -74,47 +79,69 @@
   background: var(--color-primary);
   color: var(--color-on-primary);
 }
-.primary:hover:not(:disabled) {
-  background: var(--color-primary-hover);
-}
 .secondary {
-  background: var(--fill-subtle);
+  background: var(--fill-input);
   color: var(--color-text);
 }
-.soft {
+.tinted {
   background: var(--color-primary-soft);
   color: var(--color-primary);
-}
-.soft:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-primary-soft) 80%, var(--color-primary));
-}
-.secondary:hover:not(:disabled) {
-  background: var(--fill-hover);
 }
 .ghost {
   background: transparent;
   color: var(--color-text);
 }
-.ghost:hover:not(:disabled) {
-  background: var(--fill-subtle);
+.plain {
+  background: transparent;
+  color: var(--color-primary);
 }
 .danger {
   background: var(--color-danger);
   color: var(--color-on-danger);
 }
-.danger:hover:not(:disabled) {
-  filter: brightness(0.92);
+.dangerPlain {
+  background: transparent;
+  color: var(--color-danger);
+}
+.plain.sm,
+.plain.md,
+.dangerPlain.sm,
+.dangerPlain.md {
+  padding-inline: var(--space-2);
 }
 
+/* Hover only for real pointers: a tap must never leave a sticky hover tint behind. */
+@media (hover: hover) {
+  .primary:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
+  .secondary:hover:not(:disabled) {
+    background: var(--fill-hover);
+  }
+  .tinted:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-primary-soft) 82%, var(--color-primary));
+  }
+  .ghost:hover:not(:disabled) {
+    background: var(--fill-subtle);
+  }
+  .plain:hover:not(:disabled),
+  .dangerPlain:hover:not(:disabled) {
+    opacity: 0.75;
+  }
+  .danger:hover:not(:disabled) {
+    filter: brightness(0.92);
+  }
+}
+
+/* Small buttons keep their look but get a finger-sized hit area. */
 @media (pointer: coarse) {
   .sm {
     min-height: var(--touch-target);
   }
 }
 
-/* Small link-style buttons ("Tümünü gör") need a full touch target. */
-@media (pointer: coarse) {
-  .sm.ghost {
-    min-height: var(--touch-target);
+@media (prefers-reduced-motion: reduce) {
+  .button:active:not(:disabled) {
+    transform: none;
   }
 }

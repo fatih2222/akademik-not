@@ -2,7 +2,7 @@
   width: 100%;
   max-width: calc(var(--content-wide-width) + 2 * var(--space-6));
   margin: 0 auto;
-  padding: var(--space-6) max(var(--space-6), var(--safe-left)) var(--space-8) max(var(--space-6), var(--safe-right));
+  padding: var(--space-5) max(var(--space-6), var(--safe-left)) var(--space-8) max(var(--space-6), var(--safe-right));
 }
 .trashBanner {
   display: flex;
@@ -12,8 +12,8 @@
   padding: var(--space-3) var(--space-4);
   color: var(--color-danger);
   background: var(--color-danger-soft);
-  border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: var(--radius-card);
 }
 .trashText {
   flex: 1;
@@ -54,7 +54,7 @@
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
   text-decoration: none;
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  background: var(--fill-subtle);
   border: 0;
   border-radius: var(--radius-full);
   transition: background var(--duration) var(--ease);
@@ -68,22 +68,24 @@
   font-weight: 650;
   color: var(--color-text);
 }
-.branch:hover {
-  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+@media (hover: hover) {
+  .branch:hover {
+    background: var(--fill-hover);
+  }
 }
 .branch:hover strong {
   color: var(--color-primary);
 }
 .title {
   width: 100%;
-  max-width: 70ch;
+  max-width: 68ch;
   margin-bottom: var(--space-1);
   padding: var(--space-2) 0;
   font-family: var(--font-sans);
-  font-size: var(--font-size-2xl);
-  font-weight: 750;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
+  font-size: var(--font-size-display);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: var(--letter-spacing-tight);
   color: var(--color-text);
   background: transparent;
   border: none;
@@ -146,12 +148,16 @@
   overflow: hidden;
   color: inherit;
   text-decoration: none;
-  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
   transition: background var(--duration) var(--ease);
 }
-.sibling:hover {
-  background: var(--color-surface-alt);
+@media (hover: hover) {
+  .sibling:hover {
+    background: var(--fill-subtle);
+  }
 }
 .sibling > span {
   display: flex;
@@ -180,17 +186,25 @@
   margin-bottom: var(--space-2);
 }
 .templateLink {
-  min-height: 32px;
-  padding: 0 var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-3);
   font: inherit;
   font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  background: transparent;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   cursor: pointer;
+  touch-action: manipulation;
 }
-.templateLink:hover {
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+.templateLink:active {
+  opacity: 0.7;
+}
+@media (hover: hover) {
+  .templateLink:hover {
+    background: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface));
+  }
 }

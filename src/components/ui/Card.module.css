@@ -1,11 +1,12 @@
+/* White surface on the grouped background (iOS inset-grouped look). */
 .card {
   display: block;
   color: inherit;
   text-decoration: none;
   background: var(--color-surface);
-  border: 0.5px solid var(--hairline);
   border-radius: var(--radius-card);
   box-shadow: var(--card-shadow);
+  -webkit-tap-highlight-color: transparent;
 }
 .pad-none {
   padding: 0;
@@ -23,13 +24,25 @@
   cursor: pointer;
   transition:
     box-shadow var(--duration) var(--ease-standard),
-    transform var(--duration) var(--ease-standard),
-    opacity var(--duration) var(--ease-standard);
+    transform var(--duration) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-standard);
 }
-.interactive:hover {
-  box-shadow: var(--shadow-md);
+@media (hover: hover) {
+  .interactive:hover {
+    box-shadow: var(--card-shadow), var(--shadow-md);
+  }
 }
 .interactive:active {
-  transform: scale(0.99);
-  opacity: 0.85;
+  transform: scale(0.985);
+  opacity: 0.88;
+  transition-duration: 80ms;
+}
+.interactive:focus-visible {
+  outline: none;
+  box-shadow: var(--card-shadow), var(--focus-ring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .interactive:active {
+    transform: none;
+  }
 }

@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { DiagnosticsCard } from '../../components/diagnostics/DiagnosticsCard'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Button,
   Checkbox,
   ChevronRightIcon,
+  ClockIcon,
   Dialog,
   DownloadIcon,
   Field,
   Input,
+  InfoIcon,
+  LibraryIcon,
+  MonitorIcon,
   Page,
   PageHeader,
   ProgressBar,
@@ -18,7 +22,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { useYearlyGoal } from '../../components/reading/goal'
-import { ScaleSwitcher, ThemeSwitcher } from '../../components/preferences'
+import { ScaleSwitcher, THEME_LABELS, THEME_OPTIONS, usePreferences, type ThemePreference } from '../../components/preferences'
 import { createSnapshot, createBackup, mergeBackup, readBackupFile, restoreBackupWithReport } from './backup'
 import { BackupValidationError, backupFileName, type BackupCounts, type DecodedBackup } from './format'
 import type { MergeResult, MergeStat } from './mergePlan'
@@ -70,13 +74,53 @@ const REMINDER_LABELS: Record<ReminderDays, string> = {
 
 const SECTIONS = [
   { id: 'yedek', label: 'Yedekleme' },
-  { id: 'okuma', label: 'Okuma' },
   { id: 'gorunum', label: 'Görünüm' },
+  { id: 'okuma', label: 'Okuma' },
   { id: 'depolama', label: 'Depolama' },
   { id: 'hakkinda', label: 'Hakkında' },
   { id: 'tanilama', label: 'Tanılama' },
 ] as const
 type SectionId = (typeof SECTIONS)[number]['id']
+
+/** iPadOS-style tinted icon tile used as the leading glyph of a settings group. */
+function Tile({ tone, children }: { tone: 'primary' | 'success' | 'info' | 'danger' | 'accent'; children: ReactNode }) {
+  return (
+    <span className={styles.tile} data-tone={tone} aria-hidden="true">
+      {children}
+    </span>
+  )
+}
+
+/** Theme picker as visual swatches; each preview resolves its own palette through data-theme. */
+function ThemeSwatches() {
+  const { theme, setTheme } = usePreferences()
+  return (
+    <div className={styles.swatches} role="radiogroup" aria-label="Tema">
+      {THEME_OPTIONS.map((t: ThemePreference) => (
+        <button
+          key={t}
+          type="button"
+          role="radio"
+          aria-checked={theme === t}
+          className={styles.swatch}
+          onClick={() => setTheme(t)}
+        >
+          <span className={styles.preview}>
+            {t === 'system' ? (
+              <>
+                <span className={styles.half} data-theme="light"><i /></span>
+                <span className={styles.half} data-theme="dark"><i /></span>
+              </>
+            ) : (
+              <span className={styles.full} data-theme={t}><i /></span>
+            )}
+          </span>
+          <span className={styles.swatchLabel}>{THEME_LABELS[t]}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
 
 const fmtDate = (ts: number) => new Date(ts).toLocaleString('tr-TR')
 const fmtTime = (ts: number) => new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -407,7 +451,12 @@ export function SettingsPage() {
           <DriveCard groupClassName={styles.group} helpClassName={styles.help} actionsClassName={styles.actions} />
 
           <div className={styles.group}>
-            <h3>Yedekle</h3>
+            <h3>
+              <Tile tone="primary">
+                <DownloadIcon size={16} />
+              </Tile>
+              Yedekle
+            </h3>
             <Switch
               label="PDF ve kapak dosyalarını dahil et"
               checked={includeFiles}
@@ -457,7 +506,12 @@ export function SettingsPage() {
           </div>
 
           <div className={styles.group}>
-            <h3>Geri yükle</h3>
+            <h3>
+              <Tile tone="danger">
+                <UploadIcon size={16} />
+              </Tile>
+              Geri yükle
+            </h3>
             <p className={styles.help}>
               Bir yedek dosyası (.zip veya eski .json) seçin. Bu cihazdaki <strong>tüm veriler yedekteki verilerle değiştirilir</strong>. Hata olursa hiçbir şey
               değişmez.
@@ -478,7 +532,12 @@ export function SettingsPage() {
           </div>
 
           <div className={styles.group}>
-            <h3>Başka cihazdan birleştir</h3>
+            <h3>
+              <Tile tone="info">
+                <LibraryIcon size={16} />
+              </Tile>
+              Başka cihazdan birleştir
+            </h3>
             <p className={styles.help}>
               Diğer cihazdan aldığınız yedeği bu cihazdakilerle birleştirir. Her iki tarafta da olan kayıtlarda en son düzenlenen sürüm
               korunur. Çöp kutusundan kalıcı olarak silinen kayıtlar diğer cihazdan da silinir.
@@ -505,7 +564,12 @@ export function SettingsPage() {
           )}
 
           <div className={styles.group}>
-            <h3>Otomatik yedek hatırlatıcısı</h3>
+            <h3>
+              <Tile tone="success">
+                <ClockIcon size={16} />
+              </Tile>
+              Otomatik yedek hatırlatıcısı
+            </h3>
             <Field label="Hatırlatma sıklığı" hint="Son yedekten bu kadar gün geçince uygulama sizi uyarır. Google Drive bağlıysa yedek kendiliğinden alınır.">
               <Select value={String(reminderDays)} onChange={(e) => onReminderChange(e.target.value)}>
                 {REMINDER_OPTIONS.map((d) => (
@@ -518,7 +582,7 @@ export function SettingsPage() {
             </Field>
           </div>
 
-          <div className={styles.help}>
+          <div className={styles.footer}>
             <strong>Tablet ile bilgisayar arasında not taşıma</strong>
             <ul>
               <li>Kaynak cihazda "Yedekle" (tablette "Paylaş" ile doğrudan Drive'a da gönderebilirsiniz) ve dosyayı Google Drive'a koyun.</li>
@@ -552,8 +616,25 @@ export function SettingsPage() {
         <section className={styles.card} data-active={active === 'gorunum'}>
           <h2>Görünüm</h2>
           <div className={styles.group}>
-            <ThemeSwitcher icons />
-            <ScaleSwitcher />
+            <h3>
+              <Tile tone="primary">
+                <MonitorIcon size={16} />
+              </Tile>
+              Tema
+            </h3>
+            <ThemeSwatches />
+            <p className={styles.help}>“Açık” beyaz, “Sepya” sıcak kâğıt tonu, “Koyu” gece görünümüdür; “Sistem” cihazınızı izler.</p>
+          </div>
+          <div className={styles.group}>
+            <h3>
+              <Tile tone="info">
+                <InfoIcon size={16} />
+              </Tile>
+              Yazı boyutu
+            </h3>
+            <div>
+              <ScaleSwitcher />
+            </div>
           </div>
         </section>
 

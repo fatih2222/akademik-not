@@ -18,7 +18,7 @@ export function EmptyState({ icon, title, text, action, compact }: EmptyStatePro
     <div className={`${styles.box} ${compact ? styles.compact : ''}`}>
       {icon && (
         <span className={styles.icon}>
-          <Icon icon={icon} size={compact ? 22 : 28} strokeWidth={1.5} />
+          <Icon icon={icon} size={compact ? 24 : 34} strokeWidth={1.6} />
         </span>
       )}
       <h3 className={styles.title}>{title}</h3>

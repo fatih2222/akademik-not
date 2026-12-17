@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useEditorState } from '@tiptap/react'
 import type { Editor } from '@tiptap/react'
 import { DropdownMenu, Icon, IconButton, type MenuItem } from '../../components/ui'
@@ -208,7 +208,7 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
     ...toMenu([history[1]]),
   ]
 
-  const dropdown = (label: string, icon: LucideIcon, pressed: boolean, items: Act[]) => (
+  const dropdown = (label: string, icon: ReactNode, pressed: boolean, items: Act[]) => (
     <DropdownMenu
       label={label}
       items={toMenu(items)}
@@ -217,7 +217,7 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
         <IconButton
           ref={ref}
           label={label}
-          icon={<Icon icon={icon} size={18} />}
+          icon={icon}
           pressed={pressed}
           aria-haspopup="menu"
           aria-expanded={open}
@@ -228,7 +228,6 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
       )}
     />
   )
-  const headingIcon = s.h1 ? Heading1Icon : s.h2 ? Heading2Icon : s.h3 ? Heading3Icon : ParagraphIcon
   const listIcon = s.ordered ? OrderedListIcon : s.task ? TaskListIcon : BulletListIcon
 
   return (
@@ -246,8 +245,8 @@ export function EditorToolbar({ editor, onLink, onEditPageQuote }: EditorToolbar
       <ActButton a={bold} />
       <ActButton a={italic} />
       <Sep />
-      {dropdown('Başlık', headingIcon, s.h1 || s.h2 || s.h3, blocks)}
-      {dropdown('Liste', listIcon, s.bullet || s.ordered || s.task, [bullet, ordered, task])}
+      {dropdown('Başlık', <span className={styles.aa} aria-hidden="true">A<small>a</small></span>, s.h1 || s.h2 || s.h3, blocks)}
+      {dropdown('Liste', <Icon icon={listIcon} size={18} />, s.bullet || s.ordered || s.task, [bullet, ordered, task])}
       <Sep />
       <ActButton a={quote} />
       {!compact && (

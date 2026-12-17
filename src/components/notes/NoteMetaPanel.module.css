@@ -2,8 +2,9 @@
   grid-area: panel;
   min-width: 0;
   background: var(--color-surface);
-  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
 }
 .props {
   display: flex;
@@ -14,7 +15,7 @@
 }
 .prop {
   max-width: 100%;
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 var(--space-2);
   font: inherit;
   font-size: var(--font-size-sm);
@@ -28,9 +29,11 @@
   white-space: nowrap;
   transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
 }
-.prop:hover {
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+@media (hover: hover) {
+  .prop:hover {
+    color: var(--color-text);
+    background: var(--fill-hover);
+  }
 }
 .propEmpty {
   opacity: 0.7;
@@ -53,8 +56,11 @@
   min-width: 0;
 }
 .label {
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
   font-weight: 600;
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
 }
 .pages {
   display: grid;

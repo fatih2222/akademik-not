@@ -6,11 +6,11 @@
 .track {
   flex: 1;
   overflow: hidden;
-  background: var(--color-surface-sunken);
+  background: var(--fill-input);
   border-radius: var(--radius-full);
 }
 .md {
-  height: 8px;
+  height: 6px;
 }
 .sm {
   height: 4px;
@@ -18,7 +18,7 @@
 .bar {
   height: 100%;
   border-radius: inherit;
-  transition: width var(--duration) var(--ease);
+  transition: width var(--duration-slow) var(--ease-spring);
 }
 .primary {
   background: var(--color-primary);

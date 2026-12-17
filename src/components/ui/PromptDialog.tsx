@@ -65,9 +65,10 @@ function PromptForm({
       title={title}
       description={message}
       size="sm"
+      variant="alert"
       footer={
         <>
-          <Button variant="ghost" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel}>
             {cancelLabel}
           </Button>
           <Button variant="primary" type="submit" form="prompt-dialog-form">

@@ -1,18 +1,19 @@
+/* iOS Large Title header: big bold tight title, muted subtitle, trailing actions. */
 .header {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   margin-bottom: var(--space-6);
-  padding-bottom: 0;
 }
 .row {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: var(--space-4);
   flex-wrap: wrap;
 }
 .leading {
   flex-shrink: 0;
+  align-self: flex-start;
 }
 .text {
   flex: 1 1 260px;
@@ -20,10 +21,10 @@
 }
 .title {
   margin: 0;
-  font-size: clamp(1.75rem, 1.5rem + 1vw, 2.125rem);
+  font-size: clamp(1.75rem, 1.5rem + 1vw, var(--font-size-2xl));
   font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  letter-spacing: var(--letter-spacing-tight);
   overflow-wrap: anywhere;
   display: -webkit-box;
   overflow: hidden;
@@ -33,6 +34,7 @@
 .subtitle {
   margin: var(--space-1) 0 0;
   font-size: 0.9375rem;
+  line-height: 1.45;
   color: var(--color-text-muted);
 }
 .meta {
@@ -47,4 +49,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  padding-bottom: 2px;
+}
+.row:has(.subtitle, .meta) .actions {
+  align-self: flex-start;
+  padding-top: 4px;
 }

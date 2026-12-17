@@ -8,8 +8,9 @@
   position: relative;
   overflow: hidden;
   background: var(--color-surface);
-  border: 1px solid var(--hairline);
+  border: 0.5px solid var(--hairline);
   border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
   transition: border-color var(--duration-fast) var(--ease-standard);
 }
 

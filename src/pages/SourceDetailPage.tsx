@@ -19,7 +19,9 @@ import { SourceNotesSection } from '../components/library/SourceNotesSection'
 import { TrashSourceDialog } from '../components/library/TrashSourceDialog'
 import {
   Badge,
+  Breadcrumbs,
   ButtonLink,
+  ProgressBar,
   Button,
   CopyIcon,
   Dialog,
@@ -31,7 +33,6 @@ import {
   LibraryIcon,
   PlusIcon,
   Page,
-  PageHeader,
   RatingStars,
   Skeleton,
   StarIcon,
@@ -133,64 +134,70 @@ export function SourceDetailPage() {
 
   return (
     <Page width="wide">
-      <PageHeader
-        breadcrumbs={[{ label: 'Kitaplık', to: '/sources' }]}
-        leading={
-          <span className={s.hasCover ? undefined : styles.plainCover}>
-            <SourceCover source={s} size="lg" decorative />
-          </span>
-        }
-        title={s.title}
-        subtitle={s.subtitle}
-        meta={
-          <div className={styles.headMeta}>
-            {byline && <p className={styles.headLine}>{byline}</p>}
-            {imprint && <p className={styles.headLine}>{imprint}</p>}
-            <div className={styles.badgeRow}>
-              <Badge tone="accent">{SOURCE_TYPE_LABELS[s.type]}</Badge>
+      <Breadcrumbs items={[{ label: 'Kitaplık', to: '/sources' }]} />
+      <header className={styles.hero}>
+        <div className={styles.heroCover}>
+          <SourceCover source={s} size="xl" decorative />
+        </div>
+        <div className={styles.heroBody}>
+          <Badge tone="accent">{SOURCE_TYPE_LABELS[s.type]}</Badge>
+          <h1 className={styles.heroTitle}>{s.title}</h1>
+          {s.subtitle && <p className={styles.heroSubtitle}>{s.subtitle}</p>}
+          {byline && <p className={styles.heroAuthor}>{byline}</p>}
+          {imprint && <p className={styles.heroImprint}>{imprint}</p>}
+          {s.totalPages ? (
+            <div className={styles.heroProgress}>
+              <ProgressBar
+                value={Math.min(s.currentPage ?? 0, s.totalPages)}
+                max={s.totalPages}
+                label={`${s.title} okuma ilerlemesi`}
+                size="sm"
+              />
+              <span className={styles.heroProgressText}>
+                {s.currentPage ? `Sayfa ${Math.min(s.currentPage, s.totalPages)} / ${s.totalPages}` : `${s.totalPages} sayfa`}
+              </span>
             </div>
+          ) : null}
+          <div className={styles.heroStatus}>
             <ReadingStatusButton source={s} disabled={trashed} />
             {!trashed && <ReadingSessionControl source={s} />}
           </div>
-        }
-        actions={
-          <>
-            {s.pdfFileId && !trashed && (
-              <ButtonLink to={`/pdf/${s.pdfFileId}`} variant="primary" icon={<FileTextIcon size={18} />}>
-                PDF’i aç
-              </ButtonLink>
-            )}
-            {!trashed && (
-              <>
-                <Button
-                  variant="primary"
-                  icon={<PlusIcon size={18} />}
-                  onClick={() => composer.open({ sourceId: s.id, pageStart: s.currentPage, kind: 'quote' })}
-                >
-                  Not
-                </Button>
-                <DropdownMenu
-                  label="Diğer işlemler"
-                  items={[
-                    { label: 'Düzenle', icon: <EditIcon size={16} />, onSelect: () => setEditing(true) },
-                    {
-                      label: s.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle',
-                      icon: <StarIcon size={16} />,
-                      onSelect: () => void toggleFavorite(s.id),
-                    },
-                    { label: 'Puan ver', icon: <StarIcon size={16} />, onSelect: () => setRatingOpen(true) },
-                    { label: 'Dışa aktar', icon: <DownloadIcon size={16} />, onSelect: () => setExportOpen(true) },
-                    { label: 'Notları kopyala', icon: <CopyIcon size={16} />, disabled: !notes?.length, onSelect: () => void copyNotes() },
-                    { label: 'Kapak değiştir', onSelect: () => setCoverOpen(true) },
-                    { type: 'separator' },
-                    { label: 'Çöp kutusuna taşı', icon: <TrashIcon size={16} />, danger: true, onSelect: () => setTrashOpen(true) },
-                  ]}
-                />
-              </>
-            )}
-          </>
-        }
-      />
+          {!trashed && (
+            <div className={styles.heroActions}>
+              {s.pdfFileId && (
+                <ButtonLink to={`/pdf/${s.pdfFileId}`} variant="primary" size="lg" icon={<FileTextIcon size={18} />}>
+                  PDF’i aç
+                </ButtonLink>
+              )}
+              <Button
+                variant={s.pdfFileId ? 'secondary' : 'primary'}
+                size="lg"
+                icon={<PlusIcon size={18} />}
+                onClick={() => composer.open({ sourceId: s.id, pageStart: s.currentPage, kind: 'quote' })}
+              >
+                Not
+              </Button>
+              <DropdownMenu
+                label="Diğer işlemler"
+                items={[
+                  { label: 'Düzenle', icon: <EditIcon size={16} />, onSelect: () => setEditing(true) },
+                  {
+                    label: s.favorite ? 'Favorilerden çıkar' : 'Favorilere ekle',
+                    icon: <StarIcon size={16} />,
+                    onSelect: () => void toggleFavorite(s.id),
+                  },
+                  { label: 'Puan ver', icon: <StarIcon size={16} />, onSelect: () => setRatingOpen(true) },
+                  { label: 'Dışa aktar', icon: <DownloadIcon size={16} />, onSelect: () => setExportOpen(true) },
+                  { label: 'Notları kopyala', icon: <CopyIcon size={16} />, disabled: !notes?.length, onSelect: () => void copyNotes() },
+                  { label: 'Kapak değiştir', onSelect: () => setCoverOpen(true) },
+                  { type: 'separator' },
+                  { label: 'Çöp kutusuna taşı', icon: <TrashIcon size={16} />, danger: true, onSelect: () => setTrashOpen(true) },
+                ]}
+              />
+            </div>
+          )}
+        </div>
+      </header>
 
       {trashed && (
         <div className={styles.banner} role="status">
@@ -213,13 +220,12 @@ export function SourceDetailPage() {
       <div className={styles.detailGrid}>
         <div className={styles.detailNotes}>
           <SourceNotesSection source={s} readOnly={trashed} />
+          {s.pdfFileId && !trashed && <BookHighlights sourceId={s.id} pdfFileId={s.pdfFileId} title={s.title} />}
         </div>
         <div className={styles.detailInfo}>
           <BookInfoSection source={s} />
         </div>
       </div>
-
-      {s.pdfFileId && !trashed && <BookHighlights sourceId={s.id} pdfFileId={s.pdfFileId} title={s.title} />}
 
       <SourceFormDialog key={`edit-${editing}`} open={editing} source={s} onClose={() => setEditing(false)} />
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} scope={{ kind: 'source', sourceId: s.id }} />

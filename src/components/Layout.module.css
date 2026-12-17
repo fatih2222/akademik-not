@@ -10,7 +10,7 @@
 }
 /* The shell mode (wide / mid / narrow) is decided in useViewportMode from the room left for content. */
 .shell:not([data-mode='narrow']) {
-  transition: grid-template-columns var(--duration) var(--ease-spring);
+  transition: grid-template-columns var(--duration-slow) var(--ease-spring);
 }
 .sidebar,
 .topbar,
@@ -40,6 +40,7 @@
   border-right: 0.5px solid var(--hairline);
   padding-left: var(--safe-left);
   min-width: 0;
+  overflow: hidden;
 }
 .column {
   display: flex;
@@ -68,7 +69,7 @@
   inset: 0;
   z-index: calc(var(--z-sidebar) - 1);
   background: var(--color-overlay);
-  animation: fade var(--duration) var(--ease);
+  animation: fade var(--duration) var(--ease-standard);
 }
 .column {
   grid-column: 2;
@@ -84,12 +85,23 @@
   position: relative;
   z-index: var(--z-sidebar);
 }
+.shell[data-mode='mid'][data-overlay='true'] .sidebar {
+  overflow: visible;
+}
 .shell[data-mode='mid'][data-overlay='true'] .sidebar > div {
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--sidebar-width);
   background: var(--color-sidebar);
+  border-right: 0.5px solid var(--hairline);
   box-shadow: var(--shadow-lg);
+  animation: slide-in var(--duration-slow) var(--ease-spring);
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(-24px);
+    opacity: 0.4;
+  }
 }
 
 /* Tablet portrait / mobile: drawer + top bar */
@@ -101,9 +113,12 @@
   grid-column: 1;
 }
 .shell[data-mode='narrow'] .topbar {
-  display: flex;
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   flex-shrink: 0;
   min-height: calc(var(--topbar-height) + var(--safe-top));
   padding: var(--safe-top) max(var(--space-3), var(--safe-right)) 0 max(var(--space-3), var(--safe-left));
@@ -118,28 +133,24 @@
     -webkit-backdrop-filter: var(--material-blur);
   }
 }
+.topbar > :last-child {
+  grid-column: 3;
+  color: var(--color-primary);
+}
+.topbar > button:first-child:not(:last-child) {
+  color: var(--color-primary);
+}
 .title {
-  flex: 1;
+  grid-column: 2;
   min-width: 0;
   font-family: var(--font-heading);
   font-size: 1.0625rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  text-align: center;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.searchLink {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  color: var(--color-text-muted);
-  border-radius: var(--radius-control);
-}
-.searchLink:active {
-  background: var(--fill-hover);
 }
 .shell[data-mode='narrow'] .sidebar {
   position: fixed;
@@ -148,9 +159,10 @@
   width: min(320px, 86vw);
   transform: translateX(-102%);
   visibility: hidden;
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
   transition:
-    transform var(--duration) var(--ease),
-    visibility 0s linear var(--duration);
+    transform var(--duration-slow) var(--ease-spring),
+    visibility 0s linear var(--duration-slow);
   box-shadow: var(--shadow-lg);
   border-right: 0;
 }
@@ -197,58 +209,85 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   height: 100%;
+  min-height: 44px;
   padding: 0;
   font: inherit;
-  font-size: var(--font-size-2xs);
-  font-weight: 550;
-  color: var(--color-text-muted);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--color-text-subtle);
   background: none;
   border: 0;
   text-decoration: none;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition:
     color var(--duration-fast) var(--ease-standard),
     opacity var(--duration-fast) var(--ease-standard);
 }
 .tab:active {
-  opacity: 0.6;
+  opacity: 0.55;
+}
+.tab:focus-visible,
+.tabAdd:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-md);
 }
 .tabIcon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
+  width: 44px;
   height: 28px;
-  border-radius: var(--radius-full);
-  transition: background var(--duration) var(--ease-standard);
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.tab:active .tabIcon {
+  transform: scale(0.9);
 }
 .tabActive {
   color: var(--color-primary);
-  font-weight: 650;
-}
-.tabActive .tabIcon {
-  background: var(--color-primary-soft);
+  font-weight: 600;
 }
 .tabAdd {
   justify-self: center;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 54px;
-  height: 54px;
-  margin-top: -18px;
+  width: 48px;
+  height: 48px;
   color: var(--color-on-primary);
   background: var(--color-primary);
-  border: 4px solid var(--material-bg-opaque);
-  border-radius: 18px;
-  box-shadow: var(--shadow-md);
+  border: 0;
+  border-radius: var(--radius-full);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 12%),
+    0 6px 16px color-mix(in srgb, var(--color-primary) 32%, transparent);
   cursor: pointer;
-  transition: transform var(--duration-fast) var(--ease-standard);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-standard);
 }
 .tabAdd:active {
-  transform: scale(0.94);
+  transform: scale(0.92);
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell:not([data-mode='narrow']),
+  .shell[data-mode='narrow'] .sidebar,
+  .tab,
+  .tabIcon,
+  .tabAdd {
+    transition: none;
+  }
+  .backdrop,
+  .shell[data-mode='mid'][data-overlay='true'] .sidebar > div {
+    animation: none;
+  }
 }
 
 /* PDF reader (tablet and up): no app sidebar, the page gets the full width. */

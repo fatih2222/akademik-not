@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 export interface ToastOptions {
   /** e.g. { label: 'Geri al', onClick: restore } */
   action?: { label: string; onClick: () => void }
-  /** ms before auto-dismiss (default 4000; 7000 with an action; 0 = sticky). */
+  /** ms before auto-dismiss (default 3000; errors 5000; 6000 with an action; 0 = sticky). Non-sticky toasts also leave when the route changes.. */
   duration?: number
 }
 

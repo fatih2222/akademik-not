@@ -1,12 +1,11 @@
+/* Big soft glyph in a tinted circle, short title, one line of text, one action. */
 .box {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   padding: var(--space-8) var(--space-5);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-card);
+  animation: appear var(--duration-slow) var(--ease-spring);
 }
 .compact {
   padding: var(--space-5) var(--space-4);
@@ -15,29 +14,52 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  width: 72px;
+  height: 72px;
   margin-bottom: var(--space-4);
-  color: var(--color-text-muted);
-  background: var(--fill-subtle);
-  border-radius: 16px;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-full);
 }
 .compact .icon {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   margin-bottom: var(--space-3);
 }
 .title {
   margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: 650;
+  font-size: 1.25rem;
+  font-weight: 600;
   letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.compact .title {
+  font-size: 1.0625rem;
 }
 .text {
-  max-width: 44ch;
+  max-width: 42ch;
   margin: var(--space-2) 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
   color: var(--color-text-muted);
+  text-wrap: pretty;
+}
+.compact .text {
+  font-size: var(--font-size-sm);
 }
 .action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.compact .action {
   margin-top: var(--space-4);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }

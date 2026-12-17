@@ -3,12 +3,12 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--color-surface);
+  background: var(--color-sidebar);
 }
 
 .tabs {
   padding: var(--space-2);
-  border-bottom: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+  border-bottom: 0.5px solid var(--hairline);
 }
 
 .scroller {
@@ -41,13 +41,14 @@
   font: inherit;
   color: var(--color-text-muted);
   background: transparent;
-  border: 2px solid transparent;
+  border: 0;
   border-radius: var(--radius-md);
   cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-standard);
 }
 
 .thumb:hover {
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  background: var(--fill-hover);
 }
 
 .thumb:focus-visible {
@@ -56,14 +57,21 @@
 }
 
 .thumbCurrent {
-  border-color: var(--color-primary);
-  color: var(--color-text);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.thumbCurrent .thumbCanvas {
+  box-shadow: 0 0 0 2.5px var(--color-primary), var(--shadow-sm);
+}
+.thumbCurrent .thumbLabel {
+  font-weight: 600;
 }
 
 .thumbCanvas {
   display: block;
   background: #fff; /* the PDF page itself stays white */
-  box-shadow: var(--shadow-sm);
+  border-radius: 3px;
+  box-shadow: 0 0 0 0.5px var(--hairline), var(--shadow-sm);
 }
 
 .thumbLabel {
@@ -92,7 +100,7 @@
 }
 
 .outlineItem:hover {
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  background: var(--fill-hover);
 }
 
 .outlineItem:focus-visible {
@@ -118,7 +126,7 @@
   font-size: var(--font-size-xs);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--letter-spacing-caps);
   color: var(--color-text-muted);
 }
 
@@ -141,12 +149,12 @@
   color: var(--color-text);
   background: transparent;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 
 .hlItem:hover {
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  background: var(--fill-hover);
 }
 
 .hlItem:focus-visible {
@@ -160,7 +168,7 @@
   height: 12px;
   margin-top: 0.25em;
   border-radius: 50%;
-  border: 1px solid var(--color-border-strong);
+  box-shadow: 0 0 0 0.5px var(--hairline);
 }
 
 .hlText {

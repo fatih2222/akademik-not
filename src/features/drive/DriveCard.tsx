@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Dialog, ProgressBar, useConfirm, useToast } from '../../components/ui'
+import { Button, Dialog, LinkIcon, ProgressBar, useConfirm, useToast } from '../../components/ui'
 import { describeReport } from '../backup/references'
 import { mergeBackup, restoreBackupWithReport } from '../backup/backup'
 import { disconnect, ensureToken, hasValidToken } from './auth'
@@ -35,7 +35,12 @@ export function DriveCard({ groupClassName, helpClassName, actionsClassName }: {
   if (!isDriveConfigured()) {
     return (
       <div className={groupClassName} data-testid="drive-card">
-        <h3>Google Drive</h3>
+        <h3>
+        <span className={styles.tile} aria-hidden="true">
+          <LinkIcon size={16} />
+        </span>
+        Google Drive
+      </h3>
         <p className={helpClassName}>Drive bağlantısı henüz yapılandırılmadı</p>
       </div>
     )
@@ -137,7 +142,12 @@ export function DriveCard({ groupClassName, helpClassName, actionsClassName }: {
 
   return (
     <div className={groupClassName} data-testid="drive-card">
-      <h3>Google Drive</h3>
+      <h3>
+        <span className={styles.tile} aria-hidden="true">
+          <LinkIcon size={16} />
+        </span>
+        Google Drive
+      </h3>
       {!state.connected ? (
         <>
           <p className={helpClassName}>

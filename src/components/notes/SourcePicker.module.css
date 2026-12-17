@@ -9,13 +9,14 @@
   font-size: var(--input-font-size);
   color: var(--color-text);
   text-align: left;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
+  background: var(--fill-input);
+  border: 0;
+  border-radius: var(--radius-control);
   cursor: pointer;
 }
-.trigger:hover {
-  border-color: var(--color-primary);
+.trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 .trigger > :first-child {
   flex: 1;
@@ -31,7 +32,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 0;
   max-height: min(52vh, 440px);
   margin: var(--space-3) 0 0;
   padding: 0;
@@ -49,16 +50,19 @@
   color: inherit;
   text-align: left;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border: 0;
+  border-bottom: 0.5px solid var(--hairline);
+  border-radius: 10px;
   cursor: pointer;
 }
-.option:hover {
-  background: var(--color-surface-alt);
+@media (hover: hover) {
+  .option:hover {
+    background: var(--fill-subtle);
+  }
 }
-.selected {
+.selected,
+.selected:hover {
   background: var(--color-primary-soft);
-  border-color: var(--color-primary);
 }
 .noneOpt {
   color: var(--color-text-muted);

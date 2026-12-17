@@ -1,19 +1,30 @@
+/* Lifted row that follows the pointer while a tree row is dragged (material chip, soft shadow). */
 .ghost {
   position: fixed;
   top: 0;
   left: 0;
   z-index: var(--z-toast);
-  max-width: 240px;
+  max-width: 260px;
   padding: var(--space-2) var(--space-4);
   overflow: hidden;
   font-size: var(--font-size-sm);
+  font-weight: 600;
+  letter-spacing: -0.008em;
   color: var(--color-text);
   white-space: nowrap;
   text-overflow: ellipsis;
-  background: var(--color-surface);
-  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-  border-radius: var(--radius-full);
-  box-shadow: var(--shadow-md);
-  opacity: 0.95;
+  background: var(--material-bg-opaque);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-control);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 10%),
+    0 14px 32px rgb(0 0 0 / 16%);
   pointer-events: none;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .ghost {
+    background: var(--material-bg);
+    backdrop-filter: var(--material-blur);
+    -webkit-backdrop-filter: var(--material-blur);
+  }
 }

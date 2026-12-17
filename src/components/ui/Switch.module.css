@@ -8,46 +8,66 @@
 .text {
   display: flex;
   flex-direction: column;
+  gap: 1px;
   min-width: 0;
 }
 .label {
   font-size: 0.9375rem;
+  line-height: 1.35;
   cursor: pointer;
 }
 .desc {
   font-size: var(--font-size-sm);
+  line-height: 1.4;
   color: var(--color-text-muted);
 }
+/* iOS switch: green when on, white knob that stretches while pressed. */
 .track {
   position: relative;
   flex-shrink: 0;
-  width: 46px;
-  height: 26px;
+  width: 51px;
+  height: 31px;
   padding: 0;
-  background: color-mix(in srgb, var(--color-text) 22%, transparent);
+  background: var(--fill-hover);
   border: 0;
   border-radius: var(--radius-full);
   cursor: pointer;
-  transition: background var(--duration) var(--ease-standard);
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration) var(--ease-standard);
+}
+.track:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 .track:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 .on {
-  background: var(--color-primary);
+  background: var(--color-success);
 }
 .thumb {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
   background: var(--color-switch-thumb);
-  border-radius: 50%;
-  box-shadow: 0 1px 1px rgb(0 0 0 / 16%), 0 2px 4px rgb(0 0 0 / 22%);
-  transition: transform var(--duration) var(--ease-spring);
+  border-radius: var(--radius-full);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 4%),
+    0 3px 8px rgb(0 0 0 / 15%),
+    0 3px 1px rgb(0 0 0 / 6%);
+  transition:
+    transform var(--duration) var(--ease-spring),
+    width var(--duration) var(--ease-spring);
 }
 .on .thumb {
   transform: translateX(20px);
+}
+.track:active:not(:disabled) .thumb {
+  width: 33px;
+}
+.on:active:not(:disabled) .thumb {
+  transform: translateX(14px);
 }

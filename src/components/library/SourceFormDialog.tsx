@@ -4,6 +4,7 @@ import type { Source } from '../../data'
 import { SourceForm } from '../SourceForm'
 import { attachPdfToSource } from './attachPdf'
 import { createSourceFromForm, updateSourceFromForm } from './sourceActions'
+import styles from './SourceFormDialog.module.css'
 
 interface Props {
   open: boolean
@@ -25,6 +26,7 @@ export function SourceFormDialog({ open, onClose, source, startWithLookup, onSav
   return (
     <Dialog open={open} onClose={close} size="lg" title={source ? 'Kaynağı düzenle' : 'Yeni kaynak ekle'}>
       {!source && (
+        <div className={styles.drop}>
         <Field label="PDF ekle (isteğe bağlı)" hint="Seçerseniz kitapla birlikte kaydedilir ve okunabilir.">
           <input
             type="file"
@@ -33,6 +35,7 @@ export function SourceFormDialog({ open, onClose, source, startWithLookup, onSav
             onChange={(e) => setPdf(e.target.files?.[0] ?? null)}
           />
         </Field>
+        </div>
       )}
       <SourceForm
         initial={source}

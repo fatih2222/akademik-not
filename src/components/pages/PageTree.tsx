@@ -187,13 +187,13 @@ export function PageTree() {
     <div className={styles.root} ref={rootRef}>
       <div className={styles.head}>
         <button type="button" className={styles.groupToggle} aria-expanded={booksOpen} onClick={() => toggle(BOOKS_GROUP)}>
-          <ChevronRightIcon size={13} className={cx(styles.chev, booksOpen && styles.chevOpen)} aria-hidden="true" />
           <span className={styles.heading}>Kitaplar</span>
+          <ChevronRightIcon size={14} strokeWidth={2.5} className={cx(styles.chev, styles.headChev, booksOpen && styles.chevOpen)} aria-hidden="true" />
         </button>
       </div>
       {booksOpen &&
         (tree === undefined ? null : tree.books.length === 0 ? (
-          <p className={styles.hint}>Henüz kitap yok</p>
+          <p className={styles.hint}>Henüz kitap yok. Kitaplık’tan ekleyebilirsiniz.</p>
         ) : (
           <ul className={styles.list} role="tree" aria-label="Kitaplar">
             {tree.books.map((b) => (
@@ -204,16 +204,16 @@ export function PageTree() {
 
       <div className={cx(styles.head, styles.notesHead, dnd.dropAt(NOTES_DROP_ID) && styles.dropInside)} {...dropOnly(NOTES_DROP_ID)}>
         <button type="button" className={styles.groupToggle} aria-expanded={notesOpen} onClick={() => toggle(NOTES_GROUP)}>
-          <ChevronRightIcon size={13} className={cx(styles.chev, notesOpen && styles.chevOpen)} aria-hidden="true" />
-          <span className={styles.heading}>Notlar</span>
+          <span className={styles.heading}>Genel notlar</span>
+          <ChevronRightIcon size={14} strokeWidth={2.5} className={cx(styles.chev, styles.headChev, notesOpen && styles.chevOpen)} aria-hidden="true" />
         </button>
         <button type="button" data-quick="" className={styles.headAdd} onClick={() => void createFree(null)} aria-label="Yeni sayfa" title="Yeni sayfa">
-          <PlusIcon size={16} aria-hidden="true" />
+          <PlusIcon size={17} strokeWidth={2.25} aria-hidden="true" />
         </button>
       </div>
       {notesOpen &&
         (tree === undefined ? null : tree.freeRoots.length === 0 ? (
-          <p className={styles.hint}>Kitapsız not yok</p>
+          <p className={styles.hint}>Bir kitaba bağlı olmayan notlarınız burada görünür.</p>
         ) : (
           <ul className={styles.list} role="tree" aria-label="Sayfalar">
             {tree.freeRoots.map((n) => (

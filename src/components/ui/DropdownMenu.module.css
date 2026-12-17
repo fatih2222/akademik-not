@@ -1,14 +1,30 @@
+/* iPadOS / macOS context menu: translucent material, hairline separators, scale-in from the trigger. */
 .menu {
   position: fixed;
   z-index: var(--z-menu);
-  min-width: 200px;
+  min-width: 220px;
   max-width: min(320px, calc(100vw - 16px));
-  padding: var(--space-1);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: 5px;
   background: var(--material-bg-opaque);
-  border: 0.5px solid var(--hairline);
   border-radius: 14px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 8%), 0 16px 40px rgb(0 0 0 / 16%);
-  animation: pop var(--duration-fast) var(--ease-standard);
+  box-shadow:
+    0 0 0 0.5px var(--hairline),
+    0 6px 16px rgb(0 0 0 / 8%),
+    0 20px 48px rgb(0 0 0 / 18%);
+  transform-origin: top right;
+  animation: pop var(--duration) var(--ease-spring);
+  overscroll-behavior: contain;
+}
+.alignStart {
+  transform-origin: top left;
+}
+.up.alignEnd {
+  transform-origin: bottom right;
+}
+.up.alignStart {
+  transform-origin: bottom left;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .menu {
@@ -26,31 +42,45 @@
   padding: 0 var(--space-3);
   font: inherit;
   font-size: 0.9375rem;
+  line-height: 1.3;
   color: var(--color-text);
   text-align: left;
   background: transparent;
   border: 0;
   border-radius: 9px;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-fast) var(--ease-standard);
 }
-.item:hover,
-.item:focus-visible {
+.item:focus-visible,
+.item:active:not([aria-disabled='true']) {
   outline: none;
   background: var(--fill-hover);
 }
+@media (hover: hover) {
+  .item:hover:not([aria-disabled='true']) {
+    background: var(--fill-hover);
+  }
+  .danger:hover:not([aria-disabled='true']) {
+    background: var(--color-danger-soft);
+  }
+}
 .item[aria-disabled='true'] {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 .danger {
   color: var(--color-danger);
 }
-.danger:hover,
-.danger:focus-visible {
+.danger:focus-visible,
+.danger:active:not([aria-disabled='true']) {
   background: var(--color-danger-soft);
 }
 .icon {
   display: flex;
+  justify-content: center;
+  width: 20px;
+  flex-shrink: 0;
   color: var(--color-text-muted);
 }
 .danger .icon {
@@ -58,19 +88,29 @@
 }
 .text {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .hint {
   font-size: var(--font-size-xs);
   color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
 }
 .sep {
-  height: 1px;
-  margin: var(--space-1) var(--space-2);
+  height: 0.5px;
+  margin: 5px calc(5px * -1);
   background: var(--hairline);
+}
+@media (pointer: coarse) {
+  .item {
+    min-height: 44px;
+  }
 }
 @keyframes pop {
   from {
     opacity: 0;
-    transform: scale(0.97);
+    transform: scale(0.92);
   }
 }

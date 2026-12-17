@@ -12,7 +12,7 @@
   color: var(--color-text-tertiary, var(--color-text-secondary));
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -22,10 +22,15 @@
   transition: opacity var(--duration-fast, 120ms) var(--ease-standard, ease);
 }
 
-.handle:hover,
 .handle[aria-expanded='true'] {
   color: var(--color-text);
   background: var(--fill-hover);
+}
+@media (hover: hover) {
+  .handle:hover {
+    color: var(--color-text);
+    background: var(--fill-hover);
+  }
 }
 
 .handle:active {
@@ -33,7 +38,7 @@
 }
 
 .handle:focus-visible {
-  outline: 2px solid var(--color-accent, currentColor);
+  outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 
@@ -43,7 +48,7 @@
   right: 0;
   height: 3px;
   margin-top: -1.5px;
-  background: var(--color-accent, #2f6fed);
+  background: var(--color-primary);
   border-radius: 2px;
   pointer-events: none;
   z-index: 3;

@@ -1,18 +1,28 @@
+/* macOS-like help tag: small material label. Mouse/keyboard only. */
 .tip {
   position: fixed;
   z-index: var(--z-tooltip);
   max-width: 260px;
-  padding: var(--space-1) var(--space-2);
+  padding: 5px 9px;
   font-size: var(--font-size-xs);
   font-weight: 500;
-  line-height: 1.4;
-  color: var(--color-bg);
-  background: var(--color-text);
+  line-height: 1.35;
+  color: var(--color-text);
+  background: var(--material-bg-opaque);
   border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
+  box-shadow:
+    0 0 0 0.5px var(--hairline),
+    0 4px 12px rgb(0 0 0 / 12%);
   pointer-events: none;
   transform: translateX(-50%);
-  animation: fade var(--duration-fast) var(--ease);
+  animation: fade var(--duration-fast) var(--ease-standard);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .tip {
+    background: var(--material-bg);
+    backdrop-filter: var(--material-blur);
+    -webkit-backdrop-filter: var(--material-blur);
+  }
 }
 .tip[data-side='top'] {
   transform: translate(-50%, -100%);

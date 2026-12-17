@@ -10,7 +10,7 @@
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  background: var(--color-surface-sunken);
+  background: var(--color-bg);
   color: var(--color-text);
   outline: none;
 }
@@ -289,7 +289,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .enterNext,
-  .enterPrev {
+  .enterPrev,
+  .viewMenu,
+  .selBar,
+  .sheet,
+  .sheetBackdrop {
     animation: none;
   }
 }
@@ -310,7 +314,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-width: min-content;
   padding: 16px 16px var(--space-7); /* SCROLL_PAD in PdfViewer.tsx */
   /* One finger scrolls, long-press selects text; pinch is handled in JS. */
@@ -495,7 +499,7 @@
   flex-direction: column;
   width: min(380px, 88%);
   padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
-  background: var(--color-surface);
+  background: var(--color-sidebar);
   border-right: 0.5px solid var(--hairline);
   box-shadow: var(--shadow-lg);
   animation: sheetIn 280ms var(--ease-spring);
@@ -545,9 +549,10 @@
   color: var(--color-text);
   background: var(--material-bg-opaque);
   border: 0.5px solid var(--hairline);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-full);
   box-shadow: var(--shadow-lg);
   transform: translateX(-50%);
+  animation: popIn var(--duration) var(--ease-spring);
   -webkit-user-select: none;
   user-select: none;
 }
@@ -569,7 +574,8 @@
   touch-action: manipulation;
 }
 .selPrimary {
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
   color: var(--color-on-primary);
   background: var(--color-primary);
 }
@@ -578,6 +584,7 @@
 }
 .selBtn {
   padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
   color: var(--color-text);
   background: transparent;
 }
@@ -665,7 +672,7 @@
   color: var(--color-text);
   background: var(--material-bg-opaque);
   border: 0.5px solid var(--hairline);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   transform: translateX(-50%);
   -webkit-user-select: none;
@@ -683,7 +690,7 @@
   color: var(--color-text);
   background: transparent;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-full);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -691,10 +698,13 @@
 .inkColor:hover:not(:disabled) {
   background: var(--fill-hover);
 }
-.inkTool[aria-pressed='true'],
+.inkTool[aria-pressed='true'] {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
 .inkColor[aria-pressed='true'] {
   background: var(--fill-subtle);
-  box-shadow: inset 0 0 0 1.5px var(--color-primary);
+  box-shadow: inset 0 0 0 2px var(--color-primary);
 }
 .inkColor:disabled {
   opacity: 0.35;

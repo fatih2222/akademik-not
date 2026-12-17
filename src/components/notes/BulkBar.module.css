@@ -12,10 +12,17 @@
   max-width: 880px;
   margin: 0 auto;
   padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
+  background: var(--material-bg-opaque);
+  border: 0.5px solid var(--hairline);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .bar {
+    background: var(--material-bg);
+    backdrop-filter: var(--material-blur);
+    -webkit-backdrop-filter: var(--material-blur);
+  }
 }
 @media (min-width: 1024px) {
   .bar {
@@ -38,8 +45,8 @@
   border: 0;
   cursor: pointer;
 }
-.link:hover {
-  text-decoration: underline;
+.link:active {
+  opacity: 0.6;
 }
 .actions {
   display: flex;

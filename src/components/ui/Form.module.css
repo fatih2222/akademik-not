@@ -5,6 +5,7 @@
   min-width: 0;
 }
 .label {
+  padding-inline: 2px;
   font-size: var(--font-size-sm);
   font-weight: 500;
   color: var(--color-text-muted);
@@ -15,6 +16,7 @@
 .hint,
 .error {
   margin: 0;
+  padding-inline: 2px;
   font-size: var(--font-size-sm);
   line-height: 1.4;
 }
@@ -44,6 +46,9 @@
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   box-shadow: none;
+  caret-color: var(--color-primary);
+  -webkit-appearance: none;
+  appearance: none;
   transition:
     background var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
@@ -52,22 +57,36 @@
 .control::placeholder {
   color: var(--color-text-subtle);
 }
-.control:hover:not(:disabled) {
-  background: var(--fill-hover);
+@media (hover: hover) {
+  .control:hover:not(:disabled, :focus) {
+    background: var(--fill-hover);
+  }
 }
+/* :focus (not only :focus-visible): a tapped text field must show where typing goes. */
+.control:focus,
 .control:focus-visible {
   outline: none;
   background: var(--color-surface);
   border-color: var(--color-primary);
   box-shadow: var(--focus-ring);
 }
+.select:focus:not(:focus-visible) {
+  background: var(--fill-input);
+  border-color: transparent;
+  box-shadow: none;
+}
 .control[aria-invalid='true'] {
   border-color: var(--color-danger);
 }
+.control[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-danger) 22%, transparent);
+}
 .control:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
-  background: var(--color-surface-alt);
+}
+input.control[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
 }
 .textarea {
   resize: vertical;

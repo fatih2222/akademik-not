@@ -5,11 +5,11 @@
   margin: 0;
   padding: var(--space-1) var(--space-2);
   background: var(--color-surface);
-  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
 }
 .tree > li + li {
-  border-top: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+  border-top: 0.5px solid var(--hairline);
 }
 .group {
   list-style: none;
@@ -25,7 +25,7 @@
   left: -12px;
   top: 0;
   bottom: 0;
-  border-left: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+  border-left: 1px solid var(--hairline);
 }
 .group > li:last-child::before {
   bottom: auto;
@@ -48,10 +48,12 @@
   left: -12px;
   top: 50%;
   width: 10px;
-  border-top: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
+  border-top: 1px solid var(--hairline);
 }
-.row:hover {
-  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+@media (hover: hover) {
+  .row:hover {
+    background: var(--fill-subtle);
+  }
 }
 .twist,
 .add {
@@ -68,13 +70,19 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-button.twist:hover,
-.add:hover {
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+@media (hover: hover) {
+  button.twist:hover,
+  .add:hover {
+    color: var(--color-text);
+    background: var(--fill-hover);
+  }
+}
+button.twist:active,
+.add:active {
+  background: var(--fill-hover);
 }
 .chev {
-  transition: transform var(--duration) var(--ease);
+  transition: transform var(--duration) var(--ease-spring);
 }
 .chevOpen {
   transform: rotate(90deg);
@@ -85,7 +93,11 @@ button.twist:hover,
 .add {
   opacity: 0;
 }
-.row:hover .add,
+@media (hover: hover) {
+  .row:hover .add {
+    opacity: 1;
+  }
+}
 .add:focus-visible {
   opacity: 1;
 }
@@ -113,11 +125,14 @@ button.twist:hover,
   cursor: pointer;
 }
 .body:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.body:active {
+  background: var(--fill-hover);
 }
 .selected {
-  background: color-mix(in srgb, var(--color-text) 9%, transparent);
+  background: var(--color-primary-soft);
 }
 .dot {
   flex-shrink: 0;
@@ -176,7 +191,7 @@ button.twist:hover,
   padding: 1px 8px;
   font-weight: 600;
   color: var(--color-text-muted);
-  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+  background: var(--fill-subtle);
   border-radius: var(--radius-full);
 }
 .source {
@@ -232,14 +247,14 @@ button.twist:hover,
   -webkit-touch-callout: none;
 }
 .dragging {
-  opacity: 0.45;
+  opacity: 0.35;
 }
 .dropInside {
-  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  box-shadow: inset 0 0 0 1.5px var(--color-primary);
+  background: var(--color-primary-soft);
+  box-shadow: inset 0 0 0 2px var(--color-primary);
 }
 .dropRoot {
-  box-shadow: 0 0 0 1.5px var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary);
 }
 @media (prefers-reduced-motion: reduce) {
   .row,

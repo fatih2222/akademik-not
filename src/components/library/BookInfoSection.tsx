@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { deleteReadingSession, formatDuration, sessionPages, updateSource, useSessionsForSource, type Source } from '../../data'
 import {
   CITATION_STYLES,
@@ -39,8 +39,9 @@ function ChaptersEditor({ source }: { source: Source }) {
   const chapters = source.chapters ?? []
   const save = (next: Chapter[]) => void updateSource(source.id, { chapters: next.length ? next : undefined })
   return (
-    <>
-      <h3 className={styles.cardTitle}>Bölümler</h3>
+    <section className={styles.group}>
+      <h2 className={styles.groupTitle}>Bölümler</h2>
+      <div className={styles.card}>
       {chapters.map((c, i) => (
         <div key={i} className={styles.btnRow}>
           <Input
@@ -72,7 +73,8 @@ function ChaptersEditor({ source }: { source: Source }) {
           Bölüm ekle
         </Button>
       </div>
-    </>
+      </div>
+    </section>
   )
 }
 
@@ -80,10 +82,11 @@ function ReadingHistory({ source }: { source: Source }) {
   const sessions = useSessionsForSource(source.id)
   const total = (sessions ?? []).reduce((a, s) => a + s.durationMs, 0)
   return (
-    <>
-      <h3 className={styles.cardTitle}>Okuma geçmişi</h3>
+    <section className={styles.group}>
+      <h2 className={styles.groupTitle}>Okuma geçmişi</h2>
+      <div className={styles.card}>
       {!sessions || sessions.length === 0 ? (
-        <p className={styles.citation}>Henüz okuma oturumu yok. Başlık bölümündeki “Okuma oturumu başlat” ile süre tutabilirsiniz.</p>
+        <p className={styles.emptyHint}>Henüz okuma oturumu yok. Başlık bölümündeki “Okuma oturumu başlat” ile süre tutabilirsiniz.</p>
       ) : (
         <>
           <p>
@@ -108,7 +111,8 @@ function ReadingHistory({ source }: { source: Source }) {
           </ul>
         </>
       )}
-    </>
+      </div>
+    </section>
   )
 }
 
@@ -116,29 +120,35 @@ function ReadingHistory({ source }: { source: Source }) {
 export function BookInfoSection({ source }: { source: Source }) {
   const toast = useToast()
   const [style, setStyle] = useCitationStyle()
-  const [opened, setOpened] = useState(false)
   const lang = citationLang(source)
-  const reference = useMemo(() => (opened ? formatCitation(source, style, { lang }) : null), [opened, source, style, lang])
+  const reference = useMemo(() => formatCitation(source, style, { lang }), [source, style, lang])
   const slug = slugify(source.title)
   const rows = FIELDS.map(([label, get]) => [label, get(source)] as const).filter(([, v]) => v !== undefined && v !== '')
 
   return (
-    <details className={styles.info} onToggle={(e) => setOpened(e.currentTarget.open)}>
-      <summary className={styles.infoSummary}>Kitap bilgileri</summary>
-      <div className={styles.infoBody}>
-        {rows.length > 0 && (
-          <dl className={styles.fields}>
-            {rows.map(([label, v]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+    <div className={styles.side}>
+      <section className={styles.group}>
+        <h2 className={styles.groupTitle}>Bilgiler</h2>
+        <div className={styles.card}>
+          {rows.length > 0 ? (
+            <dl className={styles.fields}>
+              {rows.map(([label, v]) => (
+                <div key={label} className={styles.fieldRow}>
+                  <dt>{label}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className={styles.emptyHint}>Henüz ayrıntı eklenmemiş. “Düzenle” ile yayınevi, yıl ve ISBN gibi bilgileri girebilirsiniz.</p>
+          )}
+        </div>
+      </section>
         <ReadingHistory source={source} />
         <ChaptersEditor key={(source.chapters ?? []).map((c) => c.title + c.startPage).join('|')} source={source} />
-        <h3 className={styles.cardTitle}>Kaynakça</h3>
+        <section className={styles.group}>
+        <h2 className={styles.groupTitle}>Kaynakça</h2>
+        <div className={styles.card}>
         <Field label="Atıf biçimi">
           <Select value={style} onChange={(e) => setStyle(e.target.value as CitationStyle)}>
             {CITATION_STYLES.map((st) => (
@@ -179,7 +189,8 @@ export function BookInfoSection({ source }: { source: Source }) {
             ]}
           />
         </div>
-      </div>
-    </details>
+        </div>
+        </section>
+    </div>
   )
 }

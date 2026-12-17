@@ -5,30 +5,45 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   min-width: 0;
 }
+/* Back-link style like iOS: tinted, no underline. */
 .link {
-  color: var(--color-text-muted);
+  color: var(--color-primary);
+  font-weight: 500;
   text-decoration: none;
   padding: var(--space-1) 0;
+  border-radius: var(--radius-sm);
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }
-.link:hover {
-  color: var(--color-primary);
-  text-decoration: underline;
+.link:active {
+  opacity: 0.5;
+}
+@media (hover: hover) {
+  .link:hover {
+    opacity: 0.75;
+  }
 }
 .current {
-  color: var(--color-text);
+  color: var(--color-text-muted);
   font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sep {
   display: flex;
   color: var(--color-text-subtle);
+  opacity: 0.7;
 }
 @media (pointer: coarse) {
   .link {

@@ -1,13 +1,167 @@
-.cardTitle {
-  margin: 0 0 var(--space-3);
-  font-size: 1.1875rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
 .side {
   display: flex;
   flex-direction: column;
+  gap: var(--space-5);
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.groupTitle {
+  margin: 0;
+  padding-inline: var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+}
+.card p {
+  margin: 0;
+}
+.emptyHint {
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+/* Grouped inset list: label left, value right, hairline separators. */
+.fields {
+  margin: calc(var(--space-4) * -1) calc(var(--space-4) * -1);
+  padding: 0;
+  font-size: var(--font-size-sm);
+}
+.fieldRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--space-4);
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
+}
+.fieldRow + .fieldRow {
+  border-top: 0.5px solid var(--hairline);
+}
+.fieldRow dt {
+  flex: none;
+  color: var(--color-text-muted);
+}
+.fieldRow dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+/* Hero (Apple Books book page) */
+.hero {
+  display: flex;
+  gap: var(--space-6);
+  align-items: flex-start;
+  margin: var(--space-4) 0 var(--space-6);
+  padding: var(--space-6);
+  background:
+    radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, var(--color-primary) 7%, transparent), transparent 70%),
+    var(--color-surface);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--card-shadow);
+}
+.heroCover {
+  flex: none;
+  border-radius: 6px;
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 14%),
+    0 18px 36px -12px rgb(0 0 0 / 38%);
+}
+.heroBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.heroTitle {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: var(--letter-spacing-tight);
+  overflow-wrap: anywhere;
+}
+.heroSubtitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  color: var(--color-text-muted);
+}
+.heroAuthor {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 500;
+  color: var(--color-primary);
+}
+.heroImprint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.heroProgress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 360px;
+  margin-top: var(--space-3);
+}
+.heroProgressText {
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+.heroStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+@media (width <= 640px) {
+  .hero {
+    flex-direction: column;
+    align-items: center;
+    padding: var(--space-5) var(--space-4);
+    text-align: center;
+  }
+  .heroCover > span > div,
+  .heroCover > div {
+    --cover-w: 160px !important;
+  }
+  .heroBody {
+    align-items: center;
+  }
+  .heroProgress {
+    max-width: none;
+  }
+  .heroStatus,
+  .heroActions {
+    justify-content: center;
+  }
 }
 .progressBody {
   display: flex;
@@ -37,13 +191,12 @@
   font-weight: 600;
 }
 .citation {
-  margin: var(--space-3) 0;
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   font-family: var(--font-serif);
   line-height: 1.55;
-  background: var(--color-surface-alt);
-  border-inline-start: 2px solid var(--color-accent);
-  border-radius: 10px;
+  background: var(--fill-subtle);
+  border-inline-start: 3px solid var(--color-primary);
+  border-radius: var(--radius-md);
   overflow-wrap: anywhere;
 }
 .btnRow {
@@ -101,28 +254,11 @@
   margin-bottom: var(--space-4);
   padding: var(--space-3) var(--space-4);
   background: var(--color-danger-soft);
-  border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 .bannerText {
   margin: 0;
   font-weight: 600;
-}
-.headMeta {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  align-items: flex-start;
-}
-.headLine {
-  margin: 0;
-  color: var(--color-text-muted);
-}
-.badgeRow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 .indexNote {
   margin: 0 0 var(--space-4);
@@ -140,39 +276,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
-}
-.info {
-  margin-top: var(--space-6);
-  border: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-  border-radius: 14px;
-  box-shadow: var(--shadow-xs);
-  background: var(--color-surface);
-}
-.infoSummary {
-  min-height: var(--touch-target);
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-4);
-  font-weight: 600;
-  cursor: pointer;
-}
-.infoBody {
-  padding: 0 var(--space-4) var(--space-4);
-}
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--space-3);
-  margin: 0 0 var(--space-4);
-  font-size: var(--font-size-sm);
-}
-.fields dt {
-  color: var(--color-text-muted);
-}
-.fields dd {
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
 .ratingDialog {
   display: flex;
@@ -195,18 +298,11 @@
   font-size: var(--font-size-sm);
 }
 
-/* Generated covers (no image) should not dominate on narrow screens. */
-@media (width <= 640px) {
-  .plainCover > span > div {
-    --cover-w: 64px !important;
-  }
-}
-
-/* Landscape tablet: info column on the left, notes on the right (Apple Books style). */
+/* Landscape tablet: notes on the left, info column on the right. */
 .detailGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
 .detailNotes,
 .detailInfo {
@@ -214,15 +310,7 @@
 }
 @container main (min-width: 740px) {
   .detailGrid {
-    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
     align-items: start;
-  }
-  .detailInfo {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .detailNotes {
-    grid-column: 2;
-    grid-row: 1;
   }
 }
