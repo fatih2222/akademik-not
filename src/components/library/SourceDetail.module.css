@@ -97,6 +97,10 @@
   line-height: 1.12;
   letter-spacing: var(--letter-spacing-tight);
   overflow-wrap: anywhere;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
 }
 .heroSubtitle {
   margin: 0;

@@ -141,7 +141,7 @@ export function SourceDetailPage() {
         </div>
         <div className={styles.heroBody}>
           <Badge tone="accent">{SOURCE_TYPE_LABELS[s.type]}</Badge>
-          <h1 className={styles.heroTitle}>{s.title}</h1>
+          <h1 className={styles.heroTitle} title={s.title}>{s.title}</h1>
           {s.subtitle && <p className={styles.heroSubtitle}>{s.subtitle}</p>}
           {byline && <p className={styles.heroAuthor}>{byline}</p>}
           {imprint && <p className={styles.heroImprint}>{imprint}</p>}
