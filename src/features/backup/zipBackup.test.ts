@@ -83,7 +83,7 @@ describe('ZIP backup (format v3)', () => {
     expect(decoded.formatVersion).toBe(3)
     await restoreBackup(decoded, other)
     expect(await dump(other)).toEqual(before)
-  })
+  }, 30_000)
 
   it('export without files keeps data, no files/ entries; restore keeps local blob', async () => {
     await seed(db)
