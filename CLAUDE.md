@@ -12,7 +12,9 @@ UI text Turkish; code, identifiers and comments English. Talk to the user in Tur
 - `npx playwright test` — tablet smoke tests against the production build (needs `npm run build` first)
 - The five above must pass before handing work back. CI runs them on every push to `main` and only then deploys.
 - `npm run shots` saves every main screen (light + dark, 1200×640) to `shots/`; `npm run review` has Gemini critique
-  them into `shots/review.md` (read-only). `scripts\agy.cmd <model> <plan|auto>` hands `.agy/task.md` to an
+  them into `shots/review.md` (read-only). `npm run flows` records 6 app flows (1200×640) to `shots/videos/*.webm`;
+  `npm run review-video` has Gemini 4 Neon watch them into `shots/video-review.md` (~1% weekly Gemini quota per run;
+  verify its claims, about half were recording artifacts or misreads). `scripts\agy.cmd <model> <plan|auto>` hands `.agy/task.md` to an
   Antigravity worker, which writes `.agy/report.md`. Run both in the user's own shell (run_in_terminal):
   `agy` and its Google sign-in are not visible to this app's Bash.
 

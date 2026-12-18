@@ -19,6 +19,8 @@ const DEV = process.env.PW_DEV === '1'
 const SIZES = /sizes\.spec\.ts/
 // Screenshot tour for visual review (npm run shots), never part of the test run.
 const SHOTS = /shots\.spec\.ts/
+// Video tour for video review (npm run flows), never part of the test run.
+const FLOWS = /flows\.spec\.ts/
 const DEV_ONLY = /hunt-(library2?|notes|print|compose|subpage|ocr)\.spec\.ts/
 const BASE = `http://localhost:${PORT}${DEV ? '/' : '/akademik-not/'}`
 
@@ -29,7 +31,7 @@ export default defineConfig({
   use: { baseURL: BASE },
   projects: [
     // Default: Galaxy Tab S4 runs every spec except the MagicPad-specific one.
-    { name: 'tablet', use: { ...devices['Galaxy Tab S4'] }, testIgnore: DEV ? [/magicpad\.spec\.ts/, SIZES, SHOTS] : [/magicpad\.spec\.ts/, SIZES, SHOTS, DEV_ONLY] },
+    { name: 'tablet', use: { ...devices['Galaxy Tab S4'] }, testIgnore: DEV ? [/magicpad\.spec\.ts/, SIZES, SHOTS, FLOWS] : [/magicpad\.spec\.ts/, SIZES, SHOTS, FLOWS, DEV_ONLY] },
     // Honor MagicPad 2 (CSS viewport 1200x768 / 768x1200 at DPR 2.5).
     { name: 'magicpad-landscape', use: magicpad(1200, 768), testMatch: /(smoke|magicpad|hunt-.*)\.spec\.ts/, testIgnore: DEV ? [] : [DEV_ONLY] },
     { name: 'magicpad-portrait', use: magicpad(768, 1200), testMatch: /(smoke|magicpad|hunt-.*)\.spec\.ts/, testIgnore: DEV ? [] : [DEV_ONLY] },
@@ -40,6 +42,8 @@ export default defineConfig({
     // The installed app on the user's MagicPad 2 (Tanılama: 800x491, DPR 3.75).
     // Only with SHOTS=1 (npm run shots), so plain test runs never pick it up.
     ...(process.env.SHOTS === '1' ? [{ name: 'shots', use: { ...magicpad(1200, 640), deviceScaleFactor: 1 }, testMatch: SHOTS }] : []),
+    // Only with FLOWS=1 (npm run flows): records every flow at 1200x640.
+    ...(process.env.FLOWS === '1' ? [{ name: 'flows', use: { ...magicpad(1200, 640), deviceScaleFactor: 1, video: { mode: 'on' as const, size: { width: 1200, height: 640 } } }, testMatch: FLOWS }] : []),
     { name: 'size-800x491', use: { ...magicpad(800, 491), deviceScaleFactor: 3.75 }, testMatch: SIZES },
   ],
   webServer: {
