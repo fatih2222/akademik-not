@@ -25,15 +25,24 @@ docx (export, lazy), vite-plugin-pwa, Playwright.
 Two separate budgets: the user's **Claude plan** (tight, protect it) and their **Google AI Pro** via Antigravity
 (`agy usage` shows it; a Gemini pool and a separate Claude pool, each with 5-hour and weekly limits).
 Main session = Opus 5.5 orchestrator: plans, writes `.agy/task.md`, reviews `git diff`, runs ALL checks
-(incl. CI's dev-only Playwright set), commits. Measured 2026-12-18 on one small CSS task, weekly quota per run:
-Gemini 4 Hydrogen 0.11% (41 s), Claude Sonnet 5.5 1.85% (22 s), Gemini 4 Neon 1.94% (75 s), Claude Opus 5.5 6.2%.
-All four solved it equally; all four also broke one rule a test caught, so workers' output is never final.
+(incl. CI's dev-only Playwright set), commits. Measured 2026-12-18 (`scripts\agy-bench.cmd`), weekly quota per run:
+| model | small CSS task | complex task (Markdown parser, ~600-1000 lines) | complex: 5-hour quota |
+|---|---|---|---|
+| Gemini 4 Hydrogen | 0.11% | 0.31%, 2.5 min | 0.6% |
+| Gemini 4 Neon | 1.94% | 0.62%, 4 min | 3.2% |
+| Claude Sonnet 5.5 | 1.85% | 10.05%, 4 min | 20% |
+| Claude Opus 5.5 (low) | 6.2% | 14.7%, 4 min | 29% |
+On both tasks every model was equally correct (complex: all passed 39/39 hidden acceptance tests incl. round
+trips, clean typecheck/lint, same speed); Claude's code was more compact. Quality came from a precise spec, not
+from the model. Workers' output is still never final: on the CSS task all four broke a rule a test caught.
 1. Small fix / debugging / anything about 10 tool calls settle: do it here. A worker costs the main session
    about 5 calls itself (task, run, wait, read report + diff, checks), each re-sending this whole context, so it
    only pays off when the work would take clearly more than that here (exploring several files, iterating).
-2. Implementation with a precise task and file list: `scripts\agy.cmd gemini-4-hydrogen-medium auto` first
-   (cheapest by far). Escalate to `claude-sonnet-5-5-medium` (other pool) when Hydrogen fails or the task is
-   subtle (editor, data, PDF logic). One worker at a time per set of files.
+2. Implementation: write `.agy/task.md` as a precise spec (exact files, names, rules, edge cases), keep
+   acceptance tests of your own outside the repo, then `scripts\agy.cmd gemini-4-hydrogen-medium auto`.
+   If it fails, `gemini-4-neon-medium` (same cheap pool). Claude Sonnet 5.5 via agy only when both fail or
+   the Gemini pool is out: a complex task costs ~20% of its 5-hour window. Opus via agy only when asked.
+   One worker at a time per set of files.
 3. Visual review: `npm run review` (Gemini 4 Neon). Bulk reading, logs, codebase questions:
    `gemini-4-hydrogen-low` in `plan` mode. Second-opinion code review: `gemini-4-neon-medium` (`plan`).
 4. Claude Code subagents (Claude plan) only when the work needs this app's tools (browser pane, terminal,
