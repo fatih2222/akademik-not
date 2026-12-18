@@ -23,18 +23,22 @@ docx (export, lazy), vite-plugin-pwa, Playwright.
 
 ## Model routing (price/performance)
 Two separate budgets: the user's **Claude plan** (tight, protect it) and their **Google AI Pro** via Antigravity
-(`agy`; separate pools for Gemini and for Claude models, cheap in practice). Main session = Opus 5.5 orchestrator:
-plans, briefs, verifies diffs and tests, commits. Route work to the cheapest tier that does it well:
+(`agy usage` shows it; a Gemini pool and a separate Claude pool, each with 5-hour and weekly limits).
+Main session = Opus 5.5 orchestrator: plans, writes `.agy/task.md`, reviews `git diff`, runs ALL checks
+(incl. CI's dev-only Playwright set), commits. Measured 2026-12-18 on one small CSS task, weekly quota per run:
+Gemini 4 Hydrogen 0.11% (41 s), Claude Sonnet 5.5 1.85% (22 s), Gemini 4 Neon 1.94% (75 s), Claude Opus 5.5 6.2%.
+All four solved it equally; all four also broke one rule a test caught, so workers' output is never final.
 1. Small fix / debugging / anything a few tool calls settle: do it here, no worker.
-2. Well-specified implementation with clear file ownership: agy worker `claude-sonnet-5-5-medium` (`auto`),
-   on Google quota. One worker at a time per set of files; then review `git diff` and run the checks here.
-3. Visual review of screenshots: `npm run review` (Gemini 4 Neon). Bulk reading, logs, docs, codebase
-   questions: agy `gemini-4-hydrogen-low` (`plan`). Second-opinion code review: `gemini-4-neon-medium` (`plan`).
+2. Implementation with a precise task and file list: `scripts\agy.cmd gemini-4-hydrogen-medium auto` first
+   (cheapest by far). Escalate to `claude-sonnet-5-5-medium` (other pool) when Hydrogen fails or the task is
+   subtle (editor, data, PDF logic). One worker at a time per set of files.
+3. Visual review: `npm run review` (Gemini 4 Neon). Bulk reading, logs, codebase questions:
+   `gemini-4-hydrogen-low` in `plan` mode. Second-opinion code review: `gemini-4-neon-medium` (`plan`).
 4. Claude Code subagents (Claude plan) only when the work needs this app's tools (browser pane, terminal,
-   Playwright loop) or Google quota is out: Haiku 5.5 for search/mechanical, Sonnet 5.5 for normal work.
-   Opus/Fable subagents only when the user asks.
-Never let an agy worker commit, push or touch configs (`AGENTS.md` says so). Prefer fresh sessions per task:
-a long main context is the biggest cost on the Claude plan.
+   Playwright loop) or Google quota is out: Haiku 5.5 search/mechanical, Sonnet 5.5 normal work.
+   Opus 5.5 via agy or Opus/Fable subagents only when the user asks.
+Workers never commit, push or touch configs (`AGENTS.md`). `scripts\agy-bench.cmd <model>` re-measures a
+model on `.agy/bench/task.md`. Prefer fresh sessions per task: a long main context is the biggest Claude cost.
 
 ## Working agreements
 - Ask "GitHub'a yükleyeyim mi?" before every push; push only after the user says yes. After deploy,

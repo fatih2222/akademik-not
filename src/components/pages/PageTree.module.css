@@ -4,9 +4,10 @@
   margin-bottom: var(--space-4);
 }
 .head {
-  display: flex;
+  --head-action: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--head-action);
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-1);
   padding: 0 0 0 var(--space-3);
   min-height: 36px;
@@ -33,8 +34,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   color: var(--color-text-subtle);
   background: none;
@@ -204,17 +205,23 @@ button.twist:active {
   color: var(--color-text-subtle);
   font-variant-numeric: tabular-nums;
 }
-/* The "+" appears on hover with a mouse; always visible (quietly) on touch screens. */
+/* Always visible (quietly) for touch; full opacity when row is selected, focused, or hovered. */
 .add {
+  opacity: 0.6;
+}
+.row:has(.active) .add,
+.row:focus-within .add,
+.add:focus-visible {
+  opacity: 1;
+}
+/* The "⋯" row menu is a mouse affordance: hidden until the row is hovered or focused. */
+.more {
   opacity: 0;
 }
 @media (hover: hover) {
   .row:hover .add {
     opacity: 1;
   }
-}
-.add:focus-visible {
-  opacity: 1;
 }
 /* Touch-only devices use the long-press menu; a tablet with a trackpad or mouse attached keeps it. */
 @media (any-hover: none) {
@@ -226,12 +233,6 @@ button.twist:active {
   .root {
     --tree-row: var(--touch-target);
   }
-  .add {
-    opacity: 0.3;
-  }
-  .row:has(.active) .add {
-    opacity: 0.85;
-  }
   .headAdd,
   .add,
   .twist {
@@ -239,6 +240,7 @@ button.twist:active {
     height: var(--touch-target);
   }
   .head {
+    --head-action: 36px;
     min-height: var(--touch-target);
   }
 }
