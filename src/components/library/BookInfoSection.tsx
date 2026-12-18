@@ -16,12 +16,32 @@ import { useCitationStyle } from './useCitationStyle'
 import { sortChapters } from './chapters'
 import styles from './SourceDetail.module.css'
 
+const LANGUAGE_NAMES: Record<string, string> = {
+  tr: 'Türkçe',
+  en: 'İngilizce',
+  de: 'Almanca',
+  fr: 'Fransızca',
+  ar: 'Arapça',
+  fa: 'Farsça',
+  ota: 'Osmanlıca',
+  la: 'Latince',
+  it: 'İtalyanca',
+  es: 'İspanyolca',
+  ru: 'Rusça',
+}
+
+/** Turkish language name for a known code; unknown codes are shown as they are. */
+function languageLabel(code: string | undefined): string | undefined {
+  if (!code) return code
+  return LANGUAGE_NAMES[code.trim().toLowerCase()] ?? code
+}
+
 const FIELDS: [string, (s: Source) => string | number | undefined][] = [
   ['Yayınevi', (s) => s.publisher],
   ['Yıl', (s) => s.year],
   ['Baskı', (s) => s.edition],
   ['Şehir', (s) => s.city],
-  ['Dil', (s) => s.language],
+  ['Dil', (s) => languageLabel(s.language)],
   ['ISBN', (s) => s.isbn],
   ['Çevirmen', (s) => s.translators?.join(', ')],
   ['Editör', (s) => s.editors?.join(', ')],
