@@ -11,7 +11,8 @@
     "test": "vitest run",
     "typecheck": "tsc -b",
     "test:e2e": "playwright test",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "review": "scripts\\review.cmd"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

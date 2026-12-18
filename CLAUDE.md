@@ -10,6 +10,9 @@ UI text Turkish; code, identifiers and comments English. Talk to the user in Tur
 ## Commands
 - `npm run dev` · `npm run typecheck` · `npm run lint` · `npm test` (Vitest) · `npm run build`
 - `npx playwright test` — tablet smoke tests against the production build (needs `npm run build` first)
+- `npm run shots` saves every main screen (light + dark, 1200×640) to `shots/`; `npm run review` then has Gemini
+  (Antigravity CLI `agy`, user's Google AI Pro) critique them into `shots/review.md`, read-only. Run `review` in the
+  user's own shell (run_in_terminal): `agy` and its sign-in are not visible to this app's Bash.
 - All five must pass before handing work back. CI runs them on every push to `main` and only then deploys.
 
 ## Stack
