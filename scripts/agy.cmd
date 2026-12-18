@@ -10,5 +10,5 @@ if not exist .agy\task.md (
   exit /b 1
 )
 if exist .agy\report.md del .agy\report.md
-agy -p "Read .agy/task.md (UTF-8) and carry it out in this workspace, following AGENTS.md. When done, write your report to .agy/report.md. Never commit or push." --model %1 --mode %2 > .agy\log.txt 2>&1
+agy -p "Read .agy/task.md (UTF-8) and carry it out in this workspace, following AGENTS.md. When done, write your report to .agy/report.md. Never commit or push." --model %1 --mode %2 --settings scripts\agy-worker-settings.json > .agy\log.txt 2>&1
 echo exit=%errorlevel%

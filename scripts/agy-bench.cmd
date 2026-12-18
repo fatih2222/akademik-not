@@ -5,7 +5,7 @@ cd /d "%~dp0.."
 set OUT=.agy\bench\%1
 agy usage --json > %OUT%-before.json
 echo start=%time% > %OUT%-time.txt
-agy -p "Read .agy/bench/task.md (UTF-8) and carry it out in this workspace, following AGENTS.md. Your final message is your report: files changed, what you did not do. Never commit or push." --model %1 --mode auto --output-format json > %OUT%-run.json 2> %OUT%-err.txt
+agy -p "Read .agy/bench/task.md (UTF-8) and carry it out in this workspace, following AGENTS.md. Your final message is your report: files changed, what you did not do. Never commit or push." --model %1 --mode auto --settings scripts\agy-worker-settings.json --output-format json > %OUT%-run.json 2> %OUT%-err.txt
 echo end=%time% >> %OUT%-time.txt
 agy usage --json > %OUT%-after.json
 git diff > %OUT%.diff

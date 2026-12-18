@@ -37,7 +37,9 @@ All four solved it equally; all four also broke one rule a test caught, so worke
 4. Claude Code subagents (Claude plan) only when the work needs this app's tools (browser pane, terminal,
    Playwright loop) or Google quota is out: Haiku 5.5 search/mechanical, Sonnet 5.5 normal work.
    Opus 5.5 via agy or Opus/Fable subagents only when the user asks.
-Workers never commit, push or touch configs (`AGENTS.md`). `scripts\agy-bench.cmd <model>` re-measures a
+Workers run `npm.cmd run typecheck` / `run lint` / `test` themselves (`scripts/agy-worker-settings.json`: only those
+three allowed; git, gh, npx and package installs denied; tested 2026-12-18). Playwright and the final check stay
+here. Workers never commit, push or touch configs (`AGENTS.md`). `scripts\agy-bench.cmd <model>` re-measures a
 model on `.agy/bench/task.md`. Prefer fresh sessions per task: a long main context is the biggest Claude cost.
 
 ## Working agreements

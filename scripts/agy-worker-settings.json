@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "command(npm.cmd run typecheck)",
+      "command(npm.cmd run lint)",
+      "command(npm.cmd test)"
+    ],
+    "deny": [
+      "command(regex:git( .*)?)",
+      "command(regex:git\\.exe( .*)?)",
+      "command(regex:gh( .*)?)",
+      "command(regex:npm(\\.cmd)? (install|i|add|ci|uninstall|remove|rm|update|up|publish|exec|x|link)( .*)?)",
+      "command(regex:npx(\\.cmd)?( .*)?)"
+    ]
+  }
+}
