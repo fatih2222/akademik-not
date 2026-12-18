@@ -28,7 +28,9 @@ Main session = Opus 5.5 orchestrator: plans, writes `.agy/task.md`, reviews `git
 (incl. CI's dev-only Playwright set), commits. Measured 2026-12-18 on one small CSS task, weekly quota per run:
 Gemini 4 Hydrogen 0.11% (41 s), Claude Sonnet 5.5 1.85% (22 s), Gemini 4 Neon 1.94% (75 s), Claude Opus 5.5 6.2%.
 All four solved it equally; all four also broke one rule a test caught, so workers' output is never final.
-1. Small fix / debugging / anything a few tool calls settle: do it here, no worker.
+1. Small fix / debugging / anything about 10 tool calls settle: do it here. A worker costs the main session
+   about 5 calls itself (task, run, wait, read report + diff, checks), each re-sending this whole context, so it
+   only pays off when the work would take clearly more than that here (exploring several files, iterating).
 2. Implementation with a precise task and file list: `scripts\agy.cmd gemini-4-hydrogen-medium auto` first
    (cheapest by far). Escalate to `claude-sonnet-5-5-medium` (other pool) when Hydrogen fails or the task is
    subtle (editor, data, PDF logic). One worker at a time per set of files.
