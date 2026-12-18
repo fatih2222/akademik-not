@@ -639,3 +639,9 @@
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
+
+/* Dark theme: keep the floating capsule readable (visible edge + deeper shadow). */
+:global([data-theme='dark']) .toolbar {
+  border: 0.5px solid rgb(255 255 255 / 14%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 28px rgb(0 0 0 / 50%);
+}

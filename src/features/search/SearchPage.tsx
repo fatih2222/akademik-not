@@ -21,6 +21,7 @@ import {
   Skeleton,
   usePrompt,
   useToast,
+  type BadgeTone,
   type SegmentedOption,
 } from '../../components/ui'
 import { groupPdfHits, type PdfGroup } from './group'
@@ -41,6 +42,7 @@ const TAB_LABELS: Record<Tab, string> = {
   source: 'Kaynaklar',
   pdf: 'PDF içi',
 }
+const KIND_TONES: Record<NoteKind, BadgeTone> = { quote: 'accent', thought: 'info', summary: 'success', free: 'neutral' }
 const TYPES: HitType[] = ['note', 'source', 'pdf']
 const GROUP_PREVIEW = 8
 const PAGE_SIZE = 50
@@ -106,7 +108,7 @@ function NoteOrSourceRow({
         <div className={styles.rowBody}>
           <div className={styles.head}>
             {hit.type === 'note' ? (
-              <Badge tone="primary" size="sm">
+              <Badge tone={KIND_TONES[hit.kind ?? 'free']} size="sm">
                 {NOTE_KIND_LABELS[hit.kind ?? 'free']}
               </Badge>
             ) : (

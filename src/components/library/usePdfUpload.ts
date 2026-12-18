@@ -60,17 +60,17 @@ export function usePdfUpload({ onSingleAdded }: Options = {}) {
             const title = await readPdfTitle(file).catch(() => '')
             if (title && title !== source.title) await updateSource(source.id, { title }).catch(() => undefined)
             const label = title || source.title
-            toast.info(`“${label}” için metin dizinleniyor…`, { duration: 2500 })
+            toast.info(`“${label}” için metin dizinleniyor…`, { duration: 2500, key: `pdf-index-${pdfFile.id}` })
             // The pdf feature serializes jobs and never rejects; inspect the result afterwards.
             void indexPdfText(pdfFile.id)
               .then(() => getPdfIndexStatus(pdfFile.id))
               .then((st) => {
                 if (st.scannedLikely) {
-                  toast.info(`“${label}” taranmış görünüyor; metin araması yapılamaz.`, { duration: 8000 })
+                  toast.info(`“${label}” taranmış görünüyor; metin araması yapılamaz.`, { duration: 8000, key: `pdf-index-${pdfFile.id}` })
                 } else if (st.pageCount > 0 && st.indexedPages < st.pageCount) {
-                  toast.error(`“${label}” tam dizinlenemedi (${st.indexedPages}/${st.pageCount}). Kaynak sayfasından sürdürebilirsiniz.`)
+                  toast.error(`“${label}” tam dizinlenemedi (${st.indexedPages}/${st.pageCount}). Kaynak sayfasından sürdürebilirsiniz.`, { key: `pdf-index-${pdfFile.id}` })
                 } else {
-                  toast.success(`“${label}” metin aramasına hazır.`)
+                  toast.success(`“${label}” metin aramasına hazır.`, { key: `pdf-index-${pdfFile.id}` })
                 }
               })
               .catch(() => undefined)

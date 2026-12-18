@@ -359,8 +359,8 @@
   margin-top: -9px;
   border: 0;
   border-radius: 50%;
-  background: var(--material-bg-opaque);
-  box-shadow: 0 0 0 0.5px var(--hairline), var(--shadow-md);
+  background: var(--color-on-primary);
+  box-shadow: 0 0 0 0.5px var(--hairline), 0 1px 4px rgba(0, 0, 0, 0.35);
   -webkit-appearance: none;
   appearance: none;
   transition: transform var(--duration-fast) var(--ease-spring);
@@ -386,8 +386,8 @@
   height: 22px;
   border: 0;
   border-radius: 50%;
-  background: var(--material-bg-opaque);
-  box-shadow: 0 0 0 0.5px var(--hairline), var(--shadow-md);
+  background: var(--color-on-primary);
+  box-shadow: 0 0 0 0.5px var(--hairline), 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 .scrubBubble {
   position: absolute;

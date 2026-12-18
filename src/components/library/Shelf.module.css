@@ -59,7 +59,8 @@
   font-family: var(--font-heading);
   font-size: var(--font-size-sm);
   font-weight: 600;
-  line-height: var(--line-height-tight);
+  line-height: 1.25;
+  min-height: 2.5em;
   color: var(--color-text);
   text-decoration: none;
   display: -webkit-box;

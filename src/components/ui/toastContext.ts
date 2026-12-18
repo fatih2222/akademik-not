@@ -5,6 +5,8 @@ export interface ToastOptions {
   action?: { label: string; onClick: () => void }
   /** ms before auto-dismiss (default 3000; errors 5000; 6000 with an action; 0 = sticky). Non-sticky toasts also leave when the route changes.. */
   duration?: number
+  /** A later toast with the same key replaces the earlier one in place instead of stacking. */
+  key?: string
 }
 
 export interface ToastApi {

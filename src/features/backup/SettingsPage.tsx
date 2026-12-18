@@ -10,7 +10,6 @@ import {
   DownloadIcon,
   Field,
   Input,
-  InfoIcon,
   LibraryIcon,
   MonitorIcon,
   Page,
@@ -628,7 +627,7 @@ export function SettingsPage() {
           <div className={styles.group}>
             <h3>
               <Tile tone="info">
-                <InfoIcon size={16} />
+                <span className={styles.aa} aria-hidden="true">Aa</span>
               </Tile>
               Yazı boyutu
             </h3>

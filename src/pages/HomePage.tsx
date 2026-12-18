@@ -171,7 +171,7 @@ function ResumeCard() {
 /* ------------------------------ continue reading ------------------------------ */
 
 function ContinueReading() {
-  const list = useContinueReading(8)
+  const list = useContinueReading(4)
   return (
     <Section title="Okumaya devam et">
       {list === undefined ? (

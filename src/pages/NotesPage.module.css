@@ -212,19 +212,14 @@
   flex: 1 1 240px;
   min-width: 0;
 }
-.searchIcon {
-  position: absolute;
-  left: var(--space-3);
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-text-subtle);
-  pointer-events: none;
-}
-.searchInput {
-  padding-left: calc(var(--space-3) + 26px);
+.searchInput input {
   background: var(--fill-input);
   border-color: transparent;
   border-radius: var(--radius-md);
+}
+.searchInput input:focus {
+  background: var(--color-surface);
+  border-color: var(--color-primary);
 }
 .kinds {
   display: flex;

@@ -227,7 +227,7 @@ button.twist:active {
     --tree-row: var(--touch-target);
   }
   .add {
-    opacity: 0.55;
+    opacity: 0.3;
   }
   .row:has(.active) .add {
     opacity: 0.85;

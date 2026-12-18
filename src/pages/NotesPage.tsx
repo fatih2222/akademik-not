@@ -181,9 +181,6 @@ export function NotesPage() {
             >
               {selectMode ? 'Seçimi bitir' : 'Seç'}
             </Button>
-            <Button variant="primary" icon={<PlusIcon size={18} />} onClick={addNote}>
-              Not ekle
-            </Button>
           </>
         }
       />
@@ -265,13 +262,13 @@ export function NotesPage() {
             <div className={styles.toolbar}>
               <div className={styles.searchRow}>
                 <div className={styles.searchBox}>
-                  <SearchIcon size={18} className={styles.searchIcon} aria-hidden="true" />
                   <Input
                     type="search"
                     value={query}
                     onChange={(e) => update({ q: e.target.value || null })}
                     placeholder={book ? 'Bu kitabın notlarında ara…' : 'Notlarda ara…'}
                     aria-label="Notlarda ara"
+                    leading={<SearchIcon size={18} aria-hidden="true" />}
                     className={styles.searchInput}
                   />
                 </div>

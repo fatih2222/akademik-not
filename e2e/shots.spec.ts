@@ -3,7 +3,7 @@
  * Seeds realistic data, then captures every main screen in light and dark theme
  * at the user's tablet size into shots/<theme>-<name>.png. Needs the dev server (PW_DEV=1).
  */
-import { test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { makePdf } from './helpers/pdf'
 
 async function seed(page: Page) {
@@ -53,7 +53,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto('./sources?add=1')
     await shoot(page, theme, '08-add-book')
     await page.goto('./')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 })
     await page.keyboard.press('Control+k')
+    await expect(page.getByRole('dialog', { name: 'Komut paleti' })).toBeVisible()
     await page.keyboard.type('ego')
     await shoot(page, theme, '09-palette')
     await page.keyboard.press('Escape')

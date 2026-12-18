@@ -1300,7 +1300,7 @@ function PdfViewerInner({
             <span className={styles.menuAnchor} data-reader-menu="">
               <IconButton
                 label="Görünüm"
-                icon={<Icon icon={ViewOptionsIcon} />}
+                icon={<Icon icon={ViewOptionsIcon} size={24} strokeWidth={2} />}
                 pressed={viewMenu}
                 aria-expanded={viewMenu}
                 onClick={() => setViewMenu((o) => !o)}

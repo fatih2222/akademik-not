@@ -153,9 +153,7 @@ export function SourceDetailPage() {
                 label={`${s.title} okuma ilerlemesi`}
                 size="sm"
               />
-              <span className={styles.heroProgressText}>
-                {s.currentPage ? `Sayfa ${Math.min(s.currentPage, s.totalPages)} / ${s.totalPages}` : `${s.totalPages} sayfa`}
-              </span>
+              {!s.currentPage && <span className={styles.heroProgressText}>{`${s.totalPages} sayfa`}</span>}
             </div>
           ) : null}
           <div className={styles.heroStatus}>

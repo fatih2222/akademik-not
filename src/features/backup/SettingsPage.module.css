@@ -375,3 +375,10 @@
   border-radius: var(--radius-full);
   margin-right: var(--space-1);
 }
+/* Text-size glyph inside a .tile (no typography icon in the shared set). */
+.aa {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}

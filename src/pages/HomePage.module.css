@@ -36,24 +36,17 @@
 }
 
 /* continue reading */
+/* Whole cards in a grid that fits the column: a half-cut card in a sideways row read as broken. */
 .row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: var(--space-4);
   margin: 0;
-  padding: 0 0 var(--space-2);
-  overflow-x: auto;
+  padding: 0;
   list-style: none;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-  -webkit-overflow-scrolling: touch;
-}
-.row::-webkit-scrollbar {
-  display: none;
 }
 .readItem {
-  flex: 0 0 min(320px, 86%);
-  scroll-snap-align: start;
+  min-width: 0;
 }
 .readCard {
   display: flex;
@@ -319,7 +312,7 @@
 }
 .resumeOpen {
   font-weight: 650;
-  color: var(--color-accent);
+  color: var(--color-primary);
 }
 @media (max-width: 520px) {
   .resumeBook {

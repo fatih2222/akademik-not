@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useToast, Dialog, Field } from '../ui'
+import { useToast, Dialog, UploadIcon } from '../ui'
 import type { Source } from '../../data'
 import { SourceForm } from '../SourceForm'
 import { attachPdfToSource } from './attachPdf'
@@ -19,6 +19,7 @@ interface Props {
 export function SourceFormDialog({ open, onClose, source, startWithLookup, onSaved }: Props) {
   const toast = useToast()
   const [pdf, setPdf] = useState<File | null>(null)
+  const [dragOver, setDragOver] = useState(false)
   const close = () => {
     setPdf(null)
     onClose()
@@ -27,14 +28,34 @@ export function SourceFormDialog({ open, onClose, source, startWithLookup, onSav
     <Dialog open={open} onClose={close} size="lg" title={source ? 'Kaynağı düzenle' : 'Yeni kaynak ekle'}>
       {!source && (
         <div className={styles.drop}>
-        <Field label="PDF ekle (isteğe bağlı)" hint="Seçerseniz kitapla birlikte kaydedilir ve okunabilir.">
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            aria-label="PDF ekle"
-            onChange={(e) => setPdf(e.target.files?.[0] ?? null)}
-          />
-        </Field>
+          <div className={styles.dropTitle}>PDF ekle (isteğe bağlı)</div>
+          <label
+            className={`${styles.zone} ${dragOver ? styles.zoneOver : ''} ${pdf ? styles.zoneFilled : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDragOver(true)
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDragOver(false)
+              const f = e.dataTransfer.files?.[0]
+              if (f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) setPdf(f)
+            }}
+          >
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              aria-label="PDF ekle"
+              className={styles.native}
+              onChange={(e) => setPdf(e.target.files?.[0] ?? null)}
+            />
+            <UploadIcon size={24} aria-hidden="true" />
+            <span className={styles.zoneText}>{pdf ? pdf.name : 'PDF seçin veya buraya bırakın'}</span>
+            <span className={styles.zoneSub}>
+              {pdf ? `${(pdf.size / 1048576).toFixed(1)} MB · değiştirmek için dokunun` : 'Seçerseniz kitapla birlikte kaydedilir ve okunabilir.'}
+            </span>
+          </label>
         </div>
       )}
       <SourceForm

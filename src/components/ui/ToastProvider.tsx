@@ -38,6 +38,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const now = Date.now()
     let id = `toast-${++counter}`
     setItems((list) => {
+      const keyed = options?.key ? list.find((t) => t.key === options.key) : undefined
+      if (keyed) {
+        id = keyed.id
+        return list.map((t) => (t === keyed ? { ...t, ...options, tone, message, count: 1, stamp: now } : t))
+      }
       const same = list.find((t) => t.tone === tone && t.message === message && now - t.stamp < MERGE_MS)
       if (same) {
         id = same.id

@@ -324,3 +324,19 @@
     transition: none;
   }
 }
+
+/* Dark theme: the shared highlight token is a muddy olive; use a clear amber wash with light text. */
+:global([data-theme='dark']) .snippet mark,
+:global([data-theme='dark']) .pageRow mark,
+:global([data-theme='dark']) .title mark,
+:global([data-theme='dark']) .meta mark {
+  background: color-mix(in srgb, #ffd60a 32%, transparent);
+  color: #fff3b0;
+}
+
+/* Sticky control block: rounded, with even inner padding (negative margin keeps content aligned). */
+.searchBox {
+  margin-inline: calc(-1 * var(--space-3));
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-lg);
+}

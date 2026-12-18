@@ -79,7 +79,19 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
       return false
     }
   })
-  const toggleMore = () =>
+  const { pathname } = useLocation()
+  // Keep the active list page visible: Kitaplık / Tüm notlar / Raflar / Çöp live inside the foldable
+  // section, so it opens by itself on those pages (not on a book or note), and can still be closed there.
+  const onMoreRoute = /^\/(sources|notes|collections|trash)$/.test(pathname)
+  const [dismissedOn, setDismissedOn] = useState<string | null>(null)
+  const autoOpen = onMoreRoute && dismissedOn !== pathname
+  const moreShown = moreOpen || autoOpen
+  const toggleMore = () => {
+    if (autoOpen && !moreOpen) {
+      setDismissedOn(pathname)
+      return
+    }
+    if (moreOpen && onMoreRoute) setDismissedOn(pathname)
     setMoreOpen((o) => {
       try {
         localStorage.setItem(MORE_KEY, o ? '0' : '1')
@@ -88,8 +100,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
       }
       return !o
     })
-
-  const { pathname } = useLocation()
+  }
   const quickNote = () => composer.open(composeOptionsForPath(pathname))
   const rail = collapsed && !onCloseDrawer
 
@@ -152,13 +163,13 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
           <button
             type="button"
             className={cx(styles.heading, styles.headingBtn, styles.label)}
-            aria-expanded={moreOpen}
+            aria-expanded={moreShown}
             onClick={toggleMore}
           >
             <span>Daha fazla</span>
-            <ChevronRightIcon size={14} strokeWidth={2.5} className={cx(styles.chev, moreOpen && styles.chevOpen)} aria-hidden="true" />
+            <ChevronRightIcon size={14} strokeWidth={2.5} className={cx(styles.chev, moreShown && styles.chevOpen)} aria-hidden="true" />
           </button>
-          {(moreOpen || collapsed) && (
+          {(moreShown || collapsed) && (
             <div className={styles.reveal}>
               <NavItem to="/sources" icon={LibraryIcon} label="Kitaplık" count={counts.sources} collapsed={collapsed} />
               <NavItem to="/notes" icon={NotesIcon} label="Tüm notlar" count={counts.notes} collapsed={collapsed} />

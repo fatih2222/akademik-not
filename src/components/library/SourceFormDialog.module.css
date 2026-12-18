@@ -1,11 +1,25 @@
-/* PDF drop zone: the native file input styled as a dashed target. */
-.drop input[type='file'] {
-  width: 100%;
-  min-height: 88px;
-  padding: var(--space-5) var(--space-4);
-  font: inherit;
+/* PDF drop zone: the native input is visually hidden; the whole label is the target. */
+.drop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+.dropTitle {
   font-size: var(--font-size-sm);
+  font-weight: 590;
   color: var(--color-text-muted);
+}
+.zone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 96px;
+  padding: var(--space-4);
+  color: var(--color-primary);
   text-align: center;
   cursor: pointer;
   background: var(--color-primary-soft);
@@ -13,19 +27,34 @@
   border-radius: var(--radius-lg);
   transition: background var(--duration-fast) var(--ease);
 }
-.drop input[type='file']::file-selector-button {
-  min-height: var(--touch-target);
-  margin-inline-end: var(--space-3);
-  padding: 0 var(--space-4);
-  font: inherit;
-  font-weight: 590;
-  color: var(--color-on-primary);
-  cursor: pointer;
-  background: var(--color-primary);
-  border: 0;
-  border-radius: var(--radius-control);
+.zoneOver,
+.zone:focus-within {
+  border-style: solid;
 }
-.drop input[type='file']:focus-visible {
-  outline: none;
+.zone:focus-within {
   box-shadow: var(--focus-ring);
+}
+.zoneFilled {
+  border-style: solid;
+}
+.native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+}
+.zoneText {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--font-size-md, 1rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zoneSub {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
 }
