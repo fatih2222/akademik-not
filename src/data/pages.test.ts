@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import { createNote, createSource, getNote } from './repo'
-import { buildPageTree, createPage, descendantIds, listAncestors, listSubpages, moveNote, placeNote } from './pages'
+import { buildPageTree, createPage, descendantIds, listAncestors, listSubpages, moveNote, pageLabel, placeNote } from './pages'
 import { emptyTrash, purgeNote, restoreNote, trashNote, trashNotesWithSubpages } from './trash'
 
 beforeEach(async () => {
@@ -172,5 +172,15 @@ describe('placeNote', () => {
     await expect(placeNote(a.id, { before: c.id })).rejects.toThrow('cycle')
     await expect(placeNote(a.id, { after: a.id })).rejects.toThrow('cycle')
     expect((await getNote(a.id))?.parentId).toBeFalsy()
+  })
+})
+
+describe('pageLabel', () => {
+  it('uses the first line and hides a "/" command still being typed', () => {
+    expect(pageLabel({ title: '', excerpt: '/h2' })).toBe('Başlıksız not')
+    expect(pageLabel({ title: '', excerpt: 'Egemenlik kuramları\nÜç temel yaklaşım: /liste' })).toBe('Egemenlik kuramları')
+    expect(pageLabel({ title: '', excerpt: 'Metin /li' })).toBe('Metin')
+    expect(pageLabel({ title: '', excerpt: 'a/b ve 1/2 oranı' })).toBe('a/b ve 1/2 oranı')
+    expect(pageLabel({ title: 'Başlık', excerpt: '/h2' })).toBe('Başlık')
   })
 })

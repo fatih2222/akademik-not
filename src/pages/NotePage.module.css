@@ -184,6 +184,14 @@
 /* "Şablon seç": one quiet line on a blank page; the picker only opens on request. */
 .templates {
   margin-bottom: var(--space-2);
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.templates[data-gone] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    visibility 0s var(--duration-fast);
 }
 .templateLink {
   display: inline-flex;

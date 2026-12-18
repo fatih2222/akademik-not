@@ -6,7 +6,6 @@ import {
   EmptyState,
   FileTextIcon,
   Page,
-  Skeleton,
   useToast,
 } from '../components/ui'
 import {
@@ -370,13 +369,8 @@ export function PdfPage() {
   const [search] = useSearchParams()
   const source = useSourceByPdfFileId(fileId)
 
-  if (source === undefined) {
-    return (
-      <Page>
-        <Skeleton height={320} />
-      </Page>
-    )
-  }
+  // A plain surface while the source loads (a page-sized skeleton read as a broken pill).
+  if (source === undefined) return <div aria-busy="true" style={{ minHeight: '100%' }} />
   if (source === null || source.deletedAt) {
     return (
       <Page width="narrow">

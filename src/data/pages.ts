@@ -34,7 +34,12 @@ const alive = (n: Note) => !n.deletedAt
 export function pageLabel(n: { title: string; excerpt?: string; plainText?: string }): string {
   const t = n.title.trim()
   if (t) return t
-  const body = (n.excerpt ?? n.plainText ?? '').replace(/\s+/g, ' ').trim()
+  // First non-empty line, without a "/" menu command still being typed ("/h2", "Metin /liste").
+  const body =
+    (n.excerpt ?? n.plainText ?? '')
+      .split(/\r?\n/)
+      .map((l) => l.replace(/(^|\s)\/[^\s/]*$/, '').replace(/\s+/g, ' ').trim())
+      .find(Boolean) ?? ''
   return body ? (body.length > 48 ? `${body.slice(0, 48)}…` : body) : 'Başlıksız not'
 }
 

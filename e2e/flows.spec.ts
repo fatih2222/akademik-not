@@ -9,8 +9,10 @@ import { makePdf, swipe } from './helpers/pdf'
 const PAUSE = 900
 
 async function seed(page: Page) {
-  await page.goto('./')
-  const ids = await page.evaluate(async () => {
+  // Seed in a side page: the recording must not show the seed data arriving (it looked like layout jumps).
+  const side = await page.context().newPage()
+  await side.goto('./')
+  const ids = await side.evaluate(async () => {
     localStorage.setItem('akademik-not:prefs', JSON.stringify({ theme: 'light', scale: 'normal' }))
     const d = await import('/src/data/index.ts')
     const p1 = 'Hobbes, egemenliği toplum sözleşmesinin zorunlu sonucu olarak görür; doğa durumunda herkesin herkese karşı savaşı vardır.'
@@ -23,6 +25,7 @@ async function seed(page: Page) {
     await d.createNote({ title: 'Tez konusu fikirleri', plainText: 'Egemenlik kavramının Osmanlı-Türk düşüncesindeki dönüşümü.' })
     return { bookId: book.id, noteId: note.id }
   })
+  await side.close()
   await page.goto('./')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 })
   return ids

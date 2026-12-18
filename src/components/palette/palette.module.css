@@ -24,7 +24,10 @@
     0 10px 30px rgb(0 0 0 / 14%),
     0 32px 80px rgb(0 0 0 / 22%);
   overflow: hidden;
-  animation: pop var(--duration) var(--ease-spring);
+  /* Opaque almost at once (no text showing through mid-animation); the spring only moves it. */
+  animation:
+    pop var(--duration) var(--ease-spring),
+    appear 80ms linear;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .panel {
@@ -158,9 +161,13 @@ li:first-child > .group {
     opacity: 0;
   }
 }
-@keyframes pop {
+@keyframes appear {
   from {
     opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
     transform: translateY(-8px) scale(0.97);
   }
 }

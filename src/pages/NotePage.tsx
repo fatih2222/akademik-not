@@ -145,6 +145,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const [conflict, setConflict] = useState<Note | null>(null)
   // Template picker: offered while the page is completely blank; applying it remounts the editor.
   const [blank, setBlank] = useState(() => !initial.title.trim() && !initial.plainText.trim() && !initial.pdfAnchor)
+  // The row stays (invisible) once typing starts, so the editor below never jumps up.
+  const [templatesOffered] = useState(blank)
   const [editorDoc, setEditorDoc] = useState<unknown>(initial.content)
   const [editorRev, setEditorRev] = useState(0)
   const latest = useRef({ title, kind, sourceId, collectionIds, pageStart, pageEnd, content: initial.content, plainText: initial.plainText })
@@ -631,8 +633,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
               PDF'te göster (s. {pdfPage})
             </Link>
           )}
-          {blank && !title.trim() && (
-            <div className={styles.templates}>
+          {templatesOffered && (
+            <div className={styles.templates} data-gone={blank && !title.trim() ? undefined : ''} aria-hidden={blank && !title.trim() ? undefined : true} inert={!(blank && !title.trim())}>
               <button type="button" className={styles.templateLink} aria-expanded={templatesOpen} onClick={() => setTemplatesOpen((o) => !o)}>
                 Şablon seç
               </button>
