@@ -5,8 +5,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import sharp from 'sharp'
 
-const TOP = '#3d55e8'
-const BOTTOM = '#17217a'
+const TOP = '#3a3a3d'
+const BOTTOM = '#141416'
 const MARK = '#fffbf2'
 const HIGHLIGHT = '#ffc53d'
 

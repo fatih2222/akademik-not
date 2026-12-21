@@ -10,8 +10,8 @@ export function AppLogo({ size = 28, className }: { size?: number; className?: s
     <svg className={className} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3d55e8" />
-          <stop offset="1" stopColor="#17217a" />
+          <stop offset="0" stopColor="#3a3a3d" />
+          <stop offset="1" stopColor="#141416" />
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="15" fill={`url(#${id})`} />
