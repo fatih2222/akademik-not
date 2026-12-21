@@ -1,7 +1,16 @@
-# Akademik Not — sonraki tur: iş bölümü (PLAN, başlanmadı)
+# Akademik Not — sonraki tur: iş bölümü (UYGULANDI 2026-12-21)
 
-Hazırlandı: 2026-12-21, temel: `main` = 27c04b9 (CI yeşil). Durum: **kullanıcının "başla" demesini bekliyor.**
-Uygulama: aşama aşama, her aşama ayrı yerel commit, push yok.
+Hazırlandı: 2026-12-21, temel: `main` = 27c04b9 (CI yeşil). Durum: **uygulandı 2026-12-21**, yerel commit'ler, push yok.
+Kararlar: Aşama 3 sonraya; yapıştırmada yalnızca "Biçimlendir" önerisi; kapanışta yalnızca ekran görüntüsü incelemesi.
+
+**Nasıl gitti (plandan sapmalar):**
+- Aşama 0'da Gemini bulguları Playwright ile ölçüldü. Gerçek çıkan tek sıçrama ana ekrandı ("Okumaya devam et"
+  yüklemeden sonra 215 → 441 px kayıyordu). Arama sekmesi, kenar çubuğu boş metni, notun boş açılması
+  tekrarlanmadı; koyu tema metni zaten #F5F5F7, dil zaten "Türkçe", palet çerçevesi zaten kapalıydı.
+  Bu yüzden 2a ve 2b işçiye gitmeden burada yapıldı (küçük iş, CLAUDE.md kural 1).
+- 1b'de çoklu dosya için kitap seçici yok: notlar Genel notlar'a gider (Notlar'daki toplu taşıma ile kitaba alınır).
+- `CLAUDE.md` "Open ideas" düzeltmesi bu oturumda yapılmadı (Kontrol Merkezi'ne öneri olarak bırakıldı).
+- Commit'ler: 3c0397f (1a), 97d5526 (2a), 4248633 (2b), 6eec6d0 (1b), bu dosya (4).
 
 ## Durum değerlendirmesi (kısa)
 - Uygulama olgun: kitap/PDF kitaplığı, not ağacı, alt sayfalar, `[[bağlantı]]`, OCR, dışa aktarma (Word/PDF/MD),
@@ -94,7 +103,7 @@ Hepsi **sıralı**: aynı anda tek işçi (CLAUDE.md "one worker at a time per s
 - Test: mevcut testler + `npm run shots` ile önce/sonra karşılaştırması (ben bakarım).
 - Commit'ler: `fix(ui): loading states never flash empty screens`, `fix(ui): polish from the visual review`.
 
-### Aşama 3 — (isteğe bağlı, kullanıcı kararı) Drive: "diğer cihazdaki değişiklikleri al"
+### Aşama 3 — SONRAYA BIRAKILDI (kullanıcı kararı): Drive "diğer cihazdaki değişiklikleri al"
 Yeni OAuth yok (mevcut `drive.file` ve token yeterli), ama veri birleştirmesine dokunur: orta risk.
 - Uygulama açılınca ve görünür olunca, geçerli token varsa (popup açmadan) Drive'daki en yeni yedeğe bakılır;
   başka cihazdan ve yerelden yeniyse Ana Sayfa'da bant: "Başka cihazda yeni değişiklikler var — Al".
@@ -131,6 +140,10 @@ Yeni OAuth yok (mevcut `drive.file` ve token yeterli), ama veri birleştirmesine
   tablet + bilgisayarda elle deneme şart.
 
 ## Sonraya bırakılanlar
+- **Drive: "Başka cihazda yeni değişiklikler var — Al" bandı** (Aşama 3, yukarıdaki tarif hazır): kullanıcı şimdilik
+  istemedi.
+- **Gemini incelemesinin tasarım tercihi olan önerileri**: seçili kenar çubuğu satırının mavi dolgusu (iPadOS
+  deseni, bilerek seçilmiş), toast yeri, not meta satırında `·` ayırıcı.
 - **Tam otomatik Drive senkronu** (sorusuz, arka planda çift yönlü): çakışma arayüzü ve gerçek iki cihaz testi
   ister; Aşama 3'ün bandı bir süre kullanılıp ihtiyaç görülürse.
 - **El yazısı → metin** (kalemle yazılanı tanıma): tarayıcıda ücretsiz/çevrimdışı iyi bir Türkçe tanıyıcı yok;
