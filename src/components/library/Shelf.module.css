@@ -1,5 +1,5 @@
 .shelf.shelf {
-  column-gap: 0;
+  column-gap: var(--space-3);
   row-gap: var(--space-6);
 }
 .cell {
@@ -50,6 +50,7 @@
 }
 .info {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
   padding-top: var(--space-3);
@@ -91,7 +92,12 @@
 .progress {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: var(--space-1);
+}
+.progressBarSpacer {
+  height: 4px;
 }
 .pageText {
   font-size: var(--font-size-xs);

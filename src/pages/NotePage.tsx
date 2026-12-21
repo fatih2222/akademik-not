@@ -640,26 +640,28 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
               PDF'te göster (s. {pdfPage})
             </Link>
           )}
-          {templatesOffered && (
-            <div className={styles.templates} data-gone={blank && !title.trim() ? undefined : ''} aria-hidden={blank && !title.trim() ? undefined : true} inert={!(blank && !title.trim())}>
-              <button type="button" className={styles.templateLink} aria-expanded={templatesOpen} onClick={() => setTemplatesOpen((o) => !o)}>
-                Şablon seç
-              </button>
-              {templatesOpen && <TemplatePicker noteId={noteId} onApply={applyTemplate} />}
-            </div>
-          )}
-          <NoteEditor
-            key={editorRev}
-            editorRef={editorHandle}
-            value={editorDoc}
-            noteId={noteId}
-            placeholder="Notunuzu buraya yazın…"
-            onChange={(content, plainText) => {
-              latest.current = { ...latest.current, content, plainText }
-              if (blank && plainText.trim()) setBlank(false)
-              save({ content, plainText, linkedNoteIds: extractLinkedNoteIds(content) })
-            }}
-          />
+          <div className={styles.editorWrap}>
+            {templatesOffered && (
+              <div className={styles.templates} data-gone={blank && !title.trim() ? undefined : ''} aria-hidden={blank && !title.trim() ? undefined : true} inert={!(blank && !title.trim())}>
+                <button type="button" className={styles.templateLink} aria-expanded={templatesOpen} onClick={() => setTemplatesOpen((o) => !o)}>
+                  Şablon seç
+                </button>
+                {templatesOpen && <TemplatePicker noteId={noteId} onApply={applyTemplate} />}
+              </div>
+            )}
+            <NoteEditor
+              key={editorRev}
+              editorRef={editorHandle}
+              value={editorDoc}
+              noteId={noteId}
+              placeholder="Notunuzu buraya yazın…"
+              onChange={(content, plainText) => {
+                latest.current = { ...latest.current, content, plainText }
+                if (blank && plainText.trim()) setBlank(false)
+                save({ content, plainText, linkedNoteIds: extractLinkedNoteIds(content) })
+              }}
+            />
+          </div>
 
 
           <Subpages noteId={noteId} />

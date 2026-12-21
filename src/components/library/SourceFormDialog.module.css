@@ -17,8 +17,8 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  min-height: 96px;
-  padding: var(--space-4);
+  min-height: 68px;
+  padding: var(--space-3) var(--space-4);
   color: var(--color-primary);
   text-align: center;
   cursor: pointer;

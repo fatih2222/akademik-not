@@ -271,21 +271,21 @@
 }
 
 .enterNext {
-  animation: turnNext 170ms var(--ease-spring);
+  animation: turnNext 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .enterPrev {
-  animation: turnPrev 170ms var(--ease-spring);
+  animation: turnPrev 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes turnNext {
   from {
-    opacity: 0.4;
-    transform: translateX(14px);
+    opacity: 0.6;
+    transform: translateX(24px);
   }
 }
 @keyframes turnPrev {
   from {
-    opacity: 0.4;
-    transform: translateX(-14px);
+    opacity: 0.6;
+    transform: translateX(-24px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -389,6 +389,14 @@
   border-radius: 50%;
   background: var(--color-on-primary);
   box-shadow: 0 0 0 0.5px var(--hairline), 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+:global([data-theme='dark']) .range::-webkit-slider-thumb {
+  background: #f5f5f7;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 55%);
+}
+:global([data-theme='dark']) .range::-moz-range-thumb {
+  background: #f5f5f7;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 55%);
 }
 .scrubBubble {
   position: absolute;

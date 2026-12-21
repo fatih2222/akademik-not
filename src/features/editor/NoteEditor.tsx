@@ -365,10 +365,12 @@ export function NoteEditor({ value, onChange, placeholder, noteId, onOpenSubpage
     }
   }
 
+  const [slashOpen, setSlashOpen] = useState(false)
+
   if (!editor) return <div className={styles.root} />
 
   return (
-    <div className={`${styles.root} ${focusMode ? styles.focusMode : ''}`}>
+    <div className={`${styles.root} ${focusMode ? styles.focusMode : ''}`} data-slash-open={slashOpen || undefined}>
       <EditorToolbar editor={editor} onLink={() => void editLink()} onEditPageQuote={() => void askPageNumber()} />
       <div ref={boxRef} className={styles.contentBox} data-block-box="">
         <EditorContent editor={editor} className={styles.content} />
@@ -379,6 +381,7 @@ export function NoteEditor({ value, onChange, placeholder, noteId, onOpenSubpage
       <SlashMenu
         editor={editor}
         keyHandlerRef={slashKeyRef}
+        onOpenChange={setSlashOpen}
         onPageQuote={() => void askPageNumber()}
         onNewPage={noteId ? () => void newSubpage() : undefined}
       />

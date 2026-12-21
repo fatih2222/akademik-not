@@ -83,6 +83,14 @@
 }
 
 /* notes */
+.recentNotesSection > div:first-child {
+  align-items: baseline;
+}
+.seeAll {
+  min-height: auto;
+  padding-block: 0;
+  margin-block: 0;
+}
 .notes {
   display: flex;
   flex-direction: column;

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cx } from './cx'
 import { CloseIcon } from './icons'
@@ -56,6 +56,24 @@ export function Dialog({
     onCloseRef.current = onClose
   })
 
+  // Stay mounted for a short exit animation; "shown" follows "open" in the same render (focus needs the panel).
+  const [shown, setShown] = useState(open)
+  if (open && !shown) setShown(true)
+  const rendered = open || shown
+  const closing = !open && shown
+  useEffect(() => {
+    if (open || !shown) return
+    const done = () => {
+      setShown(false)
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      done()
+      return
+    }
+    const t = window.setTimeout(done, 180)
+    return () => window.clearTimeout(t)
+  }, [open, shown])
+
   useEffect(() => {
     if (!open) return
     typed.current = false
@@ -71,7 +89,7 @@ export function Dialog({
     }
   }, [open])
 
-  if (!open) return null
+  if (!rendered) return null
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape' && dismissable) {
@@ -99,6 +117,7 @@ export function Dialog({
   return createPortal(
     <div
       className={styles.backdrop}
+      data-closing={closing || undefined}
       onMouseDown={(e) => {
         // A stray tap outside must not throw away typed text: only close untouched dialogs this way.
         if (e.target === e.currentTarget && dismissable && !typed.current && !hasTypedText(panel.current)) onClose()
@@ -111,7 +130,13 @@ export function Dialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
+        data-closing={closing || undefined}
         className={cx(styles.panel, styles[size], layout === 'alert' && styles.alert)}
+        onAnimationEnd={(e) => {
+          if (closing && e.target === e.currentTarget) {
+            setShown(false)
+          }
+        }}
         onKeyDown={onKeyDown}
         onInput={(e) => {
           const t = e.target as HTMLElement

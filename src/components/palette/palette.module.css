@@ -10,7 +10,11 @@
   background: var(--color-overlay);
   backdrop-filter: blur(6px) saturate(120%);
   -webkit-backdrop-filter: blur(6px) saturate(120%);
-  animation: fade var(--duration-fast) var(--ease-standard);
+  animation: backdrop-in var(--duration-fast) var(--ease-standard);
+}
+.overlay[data-closing] {
+  animation: fade-out var(--duration-fast) var(--ease-standard) forwards;
+  pointer-events: none;
 }
 .panel {
   width: min(640px, 100%);
@@ -37,6 +41,12 @@
     backdrop-filter: var(--material-blur);
     -webkit-backdrop-filter: var(--material-blur);
   }
+  :global([data-theme='light']) .panel {
+    background: rgb(255 255 255 / 92%);
+  }
+}
+.panel[data-closing] {
+  animation: pop-out var(--duration-fast) var(--ease-standard) forwards;
 }
 .field {
   display: flex;
@@ -84,7 +94,7 @@
 }
 .list {
   margin: 0;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-3);
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -132,16 +142,15 @@ li:first-child > .group {
   border-radius: 7px;
 }
 .item[aria-selected='true'] {
-  color: var(--color-on-primary);
-  background: var(--color-primary);
+  color: var(--color-text);
+  background: var(--color-primary-soft);
 }
 .item[aria-selected='true'] .glyph {
-  color: var(--color-on-primary);
-  background: rgb(255 255 255 / 20%);
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 .item[aria-selected='true'] .hint {
-  color: var(--color-on-primary);
-  opacity: 0.85;
+  color: var(--color-text-muted);
 }
 .label {
   flex: 1;
@@ -164,8 +173,13 @@ li:first-child > .group {
   text-align: center;
   color: var(--color-text-muted);
 }
-@keyframes fade {
+@keyframes backdrop-in {
   from {
+    opacity: 0.6;
+  }
+}
+@keyframes fade-out {
+  to {
     opacity: 0;
   }
 }
@@ -176,12 +190,20 @@ li:first-child > .group {
 }
 @keyframes pop {
   from {
-    transform: translateY(-8px) scale(0.97);
+    transform: translateY(-8px) scale(0.96);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .overlay,
-  .panel {
+  .panel,
+  .overlay[data-closing],
+  .panel[data-closing] {
     animation: none;
   }
 }

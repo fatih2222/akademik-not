@@ -91,14 +91,30 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const listRef = useRef<HTMLUListElement>(null)
-
+  // Stay mounted for a short exit animation; "shown" follows "open" in the same render (focus needs the panel).
+  const [shown, setShown] = useState(open)
+  if (open && !shown) setShown(true)
+  const rendered = open || shown
+  const closing = !open && shown
+  useEffect(() => {
+    if (open || !shown) return
+    const done = () => {
+      setShown(false)
+      setQuery('')
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      done()
+      return
+    }
+    const t = window.setTimeout(done, 180)
+    return () => window.clearTimeout(t)
+  }, [open, shown])
   useEffect(() => {
     if (open) void index.start()
-    else setQuery('')
   }, [open, index])
 
   const items = useMemo<Item[]>(() => {
-    if (!open) return []
+    if (!rendered) return []
     const go = (to: string) => ({ to })
     const last = readLastOpened()
     const commands: Item[] = [
@@ -147,7 +163,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     return out
     // index.getVersion() changes when the index updates
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, query, shelves, index.getVersion(), composer, pathname, setTheme, toast])
+  }, [rendered, query, shelves, index.getVersion(), composer, pathname, setTheme, toast])
 
   const current = Math.min(active, Math.max(0, items.length - 1))
   useEffect(() => {
@@ -180,9 +196,26 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   return (
     <>
-      {open && (
-        <div className={styles.overlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-          <div className={styles.panel} role="dialog" aria-modal="true" aria-label="Komut paleti" onKeyDown={onKeyDown}>
+      {rendered && (
+        <div
+          className={styles.overlay}
+          data-closing={closing || undefined}
+          onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+        >
+          <div
+            className={styles.panel}
+            data-closing={closing || undefined}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Komut paleti"
+            onAnimationEnd={(e) => {
+              if (closing && e.target === e.currentTarget) {
+                setShown(false)
+                setQuery('')
+              }
+            }}
+            onKeyDown={onKeyDown}
+          >
             <div className={styles.field}>
             <SearchIcon size={22} strokeWidth={2} className={styles.fieldIcon} aria-hidden="true" />
             <input

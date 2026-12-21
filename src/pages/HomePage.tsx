@@ -284,8 +284,9 @@ function RecentNotes({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> 
   return (
     <Section
       title="Son notlar"
+      className={styles.recentNotesSection}
       actions={
-        <ButtonLink to="/notes" size="sm" variant="ghost">
+        <ButtonLink to="/notes" size="sm" variant="ghost" className={styles.seeAll}>
           Tümünü gör
         </ButtonLink>
       }

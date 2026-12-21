@@ -83,9 +83,10 @@ export interface SlashMenuProps {
   onNewPage?: () => void
   /** Filled with a keydown handler the editor calls first (arrows / Enter / Esc while open). */
   keyHandlerRef: MutableRefObject<(e: KeyboardEvent) => boolean>
+  onOpenChange?: (open: boolean) => void
 }
 
-export function SlashMenu({ editor, onPageQuote, onNewPage, keyHandlerRef }: SlashMenuProps) {
+export function SlashMenu({ editor, onPageQuote, onNewPage, keyHandlerRef, onOpenChange }: SlashMenuProps) {
   const slash = useEditorState({ editor, selector: ({ editor: e }) => readSlash(e) })
   const [dismissedAt, setDismissedAt] = useState<number | null>(null)
   const [activeState, setActiveState] = useState({ key: '', index: 0 })
@@ -98,6 +99,10 @@ export function SlashMenu({ editor, onPageQuote, onNewPage, keyHandlerRef }: Sla
   const available = useMemo(() => (onNewPage ? SLASH_ITEMS : SLASH_ITEMS.filter((i) => i.id !== 'page')), [onNewPage])
   const items = open ? filterSlashItems(available, slash.query) : []
   const visible = open && items.length > 0
+
+  useEffect(() => {
+    onOpenChange?.(visible)
+  }, [visible, onOpenChange])
   const key = slash ? `${slash.from}:${slash.query}` : ''
   const active = activeState.key === key ? Math.min(activeState.index, Math.max(0, items.length - 1)) : 0
   const setActive = (update: number | ((i: number) => number)) =>
@@ -113,13 +118,13 @@ export function SlashMenu({ editor, onPageQuote, onNewPage, keyHandlerRef }: Sla
       const c = editor.view.coordsAtPos(from)
       // The on-screen keyboard overlays the layout viewport: measure against what is actually visible.
       const bottom = visibleBottom() - (readKeyboardInset() > 0 ? 60 : 0) // docked toolbar sits above the keyboard
-      const flip = c.bottom + 320 > bottom && c.top > 320
+      const flip = c.bottom + 320 > bottom && c.top > bottom - c.bottom
       const room = flip ? c.top - 16 : bottom - c.bottom - 16
       return {
         x: Math.max(8, Math.min(c.left, window.innerWidth - 296)),
         y: flip ? c.top - 6 : c.bottom + 6,
         flip,
-        maxHeight: Math.max(160, Math.min(320, room)),
+        maxHeight: Math.max(120, Math.min(320, room)),
       }
     } catch {
       return null

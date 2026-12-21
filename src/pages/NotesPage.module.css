@@ -8,7 +8,7 @@
   .explorer {
     grid-template-columns: 264px minmax(0, 1fr);
     gap: var(--space-6);
-    align-items: start;
+    align-items: stretch;
   }
 }
 
@@ -34,6 +34,7 @@
   .folders {
     position: sticky;
     top: var(--space-4);
+    align-self: start;
     flex-direction: column;
     gap: 2px;
     overflow-x: visible;
@@ -43,9 +44,12 @@
     padding: var(--space-2);
     background: transparent;
     border: 0;
-    border-right: 0.5px solid var(--hairline);
     border-radius: 0;
     padding-right: var(--space-3);
+  }
+  .pane {
+    border-left: 0.5px solid var(--hairline);
+    padding-left: var(--space-6);
   }
 }
 .folderHeading {

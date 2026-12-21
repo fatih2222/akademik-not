@@ -157,6 +157,8 @@
   display: none;
 }
 .pages {
+  min-width: 48px;
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 600px) {

@@ -149,6 +149,12 @@
   border-radius: 14px;
   box-shadow: var(--shadow-md);
   z-index: var(--z-menu);
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.root[data-slash-open] .bubble,
+.root[data-slash-open] .toolbar {
+  opacity: 0;
+  pointer-events: none;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .bubble,

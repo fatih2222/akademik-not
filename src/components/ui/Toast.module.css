@@ -15,10 +15,9 @@
 :global(body:has([data-bottombar='true'])) .viewport {
   bottom: calc(var(--bottombar-height) + var(--safe-bottom) + var(--space-3));
 }
-/* PDF reader: keep the bottom edge (page bar, note panel) clear; stack at the top centre under the reader top bar. */
+/* PDF reader: keep toasts at the bottom centre, lifted above the 52px bottom page bar. */
 :global(body:has([data-reader='true'])) .viewport {
-  top: calc(max(var(--space-2), var(--safe-top, 0px)) + 56px);
-  bottom: auto;
+  bottom: calc(52px + var(--safe-bottom) + var(--space-3));
 }
 .toast {
   display: flex;
@@ -38,9 +37,6 @@
     0 14px 36px rgb(0 0 0 / 14%);
   pointer-events: auto;
   animation: rise var(--duration-slow) var(--ease-spring);
-}
-:global(body:has([data-reader='true'])) .toast {
-  animation-name: drop;
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .toast {
@@ -100,12 +96,6 @@
   from {
     opacity: 0;
     transform: translateY(16px) scale(0.96);
-  }
-}
-@keyframes drop {
-  from {
-    opacity: 0;
-    transform: translateY(-16px) scale(0.96);
   }
 }
 @media (pointer: coarse) {

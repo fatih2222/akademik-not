@@ -34,15 +34,20 @@ function ShelfItem({ source }: { source: Source }) {
             onClick={() => void toggleFavorite(source.id)}
           />
         </div>
-        {status === 'reading' ? (
-          <div className={styles.progress}>
-            {pct != null && <ProgressBar value={pct} label={`${source.title} okuma ilerlemesi`} size="sm" />}
-            <span className={styles.pageText}>{pageProgressText(source)}</span>
-          </div>
-        ) : (
-          source.totalPages != null &&
-          source.totalPages > 0 && <span className={styles.pageText}>{source.totalPages} sayfa</span>
-        )}
+        <div className={styles.progress}>
+          {status === 'reading' && pct != null ? (
+            <ProgressBar value={pct} label={`${source.title} okuma ilerlemesi`} size="sm" />
+          ) : (
+            <span className={styles.progressBarSpacer} aria-hidden="true" />
+          )}
+          <span className={styles.pageText}>
+            {status === 'reading'
+              ? pageProgressText(source)
+              : source.totalPages != null && source.totalPages > 0
+                ? `${source.totalPages} sayfa`
+                : '\u00a0'}
+          </span>
+        </div>
       </div>
     </li>
   )

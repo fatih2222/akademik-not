@@ -52,14 +52,34 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-1) var(--space-3) calc(var(--space-4) + var(--safe-bottom));
+  padding: var(--space-1) var(--space-3) calc(var(--space-5) + var(--safe-bottom));
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+}
+.navExpanding {
+  animation: sidebar-fade var(--duration-fast) var(--ease-standard) both;
+}
+.navCollapsing {
+  animation: sidebar-fade var(--duration-fast) var(--ease-standard) both;
+}
+@keyframes sidebar-fade {
+  from {
+    opacity: 0.35; /* never an empty column mid-animation */
+  }
+  to {
+    opacity: 1;
+  }
+}
+.nav a,
+.nav button {
+  white-space: nowrap;
 }
 
 /* "Not ekle": a clean primary pill, like the compose action in Notes. */
 .quick {
-  padding: var(--space-1) 0 var(--space-4);
+  padding: var(--space-1) 0 var(--space-3);
 }
 .quickBtn,
 .quickRail {
@@ -87,6 +107,15 @@
   font-size: 0.9375rem;
   letter-spacing: -0.01em;
   border-radius: var(--radius-full);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quickBtn span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .quickRail {
   width: 44px;
@@ -114,7 +143,7 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 .reveal {
   display: flex;
@@ -179,12 +208,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 var(--space-3);
   color: var(--color-text);
   font-size: 0.9375rem;
   letter-spacing: -0.01em;
   text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
   border-radius: var(--radius-control);
   -webkit-tap-highlight-color: transparent;
   transition:
@@ -225,6 +256,9 @@
 }
 .label {
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .link > .label:not(.trail) {
   flex: 1;
@@ -242,6 +276,7 @@
 .count {
   margin-left: auto;
   flex-shrink: 0;
+  white-space: nowrap;
   font-size: var(--font-size-sm);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
@@ -342,7 +377,9 @@
   .quickRail {
     transition: none;
   }
-  .reveal {
+  .reveal,
+  .navExpanding,
+  .navCollapsing {
     animation: none;
   }
 }

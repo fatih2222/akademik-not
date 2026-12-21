@@ -60,6 +60,7 @@
   align-items: center;
   gap: var(--space-3);
   margin: 0;
+  font-family: var(--font-sans);
   font-size: 1.0625rem;
   font-weight: 600;
   letter-spacing: var(--letter-spacing-tight);
@@ -87,6 +88,26 @@
 .tile[data-tone='accent'] {
   background: var(--color-accent);
   color: var(--color-on-accent);
+}
+:global([data-theme='dark']) .tile {
+  background: #3b4fe0;
+  color: #ffffff;
+}
+:global([data-theme='dark']) .tile[data-tone='success'] {
+  background: #248a3d;
+  color: #ffffff;
+}
+:global([data-theme='dark']) .tile[data-tone='info'] {
+  background: #0071a4;
+  color: #ffffff;
+}
+:global([data-theme='dark']) .tile[data-tone='danger'] {
+  background: #c92534;
+  color: #ffffff;
+}
+:global([data-theme='dark']) .tile[data-tone='accent'] {
+  background: #8a6f5c;
+  color: #ffffff;
 }
 .swatches {
   display: grid;
@@ -277,6 +298,7 @@
   }
   .card h2 {
     margin: 0 0 var(--space-1);
+    font-family: var(--font-heading);
     font-size: var(--font-size-xl);
     font-weight: 700;
     letter-spacing: -0.02em;

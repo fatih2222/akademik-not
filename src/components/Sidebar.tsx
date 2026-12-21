@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { composeOptionsForPath, useNoteComposer } from './compose'
 import {
@@ -104,6 +104,14 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
   }
   const quickNote = () => composer.open(composeOptionsForPath(pathname))
   const rail = collapsed && !onCloseDrawer
+  const prevRail = useRef(rail)
+  const [navAnim, setNavAnim] = useState<'expanding' | 'collapsing' | null>(null)
+
+  useEffect(() => {
+    if (prevRail.current === rail) return
+    prevRail.current = rail
+    setNavAnim(rail ? 'collapsing' : 'expanding')
+  }, [rail])
 
   return (
     <div className={styles.root}>
@@ -130,7 +138,17 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
         )}
       </div>
 
-      <nav className={styles.nav} aria-label="Ana gezinti">
+      <nav
+        className={cx(
+          styles.nav,
+          navAnim === 'expanding' && styles.navExpanding,
+          navAnim === 'collapsing' && styles.navCollapsing,
+        )}
+        aria-label="Ana gezinti"
+        onAnimationEnd={(e) => {
+          if (e.target === e.currentTarget) setNavAnim(null)
+        }}
+      >
         <div className={styles.quick}>
           {rail ? (
             <button type="button" className={styles.quickRail} onClick={quickNote} data-quick="" aria-label="Not ekle" title="Not ekle">

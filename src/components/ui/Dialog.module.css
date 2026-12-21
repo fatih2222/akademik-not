@@ -11,7 +11,11 @@
   background: var(--color-overlay);
   backdrop-filter: blur(8px) saturate(120%);
   -webkit-backdrop-filter: blur(8px) saturate(120%);
-  animation: fade var(--duration) var(--ease-standard);
+  animation: backdrop-in var(--duration) var(--ease-standard);
+}
+.backdrop[data-closing] {
+  animation: fade-out var(--duration-fast) var(--ease-standard) forwards;
+  pointer-events: none;
 }
 .panel {
   display: flex;
@@ -28,6 +32,9 @@
   animation: pop var(--duration-slow) var(--ease-spring);
   outline: none;
   overflow: hidden;
+}
+.panel[data-closing] {
+  animation: pop-out var(--duration-fast) var(--ease-standard) forwards;
 }
 .sm {
   max-width: 420px;
@@ -149,8 +156,18 @@
     margin: var(--space-4);
   }
 }
+@keyframes backdrop-in {
+  from {
+    opacity: 0.6;
+  }
+}
 @keyframes fade {
   from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
     opacity: 0;
   }
 }
@@ -162,11 +179,22 @@
 @keyframes pop {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.94);
+    transform: scale(0.96);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .backdrop,
   .panel {
     animation: fade var(--duration-fast) linear;
+  }
+  .backdrop[data-closing],
+  .panel[data-closing] {
+    animation: none;
   }
 }

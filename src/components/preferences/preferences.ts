@@ -68,10 +68,20 @@ export function resolveTheme(theme: ThemePreference): ResolvedTheme {
 export function applyPreferences(prefs: Preferences): ResolvedTheme {
   const resolved = resolveTheme(prefs.theme)
   const root = document.documentElement
+  const prevTheme = root.getAttribute('data-theme')
+  const switching = prevTheme !== null && prevTheme !== resolved
+  if (switching) root.classList.add('theme-switching')
   root.setAttribute('data-theme', resolved)
   root.setAttribute('data-scale', prefs.scale)
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', THEME_COLORS[resolved])
+  if (switching) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        root.classList.remove('theme-switching')
+      })
+    })
+  }
   return resolved
 }

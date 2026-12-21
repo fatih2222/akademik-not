@@ -1,18 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Button, Page, Skeleton, Spinner } from '../ui'
 import { hardRefreshApp } from './lazyWithRetry'
+import styles from './RouteFallback.module.css'
 
+const SHOW_DELAY_MS = 150
 const SLOW_MS = 10_000
 
-/** Suspense fallback for lazy routes; after 10 s offers recovery instead of spinning forever. */
+/** Suspense fallback for lazy routes; waits 150 ms to avoid flash, after 10 s offers recovery. */
 export function RouteFallback() {
+  const [visible, setVisible] = useState(false)
   const [slow, setSlow] = useState(false)
   useEffect(() => {
-    const t = window.setTimeout(() => setSlow(true), SLOW_MS)
-    return () => window.clearTimeout(t)
+    const showTimer = window.setTimeout(() => setVisible(true), SHOW_DELAY_MS)
+    const slowTimer = window.setTimeout(() => setSlow(true), SLOW_MS)
+    return () => {
+      window.clearTimeout(showTimer)
+      window.clearTimeout(slowTimer)
+    }
   }, [])
+  if (!visible) return null
   return (
-    <Page>
+    <Page className={styles.root}>
       <Skeleton height={32} width="45%" />
       <div style={{ height: 'var(--space-4)' }} />
       <Spinner label="Yükleniyor" />

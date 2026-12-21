@@ -220,10 +220,14 @@
 }
 /* Keyboard-selected result: a soft tinted capsule inset from the card edge (no hard side stripe). */
 .rowActive {
-  margin: 2px var(--space-2);
-  padding-inline: calc(var(--space-4) - var(--space-2));
-  border-radius: 10px;
+  margin: 6px;
+  padding: calc(var(--space-3) - 6px) calc(var(--space-4) - 6px);
+  border-radius: calc(var(--radius-card) - 6px);
   background: var(--color-primary-soft);
+}
+.list > li:has(> .rowActive),
+.list > li:has(> .rowActive) + li {
+  border-top-color: transparent;
 }
 .thumb {
   flex: none;
