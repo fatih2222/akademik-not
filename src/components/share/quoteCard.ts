@@ -74,7 +74,7 @@ export async function renderQuoteCard(
   canvas.width = CARD_WIDTH
   canvas.height = CARD_HEIGHT
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas 2D context kullanılamıyor')
+  if (!ctx) throw new Error('Görsel oluşturulamadı.')
 
   const measureAt = (size: number) => (s: string) => {
     ctx.font = font(size)

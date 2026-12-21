@@ -81,7 +81,7 @@
   max-width: 68ch;
   margin-bottom: var(--space-1);
   padding: var(--space-2) 0;
-  font-family: var(--font-sans);
+  font-family: var(--font-heading);
   font-size: var(--font-size-display);
   font-weight: 700;
   line-height: 1.12;

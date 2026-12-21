@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useMarkdownImport, useNoteComposer } from '../components/compose'
 import { BulkBar } from '../components/notes/BulkBar'
 import { ShelfPickerDialog } from '../components/notes/BulkDialogs'
@@ -140,13 +140,22 @@ export function NotesPage() {
   // Only notes on screen count: a folder/search/filter change must never leave hidden notes selected.
   const ids = useMemo(() => visibleSelection(visible, selected), [visible, selected])
   async function bulkTrash() {
-    const done = await trashNotes(ids)
+    let done: string[]
+    try {
+      done = await trashNotes(ids)
+    } catch {
+      toast.error('Notlar çöp kutusuna taşınamadı.')
+      return
+    }
     exitSelect()
     if (done.length === 0) return
     toast.info(`${done.length} not çöp kutusuna taşındı.`, {
       action: {
         label: 'Geri al',
-        onClick: () => void Promise.all(done.map((id) => restoreNote(id))).then(() => toast.success('Notlar geri yüklendi.')),
+        onClick: () =>
+          void Promise.all(done.map((id) => restoreNote(id)))
+            .then(() => toast.success('Notlar geri yüklendi.'))
+            .catch(() => toast.error('Geri alınamadı.')),
       },
     })
   }
@@ -360,7 +369,7 @@ export function NotesPage() {
             )}
             {folder === 'none' && (
               <p className={styles.hint}>
-                Kitaba bağlı olmayan notlar ve sayfalar. Sayfaları iç içe düzenlemek için kenar çubuğundaki <Link to="/">Sayfalar</Link> ağacını kullanın.
+                Kitaba bağlı olmayan notlar. Onları iç içe düzenlemek için kenar çubuğundaki “Genel notlar” bölümünü kullanın.
               </p>
             )}
           </section>

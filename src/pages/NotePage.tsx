@@ -422,7 +422,10 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
     toast.info('Not çöp kutusuna taşındı.', {
       action: {
         label: 'Geri al',
-        onClick: () => void restoreNote(noteId).then(() => navigate(`/notes/${noteId}`)),
+        onClick: () =>
+          void restoreNote(noteId)
+            .then(() => navigate(`/notes/${noteId}`))
+            .catch(() => toast.error('Geri alınamadı.')),
       },
     })
     navigate(sourceLink ?? '/notes', { replace: true })
@@ -493,7 +496,11 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
             size="sm"
             variant="secondary"
             icon={<RestoreIcon size={16} />}
-            onClick={() => void restoreNote(noteId).then(() => toast.success('Not geri yüklendi.'))}
+            onClick={() =>
+              void restoreNote(noteId)
+                .then(() => toast.success('Not geri yüklendi.'))
+                .catch(() => toast.error('Geri alınamadı.'))
+            }
           >
             Geri yükle
           </Button>

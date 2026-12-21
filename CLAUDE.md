@@ -6,12 +6,15 @@ UI text Turkish; code, identifiers and comments English. Talk to the user in Tur
 - Live: https://fatih2222.github.io/akademik-not/ (GitHub Pages, base `/akademik-not/`)
 - Repo: https://github.com/fatih2222/akademik-not (public)
 - Architecture, contracts, data model: `docs/ARCHITECTURE.md` (read it before changing code)
+- **Status: 1.0 released 2026-12-21 (final).** The user now uses the app and only reports bugs: fix bugs, keep
+  changes small, no redesigns or new features unless asked. Version shown in Ayarlar ("Sürüm 1.0"), `package.json`
+  and the diagnostics build string (`vite.config.ts` `__APP_BUILD__`); bump all three for a release.
 
 ## Commands
 - `npm run dev` · `npm run typecheck` · `npm run lint` · `npm test` (Vitest) · `npm run build`
 - `npx playwright test` — tablet smoke tests against the production build (needs `npm run build` first)
 - The five above must pass before handing work back. CI runs them on every push to `main` and only then deploys.
-- `npm run shots` saves every main screen (light + dark, 1200×640) to `shots/`; `npm run review` has Gemini critique
+- `npm run shots` saves every main screen (light + dark, 1200×640) to `shots/` (phone 390×844 to `shots/phone/`); `npm run review` has Gemini critique
   them into `shots/review.md` (read-only). `npm run flows` records 6 app flows (1200×640) to `shots/videos/*.webm`;
   `npm run review-video` has Gemini 4 Neon watch them into `shots/video-review.md` (~1% weekly Gemini quota per run;
   verify its claims, about half were recording artifacts or misreads). `scripts\agy.cmd <model> <plan|auto>` hands `.agy/task.md` to an
@@ -66,11 +69,13 @@ model on `.agy/bench/task.md`. Prefer fresh sessions per task: a long main conte
 ## Already built (don't re-propose)
 Google Drive backup (OAuth, automatic backup), pen input on PDFs (highlighter, eraser, palm rejection) and
 drawing blocks in notes, PDF "Sayfa sayfa" swipe page turns, Markdown import (Notlar → İçe aktar, Ayarlar →
-Yedekleme; pasted Markdown only offers "Biçimlendir"; 2026-12-21).
+Yedekleme; pasted Markdown only offers "Biçimlendir"; 2026-12-21). 1.0 "Mürekkep" look (ink-indigo, warm paper,
+serif headings, soft-tint selection) and the "A + highlighter" logo/icon set (`scripts/generate-icons.mjs`,
+`AppLogo`); the 15 items of the 2026-12-21 `shots/review.md` were fixed in 1.0 or kept as design choices (#6 chips vs
+segmented filters, #9 left-aligned note column).
 
 ## Open ideas (not started)
 - Drive "another device has newer changes — Al" banner, using the existing merge (recipe in `PLAN-sonraki-tur.md`).
 - Fully automatic Drive sync: only after the banner; a silent merge bug would look like data loss.
 - Handwriting to text: no good free offline Turkish recognizer in the browser; needs research first.
 - Obsidian links and images in Markdown import, once import has been used for a while.
-- `shots/review.md` (2026-12-21): 14 review items not processed; many repeat earlier claims or are design choices.

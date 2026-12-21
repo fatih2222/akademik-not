@@ -87,12 +87,14 @@ export function DriveCard({ groupClassName, helpClassName, actionsClassName }: {
     setListError(null)
     setEntries(null)
     setResult(null)
+    let opened = false
     try {
       const token = await ensureToken()
       setListOpen(true)
+      opened = true
       setEntries(await listDriveBackups(token))
     } catch (e) {
-      if (listOpen) setListError(describeDriveError(e))
+      if (opened) setListError(describeDriveError(e))
       else toast.error(describeDriveError(e))
     } finally {
       setBusy(false)

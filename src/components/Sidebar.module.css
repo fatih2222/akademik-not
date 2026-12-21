@@ -26,18 +26,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 .logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  color: var(--color-on-primary);
-  background: var(--color-primary);
   border-radius: 8px;
-  box-shadow:
-    inset 0 0 0 0.5px rgb(255 255 255 / 18%),
-    0 1px 2px rgb(0 0 0 / 12%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 14%);
 }
 .brandText {
   font-family: var(--font-heading);
@@ -82,9 +73,7 @@
   background: var(--color-primary);
   border: 0;
   cursor: pointer;
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 10%),
-    0 4px 12px color-mix(in srgb, var(--color-primary) 26%, transparent);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--duration-fast) var(--ease-spring),
@@ -154,7 +143,8 @@
 .headingBtn {
   width: 100%;
   min-height: 36px;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: var(--space-1);
   font-family: inherit;
   background: none;
   border: 0;
@@ -217,24 +207,21 @@
   flex-shrink: 0;
   color: var(--color-primary);
 }
-/* Selected row: filled with the accent, white text and icon (iPadOS sidebar). */
+/* Selected row: a soft ink tint with ink text, so the "Not ekle" pill stays the one filled control. */
 .active,
 .active:active {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
   font-weight: 600;
 }
 @media (hover: hover) {
   .active:hover {
-    background: var(--color-primary);
+    background: var(--color-primary-soft);
   }
 }
 .active .linkIcon,
 .active .count {
-  color: var(--color-on-primary);
-}
-.active .count {
-  opacity: 0.85;
+  color: var(--color-primary);
 }
 .label {
   min-width: 0;

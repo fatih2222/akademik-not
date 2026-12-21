@@ -118,6 +118,7 @@ export function SourcesPage() {
       : [
           `${stats.sources} kaynak`,
           stats.byStatus.reading > 0 && `${stats.byStatus.reading} okunuyor`,
+          stats.byStatus['to-read'] > 0 && `${stats.byStatus['to-read']} okunacak`,
           stats.byStatus.finished > 0 && `${stats.byStatus.finished} bitti`,
         ]
           .filter(Boolean)

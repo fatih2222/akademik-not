@@ -123,6 +123,7 @@
   font-size: var(--font-size-2xs);
   font-weight: 600;
   letter-spacing: var(--letter-spacing-caps);
+  font-family: var(--font-sans);
   text-transform: uppercase;
   color: var(--color-text-subtle);
 }

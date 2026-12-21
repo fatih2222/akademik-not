@@ -57,7 +57,7 @@ export function buildNotesMarkdown(input: MarkdownExportInput): string {
   } else {
     out.push('## Notlar')
     for (const g of groupNotesByPage(ordered)) {
-      out.push(`### ${g.page == null ? 'Sayfa belirtilmemiş' : `s. ${g.page}`}`)
+      out.push(`### ${g.page == null ? 'Sayfasız' : `s. ${g.page}`}`)
       for (const n of g.notes) out.push(noteBlock(n))
     }
   }

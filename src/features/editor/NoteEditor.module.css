@@ -105,39 +105,12 @@
   background: var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
 }
 
-.hlWrap {
-  position: relative;
-  display: inline-flex;
-}
-
-.hlMenu {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 10;
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-  padding: var(--space-2);
-  background: var(--material-bg-opaque);
-  border: 0.5px solid var(--hairline);
-  border-radius: 14px;
-  box-shadow: var(--shadow-md);
-}
-
-.swatch,
-.swatchClear {
+.swatch {
   width: var(--touch-target, 40px);
   height: var(--touch-target, 40px);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   cursor: pointer;
-}
-
-.swatchClear {
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font: inherit;
 }
 
 /* Left gutter for the block handle: padding and a matching negative margin, so the text does not move. */

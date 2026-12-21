@@ -66,7 +66,7 @@ export function usePdfUpload({ onSingleAdded }: Options = {}) {
               .then(() => getPdfIndexStatus(pdfFile.id))
               .then((st) => {
                 if (st.scannedLikely) {
-                  toast.info(`“${label}” taranmış görünüyor; metin araması yapılamaz.`, { duration: 4000, key: `pdf-index-${pdfFile.id}` })
+                  toast.info(`“${label}” taranmış bir PDF; içinde arama yapılamaz.`, { duration: 4000, key: `pdf-index-${pdfFile.id}` })
                 } else if (st.pageCount > 0 && st.indexedPages < st.pageCount) {
                   toast.error(`“${label}” tam dizinlenemedi (${st.indexedPages}/${st.pageCount}). Kaynak sayfasından sürdürebilirsiniz.`, { key: `pdf-index-${pdfFile.id}` })
                 } else {

@@ -24,9 +24,9 @@ async function seed(page: Page) {
   })
 }
 
-async function shoot(page: Page, theme: string, name: string) {
+async function shoot(page: Page, theme: string, name: string, dir = 'shots') {
   await page.waitForTimeout(600) // let springs and fades settle
-  await page.screenshot({ path: `shots/${theme}-${name}.png` })
+  await page.screenshot({ path: `${dir}/${theme}-${name}.png` })
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -69,5 +69,20 @@ for (const theme of ['light', 'dark'] as const) {
     await page.waitForURL(/\/pdf\//, { timeout: 10_000 })
     await page.waitForTimeout(1500)
     await shoot(page, theme, '10-pdf')
+  })
+}
+
+// Phone size (narrow drawer layout), light and dark: the main screens only. Saved to shots/phone/ so
+// `npm run review` keeps its 20 tablet images (with 32 it stopped before answering).
+for (const theme of ['light', 'dark'] as const) {
+  test(`phone (${theme})`, async ({ page }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addInitScript((t) => localStorage.setItem('akademik-not:prefs', JSON.stringify({ theme: t, scale: 'normal' })), theme)
+    const { bookId, noteId } = await seed(page)
+    for (const [path, name] of [['./', 'home'], ['./sources', 'library'], [`./sources/${bookId}`, 'book'], [`./notes/${noteId}`, 'note'], ['./notes', 'notes'], ['./settings', 'settings']] as const) {
+      await page.goto(path)
+      await shoot(page, theme, name, 'shots/phone')
+    }
   })
 }

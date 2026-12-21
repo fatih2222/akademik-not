@@ -25,7 +25,7 @@ function githubPagesPlugin(): Plugin {
 export default defineConfig(({ command, isPreview }) => ({
   base: command === 'build' || isPreview ? '/akademik-not/' : '/',
   define: {
-    __APP_BUILD__: JSON.stringify(`2.0 · ${process.env.GITHUB_SHA?.slice(0, 7) ?? 'yerel'} · ${new Date().toISOString().slice(0, 16)}`),
+    __APP_BUILD__: JSON.stringify(`1.0 · ${process.env.GITHUB_SHA?.slice(0, 7) ?? 'yerel'} · ${new Date().toISOString().slice(0, 16)}`),
   },
   plugins: [
     react(),
@@ -33,7 +33,7 @@ export default defineConfig(({ command, isPreview }) => ({
       // 'prompt' mode, but UpdatePrompt applies a waiting update by itself (silently, never while
       // the user is typing, pending edits flushed first). There is no update button.
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/favicon-32.png'],
       workbox: {
         // pdf.js character maps (~170 files, mostly CJK) are not precached: fetched on demand and then
         // kept for offline use by the runtime cache below.
@@ -83,12 +83,14 @@ export default defineConfig(({ command, isPreview }) => ({
         start_url: './',
         scope: './',
         display: 'standalone',
-        theme_color: '#f2f2f7',
-        background_color: '#f2f2f7',
+        theme_color: '#f4f3ef',
+        background_color: '#f4f3ef',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-192-maskable.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
           { src: 'icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/icon-512-monochrome.png', sizes: '512x512', type: 'image/png', purpose: 'monochrome' },
         ],
       },
     }),

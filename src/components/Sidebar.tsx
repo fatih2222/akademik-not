@@ -20,8 +20,9 @@ import {
   TrashIcon,
   cx,
   type LucideIcon,
+  AppLogo,
 } from './ui'
-import { BookOpenIcon } from './ui/icons'
+
 import { useLibraryCounts } from './useCounts'
 import { PageTree } from './pages'
 import styles from './Sidebar.module.css'
@@ -108,9 +109,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
     <div className={styles.root}>
       <div className={styles.head}>
         <NavLink to="/" className={styles.brand} aria-label="Akademik Not — Ana Sayfa">
-          <span className={styles.logo}>
-            <BookOpenIcon size={17} strokeWidth={2.1} aria-hidden="true" />
-          </span>
+          <AppLogo className={styles.logo} size={28} />
           <span className={cx(styles.brandText, styles.label)}>Akademik Not</span>
         </NavLink>
         <IconButton

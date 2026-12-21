@@ -58,6 +58,7 @@
     font-size: var(--font-size-2xs);
     font-weight: 650;
     letter-spacing: var(--letter-spacing-caps);
+    font-family: var(--font-sans);
     text-transform: uppercase;
     color: var(--color-text-subtle);
   }
@@ -108,7 +109,7 @@
   color: var(--color-primary);
 }
 @media (min-width: 900px) {
-  .folder {
+  .folder:not(.folderActive) {
     background: none;
   }
 }

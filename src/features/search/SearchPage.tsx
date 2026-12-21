@@ -584,8 +584,8 @@ export function SearchPage() {
               </option>
             ))}
           </Select>
-          <Select aria-label="Koleksiyon" value={collectionId} onChange={(e) => setParam('c', e.target.value)}>
-            <option value="">Tüm koleksiyonlar</option>
+          <Select aria-label="Raf" value={collectionId} onChange={(e) => setParam('c', e.target.value)}>
+            <option value="">Tüm raflar</option>
             {(collections ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}

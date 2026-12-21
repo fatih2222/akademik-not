@@ -195,7 +195,9 @@ Search should cover notes (title, plainText, tags), sources (title, authors) and
 
 ## Styling conventions & UI kit
 
-Look & feel: calm, warm, scholarly "library" — paper-like surfaces, ink text, Literata (serif: headings, reading) + Inter (sans: UI), deep library-green primary (#2f5d62) with brass accent. Fonts are self-hosted (`src/styles/fonts.css`, latin + latin-ext).
+Look & feel (1.0 "Mürekkep"): calm Apple-style structure (sidebar, materials, hairlines, springs) on warm paper (`#f4f3ef`), ink-indigo primary (`#3346d3`, dark `#8a98ff`), Literata serif for headings (`--font-heading`) and reading text, Inter for UI; small caps labels stay sans. Selected rows use the soft tint (`--color-primary-soft` + primary text); the only filled primary control in the sidebar is "Not ekle". Fonts are self-hosted (`src/styles/fonts.css`, latin + latin-ext).
+
+Brand: `AppLogo` (`components/ui/AppLogo.tsx`) = indigo gradient tile, white "A", amber highlighter crossbar. `scripts/generate-icons.mjs` renders the same mark to `public/favicon.svg`, `icons/icon-192|512.png` (any), `icon-192|512-maskable.png`, `icon-512-monochrome.png` (Android themed icons), `favicon-32.png` and `apple-touch-icon.png`; keep both in sync. Theme colours (`theme-color` meta, manifest) live in `index.html`, `preferences.ts` and `vite.config.ts`.
 
 ### Rules
 - **Never** use `window.confirm` / `window.prompt` / `alert` — use `useConfirm()` / `usePrompt()`. User feedback goes through `useToast()` (undo via `action`).

@@ -39,8 +39,12 @@ export function CollectionsPage() {
       tone: 'danger',
     })
     if (!ok) return
-    await deleteCollection(c.id)
-    toast.success('Raf silindi.')
+    try {
+      await deleteCollection(c.id)
+      toast.success('Raf silindi.')
+    } catch {
+      toast.error('Raf silinemedi.')
+    }
   }
 
   return (

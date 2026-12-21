@@ -119,7 +119,7 @@ export function groupNotes<T extends NoteLike>(
     } else if (by === 'source') {
       const title = n.sourceId ? ctx.sourceTitles?.get(n.sourceId) : undefined
       key = title && n.sourceId ? n.sourceId : 'none'
-      label = title ?? 'Kaynaksız'
+      label = title ?? 'Genel notlar'
     } else {
       const ts = n[ctx.dayField ?? 'updatedAt']
       key = String(startOfDay(ts))

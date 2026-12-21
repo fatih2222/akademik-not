@@ -440,7 +440,7 @@ export function SourceForm({
             />
           </Field>
           <Field
-            label="Yazar(lar)"
+            label="Yazarlar"
             hint="Her yazar için Enter’a basın. “Soyad, Ad” biçimi de kullanılabilir."
           >
             <ChipListInput

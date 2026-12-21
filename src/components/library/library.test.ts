@@ -142,7 +142,7 @@ describe('markdown export', () => {
     expect(md).toContain('> Birinci satır\n> İkinci satır')
     expect(md).toContain('— s. 42')
     expect(md.indexOf('### s. 42')).toBeLessThan(md.indexOf('### s. 50'))
-    expect(md.indexOf('### s. 50')).toBeLessThan(md.indexOf('### Sayfa belirtilmemiş'))
+    expect(md.indexOf('### s. 50')).toBeLessThan(md.indexOf('### Sayfasız'))
   })
   it('handles an empty note list', () => {
     expect(buildNotesMarkdown({ title: 'X', authors: [], notes: [] })).toContain('henüz not yok')

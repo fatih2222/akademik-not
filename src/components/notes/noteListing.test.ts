@@ -94,10 +94,10 @@ describe('groupNotes / takeNotes', () => {
     expect(groups[1].notes).toHaveLength(2)
   })
 
-  it('groups by source with "Kaynaksız" last', () => {
+  it('groups by source with "Genel notlar" last', () => {
     const list = [note(), note({ sourceId: 'sB' }), note({ sourceId: 'sA' }), note({ sourceId: 'sB' })]
     const groups = groupNotes(list, 'source', { sourceTitles: titles })
-    expect(groups.map((g) => g.label)).toEqual(['Çağ', 'Ahlak', 'Kaynaksız'])
+    expect(groups.map((g) => g.label)).toEqual(['Çağ', 'Ahlak', 'Genel notlar'])
     expect(groups[0].notes).toHaveLength(2)
   })
 

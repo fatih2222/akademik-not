@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRightIcon } from './icons'
+import { ChevronLeftIcon, ChevronRightIcon } from './icons'
 import styles from './Breadcrumbs.module.css'
 
 export interface BreadcrumbItem {
@@ -18,6 +18,7 @@ export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
             <li className={styles.item}>
               {it.to ? (
                 <Link to={it.to} className={styles.link}>
+                  {items.length === 1 && <ChevronLeftIcon size={16} aria-hidden="true" className={styles.back} />}
                   {it.label}
                 </Link>
               ) : (

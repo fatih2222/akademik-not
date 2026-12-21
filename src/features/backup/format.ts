@@ -313,7 +313,7 @@ const TABLES: {
 }[] = [
   { key: 'sources', label: 'Kaynak', check: checkSource },
   { key: 'notes', label: 'Not', check: checkNote },
-  { key: 'collections', label: 'Koleksiyon', check: checkCollection },
+  { key: 'collections', label: 'Raf', check: checkCollection },
   { key: 'pdfFiles', label: 'PDF dosyası', check: checkPdfFile },
   { key: 'pdfPageTexts', label: 'PDF sayfa metni', check: checkPageText },
   { key: 'covers', label: 'Kapak', check: checkCover, optional: true, idKey: 'sourceId' },

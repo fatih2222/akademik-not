@@ -11,10 +11,13 @@ export function describeDriveError(e: unknown): string {
   if (e instanceof DriveError) {
     if (e.status === 401) return 'Google oturumu süresi doldu; yeniden bağlanın.'
     if (e.status === 403) return 'Drive erişimi reddedildi veya kota doldu.'
-    return e.message
+    if (e.message === 'Drive yükleme oturumu açılamadı.' || e.message.startsWith('Drive yükleme hatası (')) {
+      return e.message
+    }
+    return 'Google Drive şu an yanıt vermiyor; biraz sonra yeniden deneyin.'
   }
   if (e instanceof TypeError) return 'Ağ hatası; internet bağlantınızı kontrol edin.'
-  return e instanceof Error ? e.message : 'Bilinmeyen hata.'
+  return 'Drive yedeği tamamlanamadı; biraz sonra yeniden deneyin.'
 }
 
 /**

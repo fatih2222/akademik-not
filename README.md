@@ -1,34 +1,44 @@
 # Akademik Not
 
-Kitap ve PDF notların, düzenli ve kolay bulunur.
+Kitap ve PDF notların, düzenli ve kolay bulunur. **Sürüm 1.0**
 
 **Canlı uygulama:** https://fatih2222.github.io/akademik-not/
 
 ## Ne işe yarar?
 
-- **Düzenli notlar ve kaynaklar:** Kitap, makale ve PDF kaynaklarını ekle; notlarını etiketler ve koleksiyonlarla düzenle.
-- **PDF okuyucu ve vurgulama:** PDF'leri uygulama içinde oku, metni vurgula ve vurguladığın yere bağlı not al.
-- **Zengin editör:** Word benzeri editörle başlık, liste, tablo, vurgu gibi biçimlendirmeler kullan.
-- **Türkçe karakter duyarlı arama:** Tüm notlarda ve PDF metinlerinde (ı/i, ş/s, ğ/g gibi farklara takılmadan) tam metin arama.
+- **Kitaplık:** Kitap, makale ve PDF'leri ekle; okuma durumu, ilerleme, kapak, ISBN ile otomatik bilgi.
+- **Düzenli notlar:** Kitaba bağlı ya da bağımsız ("Genel notlar") notlar, iç içe alt notlar, `[[not bağlantıları]]`,
+  etiketler ve raflar, sabitleme, çöp kutusu (30 gün).
+- **PDF okuyucu:** Vurgula ve vurguya bağlı not al, kalem / fosforlu / silgi (avuç içi algılama), sayfa sayfa kaydırma,
+  taranmış PDF'lerde metin tanıma (OCR).
+- **Zengin editör:** Başlık, liste, tablo, alıntı, çizim blokları; Markdown dosyası içe aktarma.
+- **Arama:** Notlarda ve PDF metinlerinde Türkçe karakter duyarlı tam metin arama, komut paleti (Ctrl K).
+- **Dışa aktarma ve yedek:** Word, PDF, Markdown; ZIP yedeği, başka cihazdan birleştirme, Google Drive'a otomatik yedek.
 
 ## Tablete / telefona kurulum
 
-Tablette veya telefonda Chrome ya da Safari ile uygulamayı aç → **Ana ekrana ekle** / **Uygulamayı yükle**. Kurulduktan sonra internetsiz de çalışır.
+Tablette veya telefonda Chrome ile uygulamayı aç → **Ana ekrana ekle** / **Uygulamayı yükle**. Kurulduktan sonra
+internetsiz de çalışır. Yeni sürüm çıktığında uygulama bir sonraki açılışta kendini sessizce günceller; notların yerinde kalır.
 
 ## Verilerin
 
-Verilerin yalnızca bu cihazdaki tarayıcıda durur (IndexedDB); hiçbir sunucuya gönderilmez. Cihazlar arası taşımak için **Ayarlar → Yedekle / Başka cihazdan birleştir** kullan.
+Verilerin yalnızca bu cihazdaki tarayıcıda durur (IndexedDB); hiçbir sunucuya gönderilmez. Cihazlar arası taşımak
+veya yedeklemek için **Ayarlar → Yedekleme** (dosya ya da Google Drive) kullan.
 
 ## Geliştirme
 
 ```bash
 npm install
 npm run dev        # geliştirme sunucusu
-npm test           # testler
+npm test           # birim testleri (Vitest)
 npm run build      # üretim derlemesi (dist/)
+npx playwright test  # tablet duman testleri (önce npm run build)
 ```
 
-Ek komutlar: `npm run typecheck`, `npm run lint`. `main` dalına push edilince GitHub Actions ile GitHub Pages'e yayınlanır. Simgeler `node scripts/generate-icons.mjs` ile `public/favicon.svg` tasarımından üretilir.
+Ek komutlar: `npm run typecheck`, `npm run lint`, `npm run shots` (ekran görüntüleri). `main` dalına push edilince
+GitHub Actions denetimleri çalıştırır ve GitHub Pages'e yayınlar. Simgeler (favicon, PWA ve maskable ikonlar,
+apple-touch-icon) `node scripts/generate-icons.mjs` ile tek tasarımdan üretilir; uygulama içindeki logo
+`src/components/ui/AppLogo.tsx`.
 
 ## Teknolojiler ve lisanslar
 
@@ -40,4 +50,8 @@ Ek komutlar: `npm run typecheck`, `npm run lint`. `main` dalına push edilince G
 | TipTap | Zengin metin editörü | MIT |
 | pdf.js (pdfjs-dist) | PDF görüntüleme | Apache-2.0 |
 | MiniSearch | Tam metin arama | MIT |
-| TypeScript, Vitest | Dil ve test | Apache-2.0 / MIT |
+| tesseract.js | Metin tanıma (OCR) | Apache-2.0 |
+| docx | Word dışa aktarma | MIT |
+| Inter, Literata | Yazı tipleri | OFL-1.1 |
+| lucide | Simgeler | ISC |
+| TypeScript, Vitest, Playwright | Dil ve test | Apache-2.0 / MIT |

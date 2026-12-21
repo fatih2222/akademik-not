@@ -115,7 +115,9 @@ export function SourceDetailPage() {
       action: {
         label: 'Geri al',
         onClick: () => {
-          void restoreSource(s.id).then(() => toast.success('Kaynak geri yüklendi.'))
+          void restoreSource(s.id)
+            .then(() => toast.success('Kaynak geri yüklendi.'))
+            .catch(() => toast.error('Geri alınamadı.'))
         },
       },
     })

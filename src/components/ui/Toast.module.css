@@ -26,7 +26,7 @@
   gap: var(--space-2);
   width: auto;
   min-width: min(100%, 240px);
-  max-width: min(100%, 460px);
+  max-width: min(100%, 560px);
   min-height: 48px;
   padding: 6px 6px 6px var(--space-4);
   color: var(--color-text);

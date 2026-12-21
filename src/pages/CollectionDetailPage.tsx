@@ -84,9 +84,13 @@ export function CollectionDetailPage() {
       tone: 'danger',
     })
     if (!ok) return
-    await deleteCollection(col.id)
-    toast.success('Raf silindi.')
-    navigate('/collections', { replace: true })
+    try {
+      await deleteCollection(col.id)
+      toast.success('Raf silindi.')
+      navigate('/collections', { replace: true })
+    } catch {
+      toast.error('Raf silinemedi.')
+    }
   }
 
   const noteCount = notes?.length

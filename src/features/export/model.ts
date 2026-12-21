@@ -478,7 +478,7 @@ export function buildDocument(input: ExportInput, opts: ExportOptions): ExportDo
       sections.push(treeSection(sourceHeading(s), s.notes, withLinks, s.title, citations[i]))
     })
     if (input.looseNotes.length > 0) {
-      sections.push(treeSection(input.sources.length > 0 ? 'Kaynaksız notlar' : '', input.looseNotes, withLinks))
+      sections.push(treeSection(input.sources.length > 0 ? 'Genel notlar' : '', input.looseNotes, withLinks))
     }
   }
 

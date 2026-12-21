@@ -14,6 +14,7 @@
   font-size: var(--font-size-xs);
   font-weight: 600;
   letter-spacing: var(--letter-spacing-caps);
+  font-family: var(--font-sans);
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
@@ -167,33 +168,6 @@
     justify-content: center;
   }
 }
-.progressBody {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-.totalRow {
-  display: block;
-}
-.slider {
-  width: 100%;
-  min-height: var(--touch-target);
-  accent-color: var(--color-primary);
-}
-.dates {
-  display: flex;
-  gap: var(--space-5);
-  margin: 0;
-  font-size: var(--font-size-sm);
-}
-.dates dt {
-  color: var(--color-text-muted);
-}
-.dates dd {
-  margin: 0;
-  font-weight: 600;
-}
 .citation {
   padding: var(--space-3) var(--space-4);
   font-family: var(--font-serif);
@@ -205,47 +179,6 @@
 }
 .btnRow {
   display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.inText {
-  margin-top: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.inTextRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.inTextCode {
-  padding: var(--space-1) var(--space-2);
-  font-family: var(--font-serif);
-  background: var(--color-surface-alt);
-  border-radius: var(--radius-sm);
-  overflow-wrap: anywhere;
-}
-.pageField {
-  max-width: 220px;
-}
-.miniLabel {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  min-width: 110px;
-}
-.exports {
-  margin-top: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--hairline, color-mix(in srgb, var(--color-text) 10%, transparent));
-}
-.exportRow {
-  display: flex;
-  align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
 }

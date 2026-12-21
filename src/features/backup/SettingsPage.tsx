@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { DiagnosticsCard } from '../../components/diagnostics/DiagnosticsCard'
+import { logError } from '../../components/diagnostics/errorLog'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Button,
@@ -55,7 +56,7 @@ const APP_VERSION = '1.0.0'
 const LABELS: Record<keyof BackupCounts, string> = {
   sources: 'Kaynak',
   notes: 'Not',
-  collections: 'Koleksiyon',
+  collections: 'Raf',
   pdfFiles: 'PDF dosyası',
   pdfPageTexts: 'PDF sayfa metni',
   covers: 'Kapak görseli',
@@ -92,6 +93,26 @@ function Tile({ tone, children }: { tone: 'primary' | 'success' | 'info' | 'dang
   )
 }
 
+/** A tiny sketch of the app (sidebar, title, a note card) drawn in the surrounding data-theme palette. */
+function MiniUi() {
+  return (
+    <>
+      <span className={styles.miniSide}>
+        <i className={styles.miniPill} />
+        <i className={styles.miniNav} />
+        <i className={styles.miniNav} />
+      </span>
+      <span className={styles.miniMain}>
+        <i className={styles.miniTitle} />
+        <span className={styles.miniCard}>
+          <i className={styles.miniLine} />
+          <i className={styles.miniLineShort} />
+        </span>
+      </span>
+    </>
+  )
+}
+
 /** Theme picker as visual swatches; each preview resolves its own palette through data-theme. */
 function ThemeSwatches() {
   const { theme, setTheme } = usePreferences()
@@ -109,11 +130,11 @@ function ThemeSwatches() {
           <span className={styles.preview}>
             {t === 'system' ? (
               <>
-                <span className={styles.half} data-theme="light"><i /></span>
-                <span className={styles.half} data-theme="dark"><i /></span>
+                <span className={styles.half} data-theme="light"><MiniUi /></span>
+                <span className={styles.half} data-theme="dark"><MiniUi /></span>
               </>
             ) : (
-              <span className={styles.full} data-theme={t}><i /></span>
+              <span className={styles.full} data-theme={t}><MiniUi /></span>
             )}
           </span>
           <span className={styles.swatchLabel}>{THEME_LABELS[t]}</span>
@@ -146,8 +167,8 @@ function triggerDownload(blob: Blob, name: string) {
 function describeError(e: unknown): string {
   if (e instanceof BackupValidationError) return e.message
   if (e instanceof DOMException && e.name === 'QuotaExceededError') return 'Depolama alanı yetersiz.'
-  if (e instanceof Error) return `Beklenmeyen hata: ${e.message}`
-  return 'Beklenmeyen bir hata oluştu.'
+  logError(e instanceof Error ? `${e.name}: ${e.message}` : String(e))
+  return 'Beklenmeyen bir sorun oldu. Ayarlar → Tanılama raporunda ayrıntısı var.'
 }
 
 function phaseText(p: Progress, mode: Mode | null): string {
@@ -177,7 +198,7 @@ function mergeSummary(r: MergeResult): string {
   const lines = [
     statLine('Kaynak', r.sources),
     statLine('Not', r.notes),
-    statLine('Koleksiyon', r.collections),
+    statLine('Raf', r.collections),
     statLine('PDF dosyası', r.pdfFiles),
     statLine('PDF sayfa metni', r.pdfPageTexts),
     statLine('Kapak görseli', r.covers),
@@ -422,7 +443,7 @@ export function SettingsPage() {
 
   return (
     <Page width="wide">
-      <PageHeader title="Ayarlar" subtitle="Akademik Not 2.0" />
+      <PageHeader title="Ayarlar" subtitle="Sürüm 1.0" />
       <div className={styles.layout}>
       <nav className={styles.nav} aria-label="Ayar bölümleri">
         {SECTIONS.map((sec) => (
@@ -610,7 +631,7 @@ export function SettingsPage() {
               <li>Diğer cihazda dosyayı Drive'dan indirin ve "Başka cihazdan birleştir" ile seçin.</li>
               <li>Bir cihazı tamamen diğerinin kopyası yapmak istiyorsanız "Geri yükle" kullanın.</li>
             </ul>
-            <strong>Silinen kayıtlar:</strong> Kalıcı olarak silinen not/kaynak/koleksiyonların izi tutulur; birleştirirken geri gelmez,
+            <strong>Silinen kayıtlar:</strong> Kalıcı olarak silinen not/kaynak/rafların izi tutulur; birleştirirken geri gelmez,
             diğer cihazda da silinir. Bu sürümden önce sildiğiniz kayıtların izi yoktur; bunlar eski bir yedekte varsa birleştirmede
             geri gelebilir. Çöp kutusundaki kayıtlar silinmiş sayılmaz, çöp durumu da cihazlar arasında taşınır.
           </div>
@@ -722,7 +743,7 @@ export function SettingsPage() {
           <p className={styles.help} data-testid="data-status">
             Veri durumu:{' '}
             {stats
-              ? `${stats.notes} not · ${stats.sources} kaynak · ${stats.collections} koleksiyon · ${stats.pdfFiles} PDF` +
+              ? `${stats.notes} not · ${stats.sources} kaynak · ${stats.collections} raf · ${stats.pdfFiles} PDF` +
                 (stats.trashed ? ` · çöp kutusunda ${stats.trashed} kayıt` : '')
               : 'yükleniyor…'}
           </p>
@@ -775,7 +796,7 @@ export function SettingsPage() {
             {pending.kind === 'restore' ? (
               <>
                 <p className={styles.warn}>
-                  Dikkat: Bu cihazdaki mevcut TÜM veriler (notlar, kaynaklar, koleksiyonlar, PDF'ler) silinip yedektekilerle DEĞİŞTİRİLECEK.
+                  Dikkat: Bu cihazdaki mevcut TÜM veriler (notlar, kaynaklar, raflar, PDF'ler) silinip yedektekilerle DEĞİŞTİRİLECEK.
                   Bu işlem geri alınamaz.
                 </p>
                 <Checkbox

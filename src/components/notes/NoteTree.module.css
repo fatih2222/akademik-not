@@ -202,6 +202,11 @@ button.twist:active,
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Fixed width so the book chips line up from row to row (s. 87 vs s. 120). */
+.pages {
+  min-width: 3.6em;
+  text-align: right;
+}
 .pin {
   color: var(--color-accent);
 }

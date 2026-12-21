@@ -133,6 +133,7 @@
   font-size: var(--font-size-sm);
   font-weight: 600;
   letter-spacing: var(--letter-spacing-caps);
+  font-family: var(--font-sans);
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
@@ -168,6 +169,7 @@
   font-size: var(--font-size-sm);
   font-weight: 600;
   letter-spacing: var(--letter-spacing-caps);
+  font-family: var(--font-sans);
   text-transform: uppercase;
   color: var(--color-text-muted);
 }
@@ -216,9 +218,12 @@
     background: var(--fill-subtle);
   }
 }
+/* Keyboard-selected result: a soft tinted capsule inset from the card edge (no hard side stripe). */
 .rowActive {
-  background: var(--fill-hover);
-  box-shadow: inset 3px 0 0 var(--color-primary);
+  margin: 2px var(--space-2);
+  padding-inline: calc(var(--space-4) - var(--space-2));
+  border-radius: 10px;
+  background: var(--color-primary-soft);
 }
 .thumb {
   flex: none;

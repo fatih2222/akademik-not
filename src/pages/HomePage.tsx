@@ -176,7 +176,7 @@ function ResumeCard() {
               <div className={styles.resumeProgress}>
                 {total && shown ? <ProgressBar value={shown} max={total} label={`${source.title} okuma ilerlemesi`} size="sm" /> : null}
                 <span className={styles.readPage}>
-                  {shown ? (total ? `Sayfa ${shown} / ${total}` : `Sayfa ${shown}`) : 'Henüz sayfa kaydı yok'}
+                  {shown ? (total ? `s. ${shown} / ${total}` : `s. ${shown}`) : 'Henüz sayfa kaydı yok'}
                   {percent !== null && <strong className={styles.resumePercent}>%{percent}</strong>}
                 </span>
               </div>
@@ -339,6 +339,7 @@ function ReadingStrip({ sources }: { sources: readonly Source[] | undefined }) {
   const max = Math.max(1, ...stats.last7Days.map((d) => d.ms))
   const weekMin = Math.round(stats.weekMs / 60000)
   return (
+    <Section title="Okuma">
     <div className={styles.readingStrip} aria-label="Okuma özeti" role="group">
       <span className={styles.stripItem}>
         <strong>{stats.streakDays}</strong> gün seri
@@ -364,6 +365,7 @@ function ReadingStrip({ sources }: { sources: readonly Source[] | undefined }) {
         </span>
       )}
     </div>
+    </Section>
   )
 }
 

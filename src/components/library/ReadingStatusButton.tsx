@@ -20,7 +20,7 @@ function summary(source: Source): string {
   const pct = progressPercent(source)
   const parts = [READING_STATUS_LABELS[sourceStatus(source)]]
   if (source.currentPage != null) {
-    parts.push(`s. ${source.currentPage}${source.totalPages ? ` / ${source.totalPages}` : ''}${pct != null ? ` (%${pct})` : ''}`)
+    parts.push(`s. ${source.currentPage}${source.totalPages ? ` / ${source.totalPages}` : ''}${pct != null ? ` · %${pct}` : ''}`)
   }
   return parts.join(' · ')
 }

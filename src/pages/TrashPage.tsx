@@ -60,12 +60,20 @@ export function TrashPage() {
   const total = (trash?.notes.length ?? 0) + (trash?.sources.length ?? 0)
 
   async function restoreN(n: Note) {
-    await restoreNote(n.id)
-    toast.success('Not geri yüklendi.')
+    try {
+      await restoreNote(n.id)
+      toast.success('Not geri yüklendi.')
+    } catch {
+      toast.error('İşlem tamamlanamadı; yeniden deneyin.')
+    }
   }
   async function restoreS(s: Source) {
-    await restoreSource(s.id)
-    toast.success('Kaynak geri yüklendi.')
+    try {
+      await restoreSource(s.id)
+      toast.success('Kaynak geri yüklendi.')
+    } catch {
+      toast.error('İşlem tamamlanamadı; yeniden deneyin.')
+    }
   }
   async function purgeN(n: Note) {
     const ok = await confirm({
@@ -75,8 +83,12 @@ export function TrashPage() {
       tone: 'danger',
     })
     if (!ok) return
-    await purgeNote(n.id)
-    toast.success('Not kalıcı olarak silindi.')
+    try {
+      await purgeNote(n.id)
+      toast.success('Not kalıcı olarak silindi.')
+    } catch {
+      toast.error('İşlem tamamlanamadı; yeniden deneyin.')
+    }
   }
   async function purgeS(s: Source) {
     const count = withSource.get(s.id)?.length ?? 0
@@ -87,8 +99,12 @@ export function TrashPage() {
       tone: 'danger',
     })
     if (!ok) return
-    await purgeSource(s.id)
-    toast.success('Kaynak kalıcı olarak silindi.')
+    try {
+      await purgeSource(s.id)
+      toast.success('Kaynak kalıcı olarak silindi.')
+    } catch {
+      toast.error('İşlem tamamlanamadı; yeniden deneyin.')
+    }
   }
   async function empty() {
     const ok = await confirm({
@@ -98,8 +114,12 @@ export function TrashPage() {
       tone: 'danger',
     })
     if (!ok) return
-    const r = await emptyTrash()
-    toast.success(`Çöp kutusu boşaltıldı (${r.notes + r.sources} öğe).`)
+    try {
+      const r = await emptyTrash()
+      toast.success(`Çöp kutusu boşaltıldı (${r.notes + r.sources} öğe).`)
+    } catch {
+      toast.error('İşlem tamamlanamadı; yeniden deneyin.')
+    }
   }
 
   return (

@@ -7,7 +7,9 @@
   align-items: flex-start;
   justify-content: center;
   padding: max(12vh, calc(var(--space-6) + var(--safe-top))) var(--space-4) var(--space-4);
-  background: rgb(0 0 0 / 18%);
+  background: var(--color-overlay);
+  backdrop-filter: blur(6px) saturate(120%);
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
   animation: fade var(--duration-fast) var(--ease-standard);
 }
 .panel {

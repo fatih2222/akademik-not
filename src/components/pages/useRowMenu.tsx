@@ -36,7 +36,7 @@ export function useRowMenu({ onAddSub }: Options): { open: (id: string, x: numbe
         {
           label: menu.pinned ? 'Sabitlemeyi kaldır' : 'Sabitle',
           icon: menu.pinned ? <PinOffIcon size={18} /> : <PinIcon size={18} />,
-          onSelect: () => void togglePinNote(menu.id),
+          onSelect: () => void togglePinNote(menu.id).catch(() => toast.error('İşlem tamamlanamadı; yeniden deneyin.')),
         },
         { type: 'separator' },
         {
@@ -45,11 +45,17 @@ export function useRowMenu({ onAddSub }: Options): { open: (id: string, x: numbe
           danger: true,
           onSelect: () => {
             const id = menu.id
-            void trashNote(id).then(() =>
-              toast.info('Not çöp kutusuna taşındı.', {
-                action: { label: 'Geri al', onClick: () => void restoreNote(id) },
-              }),
-            )
+            void trashNote(id)
+              .then(() =>
+                toast.info('Not çöp kutusuna taşındı.', {
+                  action: {
+                    label: 'Geri al',
+                    onClick: () =>
+                      void restoreNote(id).catch(() => toast.error('İşlem tamamlanamadı; yeniden deneyin.')),
+                  },
+                }),
+              )
+              .catch(() => toast.error('İşlem tamamlanamadı; yeniden deneyin.'))
           },
         },
       ]

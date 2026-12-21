@@ -39,6 +39,18 @@
 .propEmpty {
   color: var(--color-primary);
 }
+/* A middle dot between the summary items, as on the other screens (Kitap · s. 87 · Raf ekle). */
+/* Drawn as a shape, not text, so it stays out of the buttons' accessible names. */
+.props > * + *::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin-right: var(--space-2);
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--color-text-subtle);
+}
 .pagesEdit {
   display: inline-flex;
   align-items: flex-start;
@@ -60,6 +72,7 @@
   font-size: var(--font-size-xs);
   font-weight: 600;
   letter-spacing: var(--letter-spacing-caps);
+  font-family: var(--font-sans);
   text-transform: uppercase;
   color: var(--color-text-subtle);
 }
