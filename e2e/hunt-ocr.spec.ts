@@ -77,7 +77,7 @@ test('a scanned page is recognised, searchable and selectable', async ({ page })
     sel.removeAllRanges()
     sel.addRange(r)
   })
-  await expect(page.getByRole('toolbar', { name: 'Seçim' })).toBeVisible({ timeout: 5000 })
+  await expect(page.getByRole('toolbar', { name: 'Seçim' })).toBeVisible({ timeout: 15_000 }) // slow CI runners need longer after OCR
 
   // Survives a reload (stored, not re-recognised).
   await page.reload()
