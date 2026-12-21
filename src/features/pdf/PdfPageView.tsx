@@ -10,6 +10,7 @@ import { renderPixelScale } from './renderScale'
 import { observeVisibility } from './visibility'
 import { InkLayer, type InkContext } from './InkLayer'
 import { buildOcrTextLayer } from './ocrLayer'
+import { replaceKeepingSelection } from './keepSelection'
 import styles from './PdfViewer.module.css'
 
 
@@ -261,7 +262,7 @@ function PdfPageViewImpl({
           end.className = styles.endOfContent
           container.append(end)
         }
-        textHost.replaceChildren(container)
+        replaceKeepingSelection(textHost, container)
         textHost.style.transform = ''
         page.cleanup()
         setTextVersion((v) => v + 1)
@@ -289,7 +290,7 @@ function PdfPageViewImpl({
     void getPageOcrWords(fileId, pageNumber).then((words) => {
       if (cancelled || !words || renderedScale.current === null) return
       const g = geometry.current
-      textHost.replaceChildren(buildOcrTextLayer(words, g.w, g.h, { layer: styles.textLayer, end: styles.endOfContent }, g.scale))
+      replaceKeepingSelection(textHost, buildOcrTextLayer(words, g.w, g.h, { layer: styles.textLayer, end: styles.endOfContent }, g.scale))
       textHost.style.transform = ''
       setTextVersion((v) => v + 1)
     })
