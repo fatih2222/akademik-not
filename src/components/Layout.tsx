@@ -43,7 +43,7 @@ const TITLES: Array<[string, string]> = [
 function pageTitle(pathname: string): string {
   if (pathname === '/') return 'Ana Sayfa'
   if (/^\/notes\/./.test(pathname)) return 'Not'
-  return TITLES.find(([p]) => pathname === p || pathname.startsWith(`${p}/`))?.[1] ?? 'Akademik Not'
+  return TITLES.find(([p]) => pathname === p || pathname.startsWith(`${p}/`))?.[1] ?? 'Şerh'
 }
 
 export function Layout() {
@@ -84,7 +84,7 @@ export function Layout() {
   // The PDF reader takes the whole screen on tablets and up; its own toolbar has the way back.
   const readerRoute = /^\/pdf\/./.test(pathname)
   useEffect(() => {
-    document.title = title === 'Akademik Not' ? title : `${title} · Akademik Not`
+    document.title = title === 'Şerh' ? title : `${title} · Şerh`
   }, [title])
 
   const collapsed = mode === 'wide' ? wideCollapsed : mode === 'mid' ? !railOpen : false

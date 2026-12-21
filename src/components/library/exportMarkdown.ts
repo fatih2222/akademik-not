@@ -64,7 +64,7 @@ export function buildNotesMarkdown(input: MarkdownExportInput): string {
   if (input.exportedAt) {
     const d = input.exportedAt
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    out.push(`---\n*Akademik Not ile ${iso} tarihinde dışa aktarıldı.*`)
+    out.push(`---\n*Şerh ile ${iso} tarihinde dışa aktarıldı.*`)
   }
   return `${out.join('\n\n')}\n`
 }

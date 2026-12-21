@@ -158,7 +158,7 @@ describe('validation', () => {
   })
   it('rejects wrong app / version', async () => {
     const g = await good()
-    expect(() => validateBackup({ ...g, app: 'other' })).toThrow(/Akademik Not/)
+    expect(() => validateBackup({ ...g, app: 'other' })).toThrow(/Şerh/)
     expect(() => validateBackup({ ...g, formatVersion: 99 })).toThrow(/yeni/)
     expect(() => validateBackup([])).toThrow(BackupValidationError)
     expect(() => validateBackup(null)).toThrow(BackupValidationError)

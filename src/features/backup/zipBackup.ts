@@ -188,7 +188,7 @@ export async function readZipBackup(
     if (typeof manifestRaw !== 'object' || manifestRaw === null || Array.isArray(manifestRaw))
       throw new BackupValidationError(['manifest.json geçersiz.'])
     const m = manifestRaw as Record<string, unknown>
-    if (m.app !== BACKUP_APP) throw new BackupValidationError(['Bu dosya Akademik Not yedeği değil (app alanı uyuşmuyor).'])
+    if (m.app !== BACKUP_APP) throw new BackupValidationError(['Bu dosya Şerh (Akademik Not) yedeği değil (app alanı uyuşmuyor).'])
     if (typeof m.formatVersion === 'number' && m.formatVersion > BACKUP_FORMAT_VERSION)
       throw new BackupValidationError([`Yedek daha yeni bir sürümle oluşturulmuş (format ${m.formatVersion}). Uygulamayı güncelleyin.`])
 

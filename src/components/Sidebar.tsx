@@ -108,9 +108,9 @@ export function Sidebar({ collapsed, onToggleCollapsed, onCloseDrawer }: Sidebar
   return (
     <div className={styles.root}>
       <div className={styles.head}>
-        <NavLink to="/" className={styles.brand} aria-label="Akademik Not — Ana Sayfa">
+        <NavLink to="/" className={styles.brand} aria-label="Şerh — Ana Sayfa">
           <AppLogo className={styles.logo} size={28} />
-          <span className={cx(styles.brandText, styles.label)}>Akademik Not</span>
+          <span className={cx(styles.brandText, styles.label)}>Şerh</span>
         </NavLink>
         <IconButton
           className={styles.railToggle}

@@ -50,7 +50,7 @@ import {
 import type { BackupPhase } from './zipBackup'
 import styles from './SettingsPage.module.css'
 
-const APP_NAME = 'Akademik Not'
+const APP_NAME = 'Şerh'
 const APP_VERSION = '1.0.0'
 
 const LABELS: Record<keyof BackupCounts, string> = {

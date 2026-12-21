@@ -138,7 +138,7 @@ describe('corrupt ZIP backups are rejected cleanly', () => {
 
   it('garbage / wrong files', async () => {
     await expect(readBackupFile(asFile(new Blob([bytes(2000)])))).rejects.toThrow(BackupValidationError)
-    await expect(readBackupFile(asFile(new Blob(['merhaba'])))).rejects.toThrow(/Akademik Not yedeği değil/)
+    await expect(readBackupFile(asFile(new Blob(['merhaba'])))).rejects.toThrow(/Şerh \(Akademik Not\) yedeği değil/)
     await expect(readBackupFile(asFile(new Blob([])))).rejects.toThrow(BackupValidationError)
   })
 

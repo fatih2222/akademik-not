@@ -1,5 +1,5 @@
-// Generates every app icon from one design (1.0 "Mürekkep" mark): an ink-indigo tile with a white "A"
-// whose crossbar is an amber highlighter stroke. Run: node scripts/generate-icons.mjs
+// Generates every app icon from one design (Şerh): an ink-indigo tile with a cream fountain-pen nib
+// and an amber ink stroke under it. Run: node scripts/generate-icons.mjs
 // Writes public/favicon.svg, public/apple-touch-icon.png and public/icons/*. Keep in sync with
 // src/components/ui/AppLogo.tsx (same paths, same colours).
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -7,13 +7,16 @@ import sharp from 'sharp'
 
 const TOP = '#3d55e8'
 const BOTTOM = '#17217a'
-const MARK = '#ffffff'
+const MARK = '#fffbf2'
 const HIGHLIGHT = '#ffc53d'
 
 const gradient = `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${TOP}"/><stop offset="1" stop-color="${BOTTOM}"/></linearGradient></defs>`
+// The nib's slit and breather hole are cut out with a mask, so the silhouette also works as a monochrome icon.
 const glyph = (mark = MARK, bar = HIGHLIGHT) =>
-  `<rect x="15" y="35" width="34" height="8" rx="2.5" fill="${bar}" transform="rotate(-5 32 39)"/>` +
-  `<path d="M18.5 50 L32 14.5 L45.5 50" fill="none" stroke="${mark}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`
+  `<g transform="translate(32 31.25) scale(0.86) translate(-32 -33.75)">` +
+  `<mask id="nib"><rect width="64" height="64" fill="#fff"/><path d="M32 36.5 V52.5" stroke="#000" stroke-width="1.6" stroke-linecap="round"/><circle cx="32" cy="34.5" r="2.3" fill="#000"/></mask>` +
+  `<path d="M32 53.75 L21 34.5 C20.25 33 20.5 31.25 21.75 30 L29 20.75 V14 H35 V20.75 L42.25 30 C43.5 31.25 43.75 33 43 34.5 Z" fill="${mark}" mask="url(#nib)"/>` +
+  `<path d="M22 58.75 C27.75 55.75 36.25 60.75 42 57.25" fill="none" stroke="${bar}" stroke-width="2.8" stroke-linecap="round"/></g>`
 const scaled = (scale, inner) => `<g transform="translate(32 32) scale(${scale}) translate(-32 -32)">${inner}</g>`
 const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${body}</svg>`
 

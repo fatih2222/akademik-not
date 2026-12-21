@@ -169,7 +169,7 @@ export async function readBackupFile(
   const kind = await detectBackupContainer(file)
   if (kind === 'zip') return readZipBackup(file, opts)
   if (kind === 'json') return decodeBackup(parseBackupText(await file.text()))
-  throw new BackupValidationError(['Bu dosya bir Akademik Not yedeği değil (.zip veya .json bekleniyordu).'])
+  throw new BackupValidationError(['Bu dosya bir Şerh (Akademik Not) yedeği değil (.zip veya .json bekleniyordu).'])
 }
 
 /* ---------------------------------- writing ------------------------------- */

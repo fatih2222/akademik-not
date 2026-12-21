@@ -1,4 +1,4 @@
-# Akademik Not
+# Şerh (eski adı: Akademik Not)
 
 Kitap ve PDF notların, düzenli ve kolay bulunur. **Sürüm 1.0**
 

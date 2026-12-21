@@ -1,4 +1,6 @@
-# Akademik Not — notes for Claude
+# Şerh (formerly Akademik Not) — notes for Claude
+
+The app was renamed Şerh on 2026-12-21. The URL (`/akademik-not/`), the backup `app` id `akademik-not` and the Drive folder "Akademik Not Yedekleri" keep the old name on purpose: changing them would cut users off from their data and backups.
 
 Local-first academic note-taking PWA (books + PDFs) for a Turkish user who mainly uses an Android tablet.
 UI text Turkish; code, identifiers and comments English. Talk to the user in Turkish.

@@ -72,7 +72,7 @@ export function SourceDetailPage() {
     let previous: string | null = null
     const timer = window.setTimeout(() => {
       previous = document.title
-      document.title = `${bookTitle} · Akademik Not`
+      document.title = `${bookTitle} · Şerh`
     }, 0)
     return () => {
       window.clearTimeout(timer)

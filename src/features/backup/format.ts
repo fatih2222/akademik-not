@@ -331,7 +331,7 @@ export function validateBackup(raw: unknown): BackupFile {
   if (!isObj(raw)) throw new BackupValidationError(['Dosya bir yedek nesnesi değil.'])
   const problems = new Problems()
   if (raw.app !== BACKUP_APP)
-    throw new BackupValidationError(['Bu dosya Akademik Not yedeği değil (app alanı uyuşmuyor).'])
+    throw new BackupValidationError(['Bu dosya Şerh (Akademik Not) yedeği değil (app alanı uyuşmuyor).'])
   const fv = raw.formatVersion
   if (typeof fv !== 'number' || !Number.isInteger(fv) || fv < BACKUP_MIN_FORMAT_VERSION || fv > BACKUP_FORMAT_VERSION) {
     const v = raw.formatVersion

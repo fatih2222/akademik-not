@@ -137,7 +137,7 @@ export async function renderQuoteCard(
   // Tiny app mark.
   ctx.font = font(MARK_SIZE)
   ctx.fillStyle = style.muted
-  ctx.fillText('Akademik Not', PAD, MARK_Y)
+  ctx.fillText('Şerh', PAD, MARK_Y)
 }
 
 /** PNG blob of the already-drawn canvas. */

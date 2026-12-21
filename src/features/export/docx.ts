@@ -161,7 +161,7 @@ export async function renderDocx(doc: ExportDocument): Promise<Blob> {
   }
 
   const file = new Document({
-    creator: 'Akademik Not',
+    creator: 'Şerh',
     title: doc.title,
     styles: { default: { document: { run: { font: 'Calibri', size: 22 } } } },
     sections: [{ children }],

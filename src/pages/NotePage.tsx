@@ -122,7 +122,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   const [title, setTitle] = useState(initial.title)
   // Browser tab / task switcher shows the page's own name.
   useEffect(() => {
-    document.title = `${pageLabel({ title, plainText: initial.plainText })} · Akademik Not`
+    document.title = `${pageLabel({ title, plainText: initial.plainText })} · Şerh`
   }, [title, initial.plainText])
   const [kind, setKind] = useState<NoteKind>(initial.kind)
   const [sourceId, setSourceId] = useState<string | null>(initial.sourceId)

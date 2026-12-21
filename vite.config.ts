@@ -60,8 +60,8 @@ export default defineConfig(({ command, isPreview }) => ({
         navigateFallback: 'index.html',
       },
       manifest: {
-        name: 'Akademik Not',
-        short_name: 'Akademik Not',
+        name: 'Şerh',
+        short_name: 'Şerh',
         description: 'Kitap ve PDF notların, düzenli ve kolay bulunur',
         lang: 'tr',
         id: '/akademik-not/',
