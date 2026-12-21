@@ -63,5 +63,14 @@ model on `.agy/bench/task.md`. Prefer fresh sessions per task: a long main conte
 - One way to add a note: `useNoteComposer().open(...)` from `src/components/compose`.
 - Diagnostics: Ayarlar → Tanılama gives a copyable report; ask the user for it when something breaks on the tablet.
 
+## Already built (don't re-propose)
+Google Drive backup (OAuth, automatic backup), pen input on PDFs (highlighter, eraser, palm rejection) and
+drawing blocks in notes, PDF "Sayfa sayfa" swipe page turns, Markdown import (Notlar → İçe aktar, Ayarlar →
+Yedekleme; pasted Markdown only offers "Biçimlendir"; 2026-12-21).
+
 ## Open ideas (not started)
-Google Drive sync, pen/handwriting input, PDF swipe page turns (viewer is continuous scroll).
+- Drive "another device has newer changes — Al" banner, using the existing merge (recipe in `PLAN-sonraki-tur.md`).
+- Fully automatic Drive sync: only after the banner; a silent merge bug would look like data loss.
+- Handwriting to text: no good free offline Turkish recognizer in the browser; needs research first.
+- Obsidian links and images in Markdown import, once import has been used for a while.
+- `shots/review.md` (2026-12-21): 14 review items not processed; many repeat earlier claims or are design choices.
