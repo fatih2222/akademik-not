@@ -62,6 +62,12 @@
   border: 0;
   outline: none;
 }
+/* The global :focus-visible ring (unlayered, same specificity, later) drew a square box past the rounded
+   panel; the search row itself is the focus indicator here. */
+.input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
 .input::placeholder {
   color: var(--color-text-subtle);
 }

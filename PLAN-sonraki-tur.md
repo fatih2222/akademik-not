@@ -10,7 +10,7 @@ Kararlar: Aşama 3 sonraya; yapıştırmada yalnızca "Biçimlendir" önerisi; k
   Bu yüzden 2a ve 2b işçiye gitmeden burada yapıldı (küçük iş, CLAUDE.md kural 1).
 - 1b'de çoklu dosya için kitap seçici yok: notlar Genel notlar'a gider (Notlar'daki toplu taşıma ile kitaba alınır).
 - `CLAUDE.md` "Open ideas" düzeltmesi bu oturumda yapılmadı (Kontrol Merkezi'ne öneri olarak bırakıldı).
-- Commit'ler: 3c0397f (1a), 97d5526 (2a), 4248633 (2b), 6eec6d0 (1b), bu dosya (4).
+- Commit'ler: 3c0397f (1a), 97d5526 (2a), 4248633 (2b), 6eec6d0 (1b), ac33987 (4), palet çerçevesi (son inceleme).
 
 ## Durum değerlendirmesi (kısa)
 - Uygulama olgun: kitap/PDF kitaplığı, not ağacı, alt sayfalar, `[[bağlantı]]`, OCR, dışa aktarma (Word/PDF/MD),
