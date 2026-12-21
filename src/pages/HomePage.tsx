@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useNoteComposer } from '../components/compose'
 import { readLastOpened } from '../components/palette'
@@ -45,6 +45,34 @@ import { QuickBackup } from '../features/backup'
 import styles from './HomePage.module.css'
 
 
+/*
+ * Settle gate: blocks that can appear above others (resume, remember, pinned, reading strip) load
+ * asynchronously, and showing each as it arrived pushed the page down under the user's finger.
+ * Each block reports when its data has loaded; the page stays invisible until all have (or 1 s passed).
+ */
+const GATE = ['backup', 'resume', 'remember', 'continue', 'strip', 'pinned', 'recent'] as const
+type GateKey = (typeof GATE)[number]
+const SETTLE_TIMEOUT_MS = 1000
+const ReadyContext = createContext<(key: GateKey) => void>(() => {})
+
+function useReportReady(key: GateKey, loaded: boolean) {
+  const report = useContext(ReadyContext)
+  useEffect(() => {
+    if (loaded) report(key)
+  }, [loaded, key, report])
+}
+
+function useSettled(): { settled: boolean; report: (key: GateKey) => void } {
+  const [ready, setReady] = useState<ReadonlySet<GateKey>>(() => new Set())
+  const [timedOut, setTimedOut] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setTimedOut(true), SETTLE_TIMEOUT_MS)
+    return () => clearTimeout(t)
+  }, [])
+  const report = useCallback((key: GateKey) => setReady((s) => (s.has(key) ? s : new Set(s).add(key))), [])
+  return { settled: timedOut || GATE.every((k) => ready.has(k)), report }
+}
+
 export function HomePage() {
   const [now] = useState(() => new Date())
   const subtitle = now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -54,6 +82,8 @@ export function HomePage() {
   const emptyLibrary = sources !== undefined && anyNote !== undefined && sources.length === 0 && anyNote.length === 0
   const sourceMap = useMemo(() => new Map<string, SourceRef>((sources ?? []).map((s) => [s.id, s])), [sources])
   const composer = useNoteComposer()
+  const { settled, report } = useSettled()
+  const backupReady = useCallback(() => report('backup'), [report])
 
   return (
     <Page width="wide">
@@ -76,8 +106,9 @@ export function HomePage() {
           </div>
         </Card>
       ) : (
-        <>
-          <QuickBackup />
+        <ReadyContext.Provider value={report}>
+          <div className={cx(!settled && styles.settling)} aria-busy={settled ? undefined : true} data-home-settled={settled ? 'true' : 'false'}>
+          <QuickBackup onReady={backupReady} />
 
           <div className={styles.grid}>
             <div className={styles.main}>
@@ -91,7 +122,8 @@ export function HomePage() {
               <RecentNotes sourceMap={sourceMap} />
             </div>
           </div>
-        </>
+          </div>
+        </ReadyContext.Provider>
       )}
     </Page>
   )
@@ -113,6 +145,10 @@ function ResumeCard() {
   const source = usePdf ? pdfSource : bookOk ? bookSource : null
   const note = lastNote && !lastNote.deletedAt ? lastNote : null
   const noteBook = useSource(note?.sourceId ?? undefined)
+  useReportReady(
+    'resume',
+    recent !== undefined && lastNote !== undefined && pdfSource !== undefined && bookSource !== undefined && noteBook !== undefined,
+  )
   if (!source && !note) return null
   const { page, percent } = resumeProgress(source?.currentPage, usePdf ? last.pdf!.page : undefined, source?.totalPages)
   const to = source ? (usePdf ? `/pdf/${last.pdf!.fileId}${page ? `?page=${page}` : ''}` : `/sources/${source.id}`) : ''
@@ -172,6 +208,7 @@ function ResumeCard() {
 
 function ContinueReading() {
   const list = useContinueReading(4)
+  useReportReady('continue', list !== undefined)
   return (
     <Section title="Okumaya devam et">
       {list === undefined ? (
@@ -242,6 +279,7 @@ function ReadingCard({ source: s }: { source: Source }) {
 
 function RecentNotes({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> }) {
   const notes = useRecentNotes(6)
+  useReportReady('recent', notes !== undefined)
   if (notes && notes.length === 0) return null
   return (
     <Section
@@ -269,6 +307,7 @@ function RecentNotes({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> 
 
 function Pinned({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> }) {
   const notes = usePinnedNotes(5)
+  useReportReady('pinned', notes !== undefined)
   if (!notes || notes.length === 0) return null
   return (
     <Section title="Sabitlenmiş notlar">
@@ -287,6 +326,7 @@ function Pinned({ sourceMap }: { sourceMap: ReadonlyMap<string, SourceRef> }) {
 
 function ReadingStrip({ sources }: { sources: readonly Source[] | undefined }) {
   const stats = useReadingStats()
+  useReportReady('strip', stats !== undefined)
   const [goal] = useYearlyGoal()
   if (!stats) return null
   const active =
@@ -331,6 +371,7 @@ function ReadingStrip({ sources }: { sources: readonly Source[] | undefined }) {
 
 function Remember({ sourceMap }: { sourceMap: Map<string, SourceRef> }) {
   const notes = useNoteSummaries()
+  useReportReady('remember', notes !== undefined)
   const [skip, setSkip] = useState(0)
   const [now] = useState(() => new Date())
   const picked = useMemo(() => (notes ? pickRemembered(notes, now, skip) : null), [notes, now, skip])

@@ -412,3 +412,8 @@
     transform: none;
   }
 }
+
+/* Until every home block has loaded (GATE in HomePage.tsx): laid out but not shown, so nothing jumps. */
+.settling {
+  visibility: hidden;
+}

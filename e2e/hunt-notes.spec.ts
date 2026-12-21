@@ -243,3 +243,19 @@ test('sidebar tree row menu: right-click, keyboard and the hover "⋯" button (m
   await expect(tp.getByRole('button', { name: /menüsü/ })).toBeHidden()
   await touch.close()
 })
+
+test('home page: blocks appear together, "Okumaya devam et" never moves after it shows', async ({ page }) => {
+  await page.goto('./')
+  await page.evaluate(async () => {
+    const d = await import('/src/data/index.ts')
+    await d.createSource({ title: 'Devlet ve İktidar', authors: ['Thomas Hobbes'], totalPages: 412, currentPage: 128, status: 'reading' })
+    await d.createNote({ title: 'Tez konusu fikirleri', plainText: 'Egemenlik kavramı.' })
+  })
+  await page.reload()
+  const h = page.getByRole('heading', { name: 'Okumaya devam et' })
+  await expect(h).toBeVisible()
+  const y0 = (await h.boundingBox())!.y
+  await page.waitForTimeout(1200)
+  expect((await h.boundingBox())!.y).toBe(y0)
+  await expect(page.getByRole('heading', { name: 'Kaldığın yerden devam' })).toBeVisible()
+})

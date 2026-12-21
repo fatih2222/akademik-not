@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, useToast } from '../../components/ui'
 import { createBackup } from './backup'
 import { backupFileName } from './format'
@@ -30,9 +30,13 @@ function describeAge(daysSince: number | null): string {
  * On tablets the share sheet opens (pick Google Drive); otherwise, or if sharing is not allowed
  * after the build, the file is downloaded. When a backup is due the line is highlighted.
  */
-export function QuickBackup() {
+/** `onReady` fires once the line knows whether it shows (the home page waits for it to avoid a jump). */
+export function QuickBackup({ onReady }: { onReady?: () => void } = {}) {
   const toast = useToast()
-  const { due, daysSince } = useBackupReminder()
+  const { due, daysSince, loaded } = useBackupReminder()
+  useEffect(() => {
+    if (loaded) onReady?.()
+  }, [loaded, onReady])
   const [busy, setBusy] = useState(false)
   const [driveBusy, setDriveBusy] = useState(false)
   const nudge = useDriveBackupNudge()
