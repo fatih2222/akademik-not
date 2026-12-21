@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useNoteComposer } from '../components/compose'
+import { useMarkdownImport, useNoteComposer } from '../components/compose'
 import { BulkBar } from '../components/notes/BulkBar'
 import { ShelfPickerDialog } from '../components/notes/BulkDialogs'
 import type { SourceRef } from '../components/notes/NoteGroupList'
@@ -28,6 +28,7 @@ import {
   SearchIcon,
   Select,
   Skeleton,
+  UploadIcon,
   cx,
   useToast,
   type LucideIcon,
@@ -56,6 +57,7 @@ const sameFolder = (a: FolderKey, b: FolderKey) =>
  */
 export function NotesPage() {
   const composer = useNoteComposer()
+  const mdImport = useMarkdownImport()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
   const notes = useNoteSummaries()
@@ -173,6 +175,12 @@ export function NotesPage() {
         subtitle={notes ? `${total} not · ${summary.books.length} kitap` : undefined}
         actions={
           <>
+            {!selectMode && (
+              <Button variant="secondary" icon={<UploadIcon size={18} />} onClick={mdImport.pick} disabled={mdImport.busy}>
+                İçe aktar
+              </Button>
+            )}
+            {mdImport.input}
             <Button
               variant={selectMode ? 'primary' : 'secondary'}
               icon={<SelectIcon size={18} />}

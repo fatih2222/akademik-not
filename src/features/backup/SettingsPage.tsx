@@ -9,6 +9,7 @@ import {
   Dialog,
   DownloadIcon,
   Field,
+  FileTextIcon,
   Input,
   LibraryIcon,
   MonitorIcon,
@@ -21,6 +22,7 @@ import {
   useToast,
 } from '../../components/ui'
 import { useYearlyGoal } from '../../components/reading/goal'
+import { useMarkdownImport } from '../../components/compose'
 import { ScaleSwitcher, THEME_LABELS, THEME_OPTIONS, usePreferences, type ThemePreference } from '../../components/preferences'
 import { createSnapshot, createBackup, mergeBackup, readBackupFile, restoreBackupWithReport } from './backup'
 import { BackupValidationError, backupFileName, type BackupCounts, type DecodedBackup } from './format'
@@ -212,6 +214,7 @@ export function SettingsPage() {
   const [reminderDays, setReminderDaysState] = useState<ReminderDays>(() => getReminderDays())
   const [storage, setStorage] = useState<StorageStatus | null>(null)
   const [stats, setStats] = useState<DataStats | null>(null)
+  const mdImport = useMarkdownImport()
   const restoreInput = useRef<HTMLInputElement>(null)
   const mergeInput = useRef<HTMLInputElement>(null)
   const reminder = useBackupReminder()
@@ -554,6 +557,25 @@ export function SettingsPage() {
               aria-label="Birleştirilecek yedek dosyası"
               onChange={(e) => void onPick(e, 'merge')}
             />
+          </div>
+
+          <div className={styles.group}>
+            <h3>
+              <Tile tone="info">
+                <FileTextIcon size={16} />
+              </Tile>
+              Markdown içe aktar
+            </h3>
+            <p className={styles.help}>
+              Obsidian, Notion veya başka bir uygulamadan dışa aktardığınız .md dosyalarını not olarak ekler. Birden çok dosya
+              seçebilirsiniz; notlar Genel notlar'a eklenir.
+            </p>
+            <div className={styles.actions}>
+              <Button onClick={mdImport.pick} disabled={mdImport.busy}>
+                Dosya seç…
+              </Button>
+            </div>
+            {mdImport.input}
           </div>
 
           {notice && (

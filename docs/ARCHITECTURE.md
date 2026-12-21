@@ -250,6 +250,12 @@ Live gallery of every component/state: `/dev/ui` (`src/app/DevUiGallery.tsx`).
 
 Data-layer tests: `src/data/repo.test.ts` (Vitest + `fake-indexeddb/auto`, node environment). Feature agents may add tests inside their own folder (`src/features/<name>/**/*.test.ts`); use `// @vitest-environment jsdom` (add `jsdom` dev dep and report it) if DOM is needed.
 
+## Markdown import
+- `components/notes/markdownImport.ts`: pure `markdownToDoc(md)` → TipTap doc (headings, lists, task lists, quotes, code, rules, GFM tables, inline marks, links); round-trips with `noteToMarkdown`.
+- `components/notes/markdownNote.ts`: `markdownNote(md, fileName)` (a leading H1 becomes the title, else the file name), `looksLikeMarkdown(text)` (≥ 2 distinct marker kinds), `MARKDOWN_MAX_BYTES` (2 MB).
+- One file → `useNoteComposer().open({ initialMarkdown, fileName })`. Several files → `importMarkdownFiles(files)` creates free notes directly (the one deliberate exception to the composer-only rule). Hook `useMarkdownImport()` (`components/compose`) gives the hidden file input; used on Notlar ("İçe aktar") and Ayarlar → Yedekleme ("Markdown içe aktar").
+- Paste: plain-text paste that looks like Markdown is pasted as is and a toast offers "Biçimlendir", which replaces the pasted range only if the document has not changed since (`NoteEditor` `handlePaste`). No silent conversion; never inside code blocks or when HTML is on the clipboard.
+
 ## Share target (Android "Paylaş")
 - The manifest declares `share_target` (POST multipart to `./share-target`: title, text, url, PDF files).
 - `public/share-target-sw.js` (loaded into the generated service worker via workbox `importScripts`)

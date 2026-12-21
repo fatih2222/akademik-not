@@ -10,6 +10,8 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { useNavigate } from 'react-router-dom'
 import { Icon, IconButton, usePrompt, useToast } from '../../components/ui'
+import { markdownToDoc } from '../../components/notes/markdownImport'
+import { looksLikeMarkdown } from '../../components/notes/markdownNote'
 import { createPage } from '../../data/pages'
 import { toEditorDoc } from './content'
 import { BoldIcon, FocusIcon, HighlightIcon, ItalicIcon, LinkIcon } from './editorIcons'
@@ -74,6 +76,7 @@ export function NoteEditor({ value, onChange, placeholder, noteId, onOpenSubpage
   const onChangeRef = useRef(onChange)
   const tipRef = useRef<Editor | null>(null)
   const promptRef = useRef(prompt)
+  const toastRef = useRef(toast)
   const dirty = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const linkRef = useRef<() => void>(() => undefined)
@@ -86,9 +89,10 @@ export function NoteEditor({ value, onChange, placeholder, noteId, onOpenSubpage
   useEffect(() => {
     onChangeRef.current = onChange
     promptRef.current = prompt
+    toastRef.current = toast
     navigateRef.current = navigate
     openSubpageRef.current = onOpenSubpage ?? ((id) => navigate(`/notes/${id}`))
-  }, [onChange, prompt, navigate, onOpenSubpage])
+  }, [onChange, prompt, toast, navigate, onOpenSubpage])
 
   /** Emit the current document if there are unreported changes. */
   const flush = useCallback(() => {
@@ -213,6 +217,35 @@ export function NoteEditor({ value, onChange, placeholder, noteId, onOpenSubpage
     editorProps: {
       attributes: { lang: 'tr', spellcheck: 'true', 'aria-label': 'Not içeriği' },
       handleKeyDown: (_view, event) => linkKeyRef.current(event) || slashKeyRef.current(event),
+      handlePaste: (view, event) => {
+        const text = event.clipboardData?.getData('text/plain') ?? ''
+        const html = event.clipboardData?.getData('text/html') ?? ''
+        if (html.trim() || view.state.selection.$from.parent.type.spec.code || !looksLikeMarkdown(text)) {
+          return false
+        }
+        const from = view.state.selection.from
+        window.setTimeout(() => {
+          const current = tipRef.current
+          if (!current || current.isDestroyed) return
+          const after = view.state.doc
+          const to = view.state.selection.from
+          toastRef.current.info('Markdown algılandı.', {
+            action: {
+              label: 'Biçimlendir',
+              onClick: () => {
+                const e = tipRef.current
+                if (!e || e.isDestroyed) return
+                if (e.state.doc !== after) {
+                  toastRef.current.info('Not değişti; biçimlendirilemedi.')
+                  return
+                }
+                e.chain().focus().insertContentAt({ from, to }, markdownToDoc(text).content as unknown[]).run()
+              },
+            },
+          })
+        }, 0)
+        return false
+      },
       handleDOMEvents: {
         // Ctrl/Cmd+K belongs to the editor (insert link): never let the global search shortcut see it.
         keydown: (_view, event) => {
