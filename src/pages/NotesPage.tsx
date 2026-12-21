@@ -157,7 +157,7 @@ export function NotesPage() {
     })
 
   const folderTitle =
-    folder === 'all' ? 'Tüm notlar' : folder === 'pinned' ? 'Sabitlenmiş' : folder === 'none' ? 'Kitapsız notlar' : (book?.title ?? 'Kitap')
+    folder === 'all' ? 'Tüm notlar' : folder === 'pinned' ? 'Sabitlenmiş' : folder === 'none' ? 'Genel notlar' : (book?.title ?? 'Kitap')
   // Keep the chosen folder in view (the strip scrolls sideways on narrow screens).
   const foldersRef = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -210,7 +210,7 @@ export function NotesPage() {
               <FolderItem icon={PinIcon} label="Sabitlenmiş" count={summary.pinned} active={folder === 'pinned'} onClick={() => openFolder('pinned')} />
             )}
             {summary.none > 0 && (
-              <FolderItem icon={FileTextIcon} label="Kitapsız notlar" count={summary.none} active={folder === 'none'} onClick={() => openFolder('none')} />
+              <FolderItem icon={FileTextIcon} label="Genel notlar" count={summary.none} active={folder === 'none'} onClick={() => openFolder('none')} />
             )}
             {summary.books.length > 0 && <div className={styles.folderHeading}>Kitaplar</div>}
             {summary.books.map((b) => {
