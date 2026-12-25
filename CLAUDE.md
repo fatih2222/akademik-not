@@ -31,8 +31,14 @@ docx (export, lazy), vite-plugin-pwa, Playwright.
 ## Model routing (price/performance)
 Two separate budgets: the user's **Claude plan** (tight, protect it) and their **Google AI Pro** via Antigravity
 (`agy usage` shows it; a Gemini pool and a separate Claude pool, each with 5-hour and weekly limits).
-Main session = Opus 5.5 orchestrator: plans, writes `.agy/task.md`, reviews `git diff`, runs ALL checks
-(incl. CI's dev-only Playwright set), commits. Measured 2026-12-18 (`scripts\agy-bench.cmd`), weekly quota per run:
+Main session: plans, writes `.agy/task.md`, reviews `git diff`, runs ALL checks (incl. CI's dev-only Playwright set),
+commits. Pick its model and effort at the start (changing effort midway can throw away the prompt cache):
+- Sonnet 5.6 `medium`: a small, well-scoped fix (`low` for text or colour tweaks).
+- Opus 5.6 `medium`: multi-file or unclear work, orchestrating workers. `high`: hard bugs, edge cases, anything touching
+  Dexie schema, backup/merge, Drive or the draft journal. `xhigh` only after `high` fell short; `max` only when the user asks.
+
+Antigravity workers, measured 2026-12-18 (`scripts\agy-bench.cmd`), weekly quota per run (its Claude models are still 5.5;
+no 5.6 there as of 2026-12-25, `agy models`):
 | model | small CSS task | complex task (Markdown parser, ~600-1000 lines) | complex: 5-hour quota |
 |---|---|---|---|
 | Gemini 4 Hydrogen | 0.11% | 0.31%, 2.5 min | 0.6% |
@@ -53,7 +59,7 @@ from the model. Workers' output is still never final: on the CSS task all four b
 3. Visual review: `npm run review` (Gemini 4 Neon). Bulk reading, logs, codebase questions:
    `gemini-4-hydrogen-low` in `plan` mode. Second-opinion code review: `gemini-4-neon-medium` (`plan`).
 4. Claude Code subagents (Claude plan) only when the work needs this app's tools (browser pane, terminal,
-   Playwright loop) or Google quota is out: Haiku 5.5 search/mechanical, Sonnet 5.5 normal work.
+   Playwright loop) or Google quota is out: Haiku 5.5 search/mechanical, Sonnet 5.6 (`medium`) normal work.
    Opus 5.5 via agy or Opus/Fable subagents only when the user asks.
 Workers run `npm.cmd run typecheck` / `run lint` / `test` themselves (`scripts/agy-worker-settings.json`: only those
 three allowed; git, gh, npx and package installs denied; tested 2026-12-18). Playwright and the final check stay
