@@ -2,7 +2,7 @@
  * Word (.docx) renderer. Loaded lazily (dynamic import from the dialog) so the `docx` package
  * never enters the main bundle.
  */
-import { BorderStyle, Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx'
+import { BorderStyle, Document, ExternalHyperlink, HeadingLevel, Packer, Paragraph, TextRun } from 'docx'
 import { tableRowText, type Block, type ExportDocument, type ExportNote, type ExportSection, type Run } from './model'
 
 const HEADINGS = [
@@ -24,25 +24,46 @@ interface Ctx {
   quote: boolean
 }
 
-function runsToText(runs: Run[], extra: { color?: string; size?: number; italics?: boolean } = {}): TextRun[] {
-  const out: TextRun[] = []
+const SAFE_HREF = /^(https?:|mailto:|tel:)/i
+const HEX_COLOR = /^#[0-9a-f]{6}$/i
+
+function runsToText(runs: Run[], extra: { color?: string; size?: number; italics?: boolean } = {}): (TextRun | ExternalHyperlink)[] {
+  const out: (TextRun | ExternalHyperlink)[] = []
   for (const r of runs) {
-    r.text.split('\n').forEach((part, i) => {
-      out.push(
+    const isLink = !!r.href && SAFE_HREF.test(r.href)
+    const shading =
+      r.highlight !== undefined ? { fill: HEX_COLOR.test(r.highlight) ? r.highlight.slice(1) : 'FFF3B0' } : undefined
+    const pieces = r.text.split('\n').map(
+      (part, i) =>
         new TextRun({
           text: part,
           bold: r.bold,
           italics: r.italic || extra.italics,
           strike: r.strike,
-          underline: r.underline ? {} : undefined,
-          color: extra.color,
+          underline: r.underline || isLink ? {} : undefined,
+          font: r.code ? 'Consolas' : undefined,
+          shading,
+          color: isLink ? '1155CC' : extra.color,
           size: extra.size,
           break: i > 0 ? 1 : undefined,
         }),
-      )
-    })
+    )
+    if (isLink) out.push(new ExternalHyperlink({ link: r.href!, children: pieces }))
+    else out.push(...pieces)
   }
   return out
+}
+
+function bibHtmlToRuns(html: string): TextRun[] {
+  const unescape = (s: string) =>
+    s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+  const runs: TextRun[] = []
+  for (const part of html.split(/(<i>[\s\S]*?<\/i>)/)) {
+    if (!part) continue
+    const m = /^<i>([\s\S]*)<\/i>$/.exec(part)
+    runs.push(new TextRun({ text: unescape(m ? m[1] : part), italics: !!m }))
+  }
+  return runs
 }
 
 function baseLeft(ctx: Ctx): number {
@@ -64,6 +85,16 @@ function blocksToParagraphs(blocks: Block[], ctx: Ctx): Paragraph[] {
             border: ctx.quote
               ? { left: { style: BorderStyle.SINGLE, size: 12, color: 'A0A0A0', space: 8 } }
               : undefined,
+            spacing: { after: 120 },
+          }),
+        )
+        break
+      case 'code':
+        out.push(
+          new Paragraph({
+            children: b.text.split('\n').map((line, i) => new TextRun({ text: line, font: 'Consolas', size: 20, break: i > 0 ? 1 : undefined })),
+            indent: { left: baseLeft(ctx) + LIST_STEP / 2 },
+            shading: { fill: 'F5F5F3' },
             spacing: { after: 120 },
           }),
         )
@@ -149,15 +180,16 @@ export async function renderDocx(doc: ExportDocument): Promise<Blob> {
 
   if (doc.bibliography.length > 0) {
     children.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: 'Kaynakça' })] }))
-    for (const citation of doc.bibliography) {
+    doc.bibliography.forEach((citation, i) => {
+      const html = doc.bibliographyHtml?.[i]
       children.push(
         new Paragraph({
-          children: [new TextRun({ text: citation })],
+          children: html ? bibHtmlToRuns(html) : [new TextRun({ text: citation })],
           indent: { left: LIST_STEP * 2, hanging: LIST_STEP * 2 },
           spacing: { after: 120 },
         }),
       )
-    }
+    })
   }
 
   const file = new Document({

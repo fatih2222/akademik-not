@@ -27,11 +27,13 @@ function inline(nodes: MdNode[] = []): string {
   return nodes
     .map((n) => {
       if (n.type === 'hardBreak') return '  \n'
+      if (n.type === 'noteLink') return `[[${String(n.attrs?.label ?? '')}]]`
       let t = n.text ?? inline(n.content)
       if (!t) return ''
       for (const m of n.marks ?? []) {
         if (m.type === 'bold') t = `**${t}**`
         else if (m.type === 'italic') t = `*${t}*`
+        else if (m.type === 'underline') t = `<u>${t}</u>`
         else if (m.type === 'strike') t = `~~${t}~~`
         else if (m.type === 'code') t = `\`${t}\``
         else if (m.type === 'highlight') t = `==${t}==`
@@ -65,6 +67,16 @@ function block(node: MdNode, depth = 0): string {
         .split('\n')
         .map((l) => `> ${l}`.trimEnd())
         .join('\n')
+    case 'pageQuote': {
+      const body = inline(kids)
+      const page = typeof node.attrs?.page === 'number' && node.attrs.page > 0 ? ` (s. ${node.attrs.page})` : ''
+      return `${body}${page}`
+        .split('\n')
+        .map((l) => `> ${l}`.trimEnd())
+        .join('\n')
+    }
+    case 'drawing':
+      return '_[Çizim]_'
     case 'codeBlock':
       return `\`\`\`\n${inline(kids)}\n\`\`\``
     case 'horizontalRule':
@@ -89,8 +101,24 @@ function listItem(node: MdNode, bullet: string, depth: number): string {
   return `${bullet}${checked}${indent(body, ' '.repeat(bullet.length))}`
 }
 
+function cellText(cell: MdNode): string {
+  const parts: string[] = []
+  const visit = (n: MdNode) => {
+    if (n.type === 'paragraph' || n.type === 'heading' || n.type === 'pageQuote') {
+      const t = inline(n.content).replace(/\s*\n\s*/g, ' ').trim()
+      if (t) parts.push(t)
+    } else if (n.content?.length) {
+      n.content.forEach(visit)
+    } else if (n.text) {
+      parts.push(n.text)
+    }
+  }
+  ;(cell.content ?? []).forEach(visit)
+  return parts.join(' ').replace(/\|/g, '\\|')
+}
+
 function table(rows: MdNode[]): string {
-  const cells = rows.map((r) => (r.content ?? []).map((c) => inline(c.content?.[0]?.content).replace(/\|/g, '\\|')))
+  const cells = rows.map((r) => (r.content ?? []).map(cellText))
   if (cells.length === 0) return ''
   const width = Math.max(...cells.map((r) => r.length))
   const pad = (r: string[]) => `| ${Array.from({ length: width }, (_, i) => r[i] ?? '').join(' | ')} |`

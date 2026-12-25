@@ -52,10 +52,10 @@ export class InkStore {
         .load(page)
         .catch((err) => {
           console.error('PDF ink load failed', err)
-          return EMPTY
+          return null // stays unloaded: the next try reads it again
         })
         .then((strokes) => {
-          if (!this.pages.has(page)) this.pages.set(page, strokes)
+          if (strokes && !this.pages.has(page)) this.pages.set(page, strokes)
           this.loading.delete(page)
           this.emit(page)
         })
@@ -104,7 +104,9 @@ export class InkStore {
   /** Add a finished stroke (waits for the page to load first so nothing is overwritten). */
   add(page: number, stroke: InkStroke): void {
     if (!this.pages.has(page)) {
-      void this.ensure(page).then(() => this.add(page, stroke))
+      void this.ensure(page).then(() => {
+        if (this.pages.has(page)) this.add(page, stroke)
+      })
       return
     }
     const before = this.get(page)

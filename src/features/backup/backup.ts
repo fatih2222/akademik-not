@@ -345,6 +345,17 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
     // Notes already counted by planMerge as `danglingFixed`; do not double count them.
     const repairs = mergeReports(emptyReport(), { ...fixed.report, notesSourceCleared: 0 })
 
+    // A backup without files never takes the PDF away from a book, and a later full one connects it again.
+    const localPdfOf = new Map(sources.map((s) => [s.id, s.pdfFileId]))
+    const sourcesPut = fixed.sources.map((s) => {
+      const own = s.pdfFileId ? undefined : localPdfOf.get(s.id)
+      return own && finalPdfIds.has(own) ? { ...s, pdfFileId: own } : s
+    })
+    const putIds = new Set(sourcesPut.map((s) => s.id))
+    const relink = data.sources.filter(
+      (s) => s.pdfFileId && finalPdfIds.has(s.pdfFileId) && !putIds.has(s.id) && finalSourceIds.has(s.id) && !localPdfOf.get(s.id),
+    )
+
     // Removals first (tombstoned locally), then additions.
     if (plan.pdfFilesDelete.length) {
       await db.pdfPageTexts.where('fileId').anyOf(plan.pdfFilesDelete).delete()
@@ -371,7 +382,8 @@ export async function mergeBackup(data: DecodedBackup, db: AkademikNotDB = defau
           s.collectionIds = strip(s.collectionIds)
         })
     }
-    await db.sources.bulkPut(fixed.sources)
+    await db.sources.bulkPut(sourcesPut)
+    for (const s of relink) await db.sources.update(s.id, { pdfFileId: s.pdfFileId })
     await db.notes.bulkPut(fixed.notes.map(withLinks))
     await db.concepts.bulkPut(plan.conceptsPut)
     await db.readingSessions.bulkPut(plan.readingSessionsPut)

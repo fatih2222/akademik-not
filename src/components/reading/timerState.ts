@@ -7,6 +7,8 @@ export interface TimerState {
   /** Start of the current run segment; null while paused. */
   runningSince: number | null
   fromPage?: number
+  /** When the app was last hidden while running (the app may be killed after that). */
+  hiddenAt?: number
 }
 
 export const TIMER_KEY = 'akademik-not:readingTimer'
@@ -48,6 +50,7 @@ export function loadTimer(): TimerState | null {
       startedAt: v.startedAt,
       accumulatedMs: v.accumulatedMs,
       runningSince: typeof v.runningSince === 'number' ? v.runningSince : null,
+      hiddenAt: typeof v.hiddenAt === 'number' ? v.hiddenAt : undefined,
       fromPage: typeof v.fromPage === 'number' ? v.fromPage : undefined,
     }
   } catch {

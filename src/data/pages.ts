@@ -61,6 +61,16 @@ export function buildPageTree(notes: readonly Note[]): PageTree {
       childCount: 0,
     })
   }
+  // Crossing moves on two devices can merge into a loop: cut it, or the whole loop would be hidden.
+  for (const node of byId.values()) {
+    const seen = new Set<string>()
+    let up = node.parentId ? byId.get(node.parentId) : undefined
+    while (up && up !== node && !seen.has(up.id)) {
+      seen.add(up.id)
+      up = up.parentId ? byId.get(up.parentId) : undefined
+    }
+    if (up === node) node.parentId = null
+  }
   const children = new Map<string, PageNode[]>()
   const roots: PageNode[] = []
   for (const node of byId.values()) {

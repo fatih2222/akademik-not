@@ -58,21 +58,21 @@ export function ReadingSessionControl({ source, getPage }: Props) {
   // app is hidden for more than a few minutes (the time until hiding is kept).
   useEffect(() => {
     if (!running) return
-    let hiddenAt = 0
     const onVis = () => {
+      const t = loadTimer()
       if (document.visibilityState === 'hidden') {
-        hiddenAt = Date.now()
+        if (t) saveTimer({ ...t, hiddenAt: Date.now() })
         return
       }
-      const t = loadTimer()
+      const hiddenAt = t?.hiddenAt
       if (hiddenAt && t?.runningSince != null && Date.now() - hiddenAt > IDLE_PAUSE_MS) {
-        const paused = { ...t, accumulatedMs: elapsedMs(t, hiddenAt), runningSince: null }
+        const paused = { ...t, accumulatedMs: elapsedMs(t, hiddenAt), runningSince: null, hiddenAt: undefined }
         saveTimer(paused)
         setTimer(paused)
         toast.info('Uygulamadan uzun süre ayrıldığınız için okuma oturumu duraklatıldı.')
-      }
-      hiddenAt = 0
+      } else if (hiddenAt && t) saveTimer({ ...t, hiddenAt: undefined })
     }
+    onVis() // also after the app was killed while hidden
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [running, toast])

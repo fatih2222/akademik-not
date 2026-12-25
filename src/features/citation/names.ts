@@ -62,7 +62,7 @@ export function parseNames(list: readonly string[] | undefined): PersonName[] {
 /** "Ahmet Hamdi" → "A. H.", "Jean-Paul" → "J.-P.". */
 export function initials(given: string): string {
   return given
-    .split(' ')
+    .split(/\s+|(?<=\.)(?=[^\s-])/)
     .filter(Boolean)
     .map((token) =>
       token

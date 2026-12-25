@@ -283,22 +283,25 @@ function PdfViewerInner({
     let cancelled = false
     void (async () => {
       const acc: PageSize[] = []
-      try {
-        for (let p = 1; p <= doc.numPages; p++) {
+      for (let p = 1; p <= doc.numPages; p++) {
+        let size = acc[acc.length - 1] ?? DEFAULT_SIZE
+        try {
           const page = await doc.getPage(p)
           const vp = page.getViewport({ scale: 1 })
-          acc.push({ w: vp.width, h: vp.height })
+          size = { w: vp.width, h: vp.height }
           page.cleanup()
+        } catch (err) {
           if (cancelled) return
-          if (p === 1 || p % 25 === 0) setSizes(acc.slice())
-          if (p % 10 === 0) await new Promise((r) => setTimeout(r, 0))
+          console.error('PDF page size failed', p, err)
         }
+        acc.push(size)
         if (cancelled) return
-        setSizes(acc.slice())
-        setSizesDone(true)
-      } catch (err) {
-        if (!cancelled) console.error('PDF size scan failed', err)
+        if (p === 1 || p % 25 === 0) setSizes(acc.slice())
+        if (p % 10 === 0) await new Promise((r) => setTimeout(r, 0))
       }
+      if (cancelled) return
+      setSizes(acc.slice())
+      setSizesDone(true)
     })()
     return () => {
       cancelled = true
@@ -1066,8 +1069,11 @@ function PdfViewerInner({
   }
 
   const activePage = search.active?.page
+  const followedSerial = useRef(-1)
   useEffect(() => {
     if (!searchOpen || !activePage) return
+    if (followedSerial.current === search.serial) return
+    followedSerial.current = search.serial
     // Jumping to a match must never take the cursor out of the search field: the user is still
     // typing ("h" finds matches before "ello" arrives). Keep it there through the page change.
     const input = searchInputRef.current

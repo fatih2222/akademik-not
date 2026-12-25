@@ -13,7 +13,8 @@ const TR_FOLD: Record<string, string> = {
 }
 const TR_FOLD_RE = /[ıçğöşü]/g
 const MARKS_RE = /\p{M}+/gu
-const APOSTROPHE_SUFFIX_RE = /['’‘`´ʼ]\p{L}*/gu
+// Drop Turkish case suffixes after an apostrophe ("Kant'ın" -> "kant"), but keep "Kur'an".
+const APOSTROPHE_SUFFIX_RE = /(?<!(?:^|[^\p{L}\p{N}])kur)['’‘`´ʼ]\p{L}*/giu
 const WORD_RE = /[\p{L}\p{N}]+/gu
 
 /**

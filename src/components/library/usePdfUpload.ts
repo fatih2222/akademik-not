@@ -65,7 +65,9 @@ export function usePdfUpload({ onSingleAdded }: Options = {}) {
             void indexPdfText(pdfFile.id)
               .then(() => getPdfIndexStatus(pdfFile.id))
               .then((st) => {
-                if (st.scannedLikely) {
+                if (st.pageCount === 0) {
+                  toast.error(`“${label}” açılamadı; parola korumalı ya da bozuk olabilir.`, { key: `pdf-index-${pdfFile.id}` })
+                } else if (st.scannedLikely) {
                   toast.info(`“${label}” taranmış bir PDF; içinde arama yapılamaz.`, { duration: 4000, key: `pdf-index-${pdfFile.id}` })
                 } else if (st.pageCount > 0 && st.indexedPages < st.pageCount) {
                   toast.error(`“${label}” tam dizinlenemedi (${st.indexedPages}/${st.pageCount}). Kaynak sayfasından sürdürebilirsiniz.`, { key: `pdf-index-${pdfFile.id}` })

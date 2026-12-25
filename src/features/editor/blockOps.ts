@@ -120,7 +120,17 @@ const LIST_TYPES = new Set(['bulletList', 'orderedList', 'taskList'])
 
 /** Blocks the "Dönüştür" menu can turn into other text blocks. */
 export function canConvert(node: PMNode): boolean {
-  return node.type.name === 'paragraph' || node.type.name === 'heading' || node.type.name === 'blockquote' || LIST_TYPES.has(node.type.name)
+  let safe = true
+  node.descendants((n) => {
+    if (n.isBlock && n.isAtom) {
+      safe = false
+      return false
+    }
+  })
+  return (
+    safe &&
+    (node.type.name === 'paragraph' || node.type.name === 'heading' || node.type.name === 'blockquote' || LIST_TYPES.has(node.type.name))
+  )
 }
 
 function textblocksOf(node: PMNode): PMNode[] {

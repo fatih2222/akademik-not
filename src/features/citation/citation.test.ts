@@ -39,9 +39,11 @@ describe('name parsing', () => {
     expect(parseName('   ')).toBeNull()
   })
 
-  it('makes initials, including hyphenated and Turkish letters', () => {
+  it('makes initials, including hyphenated, compact dotted and Turkish letters', () => {
     expect(initials('Ahmet Hamdi')).toBe('A. H.')
     expect(initials('Jean-Paul')).toBe('J.-P.')
+    expect(initials('J.-P.')).toBe('J.-P.')
+    expect(initials('J.R.R.')).toBe('J. R. R.')
     expect(initials('İsmail')).toBe('İ.')
     expect(initials('Çağla Şükrü')).toBe('Ç. Ş.')
   })
@@ -164,6 +166,15 @@ describe('MLA 9', () => {
     )
     expect(formatCitation(src, 'mla').text).toContain('Erişim: 5 Mart 2024.')
   })
+
+  it('names the editor for editor-only books (tr and en)', () => {
+    const edited: CitableSource = { type: 'book', title: 'Derleme', authors: [], editors: ['Ayşe Demir'], year: 2020, publisher: 'Y' }
+    expect(formatCitation(edited, 'mla').text).toBe('Demir, Ayşe, ed. Derleme. Y, 2020.')
+    expect(formatCitation(edited, 'mla', { lang: 'en' }).text).toBe('Demir, Ayşe, editor. Derleme. Y, 2020.')
+    expect(formatCitation({ ...edited, editors: ['Ayşe Demir', 'Ali Ak'] }, 'mla', { lang: 'en' }).text).toBe(
+      'Demir, Ayşe, and Ali Ak, editors. Derleme. Y, 2020.',
+    )
+  })
 })
 
 describe('Chicago author-date', () => {
@@ -191,6 +202,14 @@ describe('Chicago author-date', () => {
     )
     expect(c.text).toBe('Yılmaz, Ahmet. 2020. Report. Accessed March 5, 2024. https://example.org/r.pdf')
   })
+
+  it('names the editor for editor-only books (tr and en)', () => {
+    const edited: CitableSource = { type: 'book', title: 'Derleme', authors: [], editors: ['Ayşe Demir'], year: 2020, publisher: 'Y' }
+    expect(formatCitation(edited, 'chicago').text).toBe('Demir, Ayşe, ed. 2020. Derleme. Y.')
+    expect(formatCitation({ ...edited, editors: ['Ayşe Demir', 'Ali Ak'] }, 'chicago', { lang: 'en' }).text).toBe(
+      'Demir, Ayşe, and Ali Ak, eds. 2020. Derleme. Y.',
+    )
+  })
 })
 
 describe('Harvard', () => {
@@ -211,6 +230,20 @@ describe('Harvard', () => {
   it('shows the access date with Available at for web sources', () => {
     const c = formatCitation({ type: 'pdf', title: 'Report', authors: ['Ahmet Yılmaz'], year: 2020, url: 'https://example.org/r.pdf', accessedAt: MAR_5_2024 }, 'harvard', { lang: 'en' })
     expect(c.text).toBe('Yılmaz, A. (2020) Report. Available at: https://example.org/r.pdf (Accessed: 5 March 2024).')
+  })
+
+  it('names the editor for editor-only books and omits extra dot on authorless entries', () => {
+    const edited: CitableSource = { type: 'book', title: 'Derleme', authors: [], editors: ['Ayşe Demir'], year: 2020, publisher: 'Y' }
+    expect(formatCitation(edited, 'harvard').text).toBe('Demir, A. (ed.) (2020) Derleme. Y.')
+    expect(formatCitation({ ...edited, editors: ['Ayşe Demir', 'Ali Ak'] }, 'harvard', { lang: 'en' }).text).toBe(
+      'Demir, A. and Ak, A. (eds.) (2020) Derleme. Y.',
+    )
+    expect(formatCitation({ type: 'book', title: 'Derleme', authors: [], year: 2020, publisher: 'Y' }, 'harvard').text).toBe(
+      'Derleme (2020) Y.',
+    )
+    expect(formatCitation({ type: 'book', title: 'X', authors: ['Tolkien, J.R.R.'], year: 2020 }, 'harvard').text).toBe(
+      'Tolkien, J. R. R. (2020) X.',
+    )
   })
 })
 

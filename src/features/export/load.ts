@@ -104,7 +104,23 @@ export async function loadExportData(scope: ExportScope, options: LoadOptions = 
   }
   const shelfNotes = await listNotesByCollection(scope.collectionId)
   const withKids = options.includeChildren === false ? shelfNotes : [...shelfNotes, ...(await descendantsOf(shelfNotes))]
-  const looseNotes = withKids.filter((n) => !inSources.has(n.id) && (!n.sourceId || options.includeChildren !== false))
+  const rest = withKids.filter((n) => !inSources.has(n.id))
+  const looseNotes: Note[] = []
+  const bySource = new Map(sources.map((s) => [s.id, s]))
+  for (const n of rest) {
+    const src = n.sourceId ? await getSource(n.sourceId) : undefined
+    if (!src || src.deletedAt) {
+      looseNotes.push(n)
+      continue
+    }
+    let entry = bySource.get(src.id)
+    if (!entry) {
+      entry = { id: src.id, title: src.title, citable: src, notes: [] }
+      bySource.set(src.id, entry)
+      sources.push(entry)
+    }
+    entry.notes.push(n)
+  }
   return {
     title: collection.name,
     sources,

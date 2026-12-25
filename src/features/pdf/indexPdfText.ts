@@ -82,14 +82,21 @@ async function runIndex(fileId: string, options: IndexPdfTextOptions): Promise<v
       if (options.signal?.aborted) break
       const id = `${fileId}:${p}`
       if (existing.has(id)) continue
-      const page = await doc.getPage(p)
-      const content = await page.getTextContent()
-      batch.push({ id, fileId, page: p, text: joinTextItems(content.items as { str?: string; hasEOL?: boolean }[]) })
-      page.cleanup()
+      try {
+        const page = await doc.getPage(p)
+        const content = await page.getTextContent()
+        batch.push({ id, fileId, page: p, text: joinTextItems(content.items as { str?: string; hasEOL?: boolean }[]) })
+        page.cleanup()
+      } catch (err) {
+        if (options.signal?.aborted) break
+        console.error('PDF page skipped', p, err)
+        continue
+      }
       if (batch.length >= 5) await flush()
       await yieldToUi()
     }
     await flush()
+    if (!options.signal?.aborted && indexed < numPages) emit({ fileId, indexedPages: indexed, pageCount: numPages, done: true })
   } catch (err) {
     if (!options.signal?.aborted) console.error('indexPdfText failed', err)
   } finally {

@@ -287,6 +287,26 @@ function indentOf(line: string): number {
   return n
 }
 
+function stripIndent(line: string, max: number): string {
+  let col = 0
+  let idx = 0
+  while (idx < line.length && col < max) {
+    if (line[idx] === ' ') {
+      col++
+      idx++
+    } else if (line[idx] === '\t') {
+      col += 4 - (col % 4)
+      idx++
+    } else break
+  }
+  return line.slice(idx)
+}
+
+function interruptsList(line: string): boolean {
+  const m = matchItem(line)
+  return !!m && (m.kind !== 'ordered' || m.start === 1)
+}
+
 function startsBlock(line: string): boolean {
   return FENCE_OPEN.test(line) || HR.test(line) || HEADING.test(line) || QUOTE.test(line)
 }
@@ -423,6 +443,41 @@ function parseList(lines: string[], startIdx: number, base: number): { node: Nod
     }
     if (ind < base + 2 && (startsBlock(line) || isTableStart(lines, i))) break
     const cur = items[items.length - 1]
+    if (ind >= base + 2 && cur) {
+      const stripped = stripIndent(line, ind)
+      const fence = FENCE_OPEN.exec(stripped)
+      if (fence) {
+        const marker = fence[1]
+        const closeRe = new RegExp(`^ {0,3}${marker[0] === '`' ? '`' : '~'}{${marker.length},}[ \\t]*$`)
+        const chunk: string[] = [stripped]
+        i++
+        while (i < lines.length) {
+          const s = stripIndent(lines[i], ind)
+          chunk.push(s)
+          i++
+          if (closeRe.test(s)) break
+        }
+        cur.blocks.push(...parseBlocks(chunk))
+        cur.newPara = false
+        continue
+      }
+      if (QUOTE.test(stripped)) {
+        const chunk: string[] = []
+        while (i < lines.length && indentOf(lines[i]) >= base + 2 && QUOTE.test(stripIndent(lines[i], ind))) {
+          chunk.push(stripIndent(lines[i], ind))
+          i++
+        }
+        cur.blocks.push(...parseBlocks(chunk))
+        cur.newPara = false
+        continue
+      }
+      if (HR.test(stripped) || HEADING.test(stripped)) {
+        cur.blocks.push(...parseBlocks([stripped]))
+        cur.newPara = false
+        i++
+        continue
+      }
+    }
     const last = cur.blocks[cur.blocks.length - 1]
     if (Array.isArray(last) && !cur.newPara) last.push(line)
     else cur.blocks.push([line])
@@ -528,7 +583,7 @@ function parseBlocks(lines: string[]): Node[] {
       i < lines.length &&
       !isBlank(lines[i]) &&
       !startsBlock(lines[i]) &&
-      !matchItem(lines[i]) &&
+      !interruptsList(lines[i]) &&
       !isTableStart(lines, i)
     ) {
       para.push(lines[i++])

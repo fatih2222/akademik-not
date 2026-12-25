@@ -23,6 +23,9 @@ const HIGHLIGHT_FILL = '#ffd60a'
 let printedIds: ReadonlySet<string> = new Set()
 const anchorOf = (id: string) => `n-${id}`
 
+const SAFE_HREF = /^(https?:|mailto:|tel:)/i
+const HEX_COLOR = /^#[0-9a-f]{6}$/i
+
 function runHtml(run: Run): string {
   if (run.text === '\n') return '<br>'
   if (run.missing) return `<em class="gone">${escapeHtml(run.text)}</em>`
@@ -33,10 +36,16 @@ function runHtml(run: Run): string {
       : `<em>${title}</em>`
   }
   let t = escapeHtml(run.text)
+  if (run.code) t = `<code>${t}</code>`
   if (run.bold) t = `<strong>${t}</strong>`
   if (run.italic) t = `<em>${t}</em>`
   if (run.underline) t = `<u>${t}</u>`
   if (run.strike) t = `<s>${t}</s>`
+  if (run.highlight !== undefined) {
+    const style = HEX_COLOR.test(run.highlight) ? ` style="background:${run.highlight}"` : ''
+    t = `<mark${style}>${t}</mark>`
+  }
+  if (run.href && SAFE_HREF.test(run.href)) t = `<a href="${escapeHtml(run.href)}">${t}</a>`
   return t
 }
 
@@ -71,6 +80,8 @@ function blocksHtml(blocks: Block[]): string {
         }
         case 'paragraph':
           return `<p>${inlineHtml(b.runs)}</p>`
+        case 'code':
+          return `<pre><code>${escapeHtml(b.text)}</code></pre>`
         case 'quote':
           return `<blockquote>${blocksHtml(b.blocks)}</blockquote>`
         case 'list': {
@@ -145,6 +156,9 @@ p { margin: 0 0 0.6em; orphans: 3; widows: 3; }
 .note.short { break-inside: avoid; page-break-inside: avoid; }
 blockquote { margin: 0.6em 0 0.8em 0.4em; padding: 0.1em 0 0.1em 1em; border-left: 2.5pt solid #999; font-style: italic; font-size: 11.5pt; color: #222; break-inside: avoid; page-break-inside: avoid; }
 blockquote p { margin-bottom: 0.4em; }
+code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 9.5pt; }
+pre { margin: 0.6em 0 0.9em; padding: 0.55em 0.75em; background: #f5f5f3; border-radius: 4pt; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; page-break-inside: avoid; }
+mark { background: #fff3b0; color: inherit; padding: 0 0.1em; }
 ul, ol { margin: 0 0 0.7em; padding-left: 1.4em; }
 li > p { margin-bottom: 0.2em; }
 table { width: 100%; border-collapse: collapse; margin: 0.6em 0 0.9em; font-size: 10pt; break-inside: avoid; page-break-inside: avoid; }
@@ -369,7 +383,7 @@ export function renderHtml(doc: ExportDocument): string {
   for (const section of doc.sections) sectionHtml(section, 2, parts)
   if (doc.bibliography.length > 0) {
     parts.push(
-      `<section class="bib"><h2>Kaynakça</h2><ul>${doc.bibliography.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul></section>`,
+      `<section class="bib"><h2>Kaynakça</h2><ul>${doc.bibliography.map((c, i) => `<li>${doc.bibliographyHtml?.[i] ?? escapeHtml(c)}</li>`).join('')}</ul></section>`,
     )
   }
   return page(doc.title, parts.join(''))

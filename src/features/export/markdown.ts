@@ -9,17 +9,44 @@ function wrap(text: string, mark: string): string {
   return `${m[1]}${mark}${m[2]}${mark}${m[3]}`
 }
 
+function codeSpan(text: string): string {
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((m) => m.length))
+  const ticks = '`'.repeat(longest + 1)
+  const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : ''
+  return `${ticks}${pad}${text}${pad}${ticks}`
+}
+
 function runToMd(run: Run): string {
   if (run.text === '\n') return '  \n'
   if (run.missing) return escapeMd(run.text)
   if (run.row) return escapeMd(run.text)
   if (run.noteLink) return `[[${escapeMd(run.text)}]]`
-  let t = escapeMd(run.text)
+  let t = run.code ? codeSpan(run.text) : escapeMd(run.text)
   if (run.bold) t = wrap(t, '**')
   if (run.italic) t = wrap(t, '*')
   if (run.strike) t = wrap(t, '~~')
   if (run.underline) t = `<u>${t}</u>`
+  if (run.highlight !== undefined) t = wrap(t, '==')
+  if (run.href) t = `[${t}](${run.href})`
   return t
+}
+
+/** Escapes leading block markers so exported paragraphs do not turn into headings or lists on re-import. */
+function escapeParaStart(text: string): string {
+  return text.replace(/^(\s*)(#{1,6}|[-+])(?=\s)/, '$1\\$2').replace(/^(\s*\d{1,9})([.)])(?=\s)/, '$1\\$2')
+}
+
+function bibHtmlToMd(html: string): string {
+  const unescape = (s: string) =>
+    s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+  return html
+    .split(/(<i>[\s\S]*?<\/i>)/)
+    .filter(Boolean)
+    .map((part) => {
+      const m = /^<i>([\s\S]*)<\/i>$/.exec(part)
+      return m ? wrap(escapeMd(unescape(m[1])), '*') : escapeMd(unescape(part))
+    })
+    .join('')
 }
 
 const inlineMd = (runs: Run[]) => runs.map(runToMd).join('')
@@ -37,7 +64,12 @@ function blocksToMd(blocks: Block[]): string[] {
       case 'heading':
         return `${'#'.repeat(b.level)} ${inlineMd(b.runs)}`
       case 'paragraph':
-        return inlineMd(b.runs)
+        return escapeParaStart(inlineMd(b.runs))
+      case 'code': {
+        const longest = Math.max(0, ...(b.text.match(/`+/g) ?? []).map((m) => m.length))
+        const fence = '`'.repeat(Math.max(3, longest + 1))
+        return `${fence}${b.language ?? ''}\n${b.text}\n${fence}`
+      }
       case 'quote':
         return blocksToMd(b.blocks)
           .join('\n\n')
@@ -58,8 +90,10 @@ function blocksToMd(blocks: Block[]): string[] {
             const marker = b.ordered ? `${b.start + i}. ` : '- '
             const [first, ...rest] = item
             const head = first ? blocksToMd([first])[0] : ''
-            const body = rest.length ? blocksToMd(rest).join('\n') : ''
-            const nested = body ? `\n${indentLines(body, ' '.repeat(marker.length))}` : ''
+            const pad = ' '.repeat(marker.length)
+            const nested = rest
+              .map((blk) => `${blk.type === 'list' ? '\n' : '\n\n'}${indentLines(blocksToMd([blk])[0], pad)}`)
+              .join('')
             return `${marker}${head}${nested}`
           })
           .join('\n')
@@ -94,7 +128,7 @@ export function renderMarkdown(doc: ExportDocument): string {
   for (const section of doc.sections) emit(section, 2)
   if (doc.bibliography.length > 0) {
     out.push('## Kaynakça')
-    out.push(doc.bibliography.map((c) => `- ${escapeMd(c)}`).join('\n'))
+    out.push(doc.bibliography.map((c, i) => `- ${doc.bibliographyHtml?.[i] ? bibHtmlToMd(doc.bibliographyHtml[i]) : escapeMd(c)}`).join('\n'))
   }
   return `${out.join('\n\n')}\n`
 }

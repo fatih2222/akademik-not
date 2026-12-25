@@ -22,10 +22,12 @@ describe('pdf ink repo', () => {
     expect(await listFileInk('f')).toHaveLength(2)
   })
 
-  it('an empty stroke list removes the row', async () => {
-    await savePageInk('f', 1, [stroke(0.1)])
-    expect(await savePageInk('f', 1, [])).toBeNull()
-    expect(await getPageInk('f', 1)).toBeUndefined()
+  it('an empty stroke list keeps an empty row for an inked page and skips untouched pages', async () => {
+    expect(await savePageInk('f', 9, [], 10)).toBeNull()
+    expect(await getPageInk('f', 9)).toBeUndefined()
+    await savePageInk('f', 1, [stroke(0.1)], 10)
+    expect(await savePageInk('f', 1, [], 20)).toBeNull()
+    expect(await getPageInk('f', 1)).toEqual({ id: 'f:1', fileId: 'f', page: 1, strokes: [], updatedAt: 20 })
   })
 
   it('deletes a page and a whole file', async () => {

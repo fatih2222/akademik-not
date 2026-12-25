@@ -20,7 +20,7 @@ import { patchDriveState } from './state'
 
 /** Cheap change detector: counts + newest updatedAt (notes, sources) + tombstones. Indexed reads only. */
 export async function dataSignature(database: AkademikNotDB = db): Promise<string> {
-  const [notes, sources, collections, pdfs, covers, deletions, concepts, sessions, ink, lastInk, lastNote, lastSource] = await Promise.all([
+  const [notes, sources, collections, pdfs, covers, deletions, concepts, sessions, ink, lastInk, lastNote, lastSource, lastConcept, shelves] = await Promise.all([
     database.notes.count(),
     database.sources.count(),
     database.collections.count(),
@@ -33,8 +33,10 @@ export async function dataSignature(database: AkademikNotDB = db): Promise<strin
     database.pdfInk.orderBy('updatedAt').last(),
     database.notes.orderBy('updatedAt').last(),
     database.sources.orderBy('updatedAt').last(),
+    database.concepts.orderBy('updatedAt').last(),
+    database.collections.toArray(),
   ])
-  return [notes, sources, collections, pdfs, covers, deletions, concepts, sessions, ink, lastInk?.updatedAt ?? 0, lastNote?.updatedAt ?? 0, lastSource?.updatedAt ?? 0].join('.')
+  return [notes, sources, collections, pdfs, covers, deletions, concepts, sessions, ink, lastInk?.updatedAt ?? 0, lastNote?.updatedAt ?? 0, lastSource?.updatedAt ?? 0, lastConcept?.updatedAt ?? 0, JSON.stringify(shelves.map((c) => [c.id, c.name, c.color, c.parentId]))].join('.')
 }
 
 export type DriveProgress = (text: string) => void
@@ -113,11 +115,11 @@ export async function attachMissingBinaries(
   database: AkademikNotDB = db,
   client = new DriveClient(token),
 ): Promise<{ fetched: number; unavailable: number }> {
-  const [localPdfs, localCovers] = await Promise.all([database.pdfFiles.toCollection().primaryKeys(), database.covers.toCollection().primaryKeys()])
+  const [localPdfs, localCovers] = await Promise.all([database.pdfFiles.toCollection().primaryKeys(), database.covers.toArray()])
   const havePdf = new Set<string>(localPdfs)
-  const haveCover = new Set<string>(localCovers)
+  const haveCover = new Map(localCovers.map((c) => [c.sourceId, c.updatedAt]))
   const needPdf = data.pdfFiles.filter((p) => !p.blob && !havePdf.has(p.id))
-  const needCover = data.covers.filter((c) => !c.blob && !haveCover.has(c.sourceId))
+  const needCover = data.covers.filter((c) => !c.blob && haveCover.get(c.sourceId) !== c.updatedAt)
   const total = needPdf.length + needCover.length
   if (!total) return { fetched: 0, unavailable: 0 }
   const { filesId } = await client.ensureFolders()

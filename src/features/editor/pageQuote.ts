@@ -55,7 +55,12 @@ export const PageQuote = Node.create({
   },
 
   renderText({ node }) {
-    return pageQuoteText(node.textContent, node.attrs.page as number | null)
+    return pageQuoteText(
+      node.textBetween(0, node.content.size, '\n', (leaf) =>
+        leaf.type.name === 'hardBreak' ? '\n' : leaf.type.name === 'noteLink' ? `[[${String(leaf.attrs.label ?? '')}]]` : '',
+      ),
+      node.attrs.page as number | null,
+    )
   },
 
   addCommands() {

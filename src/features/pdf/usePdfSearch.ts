@@ -35,11 +35,17 @@ export function usePdfSearch(doc: PDFDocumentProxy | null, fileId: string, curre
   const foldedCache = useRef(new Map<number, string>())
   const stored = useRef<Map<number, string> | null>(null)
   const currentPageRef = useRef(currentPage)
+  const doneQuery = useRef('')
+  const activeRef = useRef<PageMatch | null>(null)
   const hasQuery = foldQuery(query) !== ''
 
   useEffect(() => {
     currentPageRef.current = currentPage
   }, [currentPage])
+
+  useEffect(() => {
+    doneQuery.current = ''
+  }, [doc, fileId])
 
   useEffect(() => {
     foldedCache.current = new Map()
@@ -50,13 +56,20 @@ export function usePdfSearch(doc: PDFDocumentProxy | null, fileId: string, curre
 
   useEffect(() => {
     const q = foldQuery(query)
-    if (!doc || !q) return
+    if (!doc || !q) {
+      doneQuery.current = ''
+      return
+    }
     let cancelled = false
     const timer = window.setTimeout(() => {
       void (async () => {
+        // Re-running the same query (e.g. after OCR finishes a page) updates counts without jumping or resetting.
+        const refresh = doneQuery.current === q
         setSearching(true)
-        setCounts(new Map())
-        setIndex(-1)
+        if (!refresh) {
+          setCounts(new Map())
+          setIndex(-1)
+        }
         if (!stored.current) {
           const rows = await db.pdfPageTexts.where('fileId').equals(fileId).toArray()
           stored.current = new Map(rows.map((r) => [r.page, r.text]))
@@ -84,11 +97,13 @@ export function usePdfSearch(doc: PDFDocumentProxy | null, fileId: string, curre
           const n = findMatches('', q, folded).length
           if (n > 0) acc.set(p, n)
           if (p % 20 === 0) {
-            setCounts(new Map(acc))
-            if (first && acc.size > 0) {
-              first = false
-              setIndex(firstMatchFromPage(flattenMatches(acc), currentPageRef.current))
-              setSerial((s) => s + 1)
+            if (!refresh) {
+              setCounts(new Map(acc))
+              if (first && acc.size > 0) {
+                first = false
+                setIndex(firstMatchFromPage(flattenMatches(acc), currentPageRef.current))
+                setSerial((s) => s + 1)
+              }
             }
             await tick()
           }
@@ -96,10 +111,14 @@ export function usePdfSearch(doc: PDFDocumentProxy | null, fileId: string, curre
         if (cancelled) return
         setCounts(new Map(acc))
         const flat = flattenMatches(acc)
-        if (first) {
+        if (refresh) {
+          const a = activeRef.current
+          setIndex(a ? flat.findIndex((m) => m.page === a.page && m.index === a.index) : -1)
+        } else if (first) {
           setIndex(flat.length ? firstMatchFromPage(flat, currentPageRef.current) : -1)
           setSerial((s) => s + 1)
         }
+        doneQuery.current = q
         setSearching(false)
       })()
     }, 220)
@@ -120,6 +139,9 @@ export function usePdfSearch(doc: PDFDocumentProxy | null, fileId: string, curre
   }, [total])
 
   const active = index >= 0 && index < total ? matches[index] : null
+  useEffect(() => {
+    activeRef.current = active
+  }, [active])
   return {
     query,
     setQuery,

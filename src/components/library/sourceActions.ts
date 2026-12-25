@@ -23,7 +23,8 @@ export async function createSourceFromForm(values: SourceFormValues, cover: Cove
     // 'finished' fills currentPage with totalPages; keep an explicit page for other states.
     if (currentPage != null && status !== 'finished') await updateSource(created.id, { currentPage })
   }
-  await applyCoverChange(created.id, cover)
+  // The book exists from here on: a cover that does not fit must not make the user save it twice.
+  await applyCoverChange(created.id, cover).catch(() => undefined)
   return created
 }
 

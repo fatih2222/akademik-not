@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeftIcon,
   ButtonLink,
@@ -168,8 +168,17 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
     }
   })
   const [initialPage] = useState(() =>
-    pageParam ?? (stuckPage ? undefined : source.currentPage && source.currentPage > 0 ? source.currentPage : undefined),
+    stuckPage && (!pageParam || pageParam === stuckPage)
+      ? 1
+      : (pageParam ?? (source.currentPage && source.currentPage > 0 ? source.currentPage : undefined)),
   )
+  const { key: navKey } = useLocation()
+  const firstNavKey = useRef(navKey)
+  useEffect(() => {
+    if (firstNavKey.current === navKey) return
+    firstNavKey.current = navKey
+    if (pageParam) jumpToPage(pageParam)
+  }, [navKey, pageParam, jumpToPage])
   useEffect(() => {
     try {
       localStorage.setItem(openingKey, String(initialPage ?? 1))
@@ -204,7 +213,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
     }
   }, [openingKey, initialPage])
   useEffect(() => {
-    if (stuckPage && !pageParam && stuckPage > 1)
+    if (stuckPage && stuckPage > 1 && (!pageParam || pageParam === stuckPage))
       toast.info(`Son açılışta s. ${stuckPage} açılırken uygulama takıldı; kitap baştan açıldı.`)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -231,9 +240,9 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
     lastWrite.current = Date.now()
     void (async () => {
       try {
+        if (l.count > 0 && (!s.totalPages || l.page > s.totalPages)) await updateSource(s.id, { totalPages: l.count })
         if (s.currentPage !== l.page) await updateReadingProgress(s.id, l.page)
         if (sourceStatus(s) === 'abandoned') await setReadingStatus(s.id, 'reading')
-        if (!s.totalPages && l.count > 0) await updateSource(s.id, { totalPages: l.count })
       } catch {
         /* progress is best-effort; never interrupt reading */
       }
@@ -242,6 +251,12 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
 
   const onPageChange = useCallback(
     (page: number, count: number) => {
+      // Keep an existing ?page= in step with reading so Back/reload resumes here instead of jumping back.
+      const url = new URL(window.location.href)
+      if (url.searchParams.has('page') && url.searchParams.get('page') !== String(page)) {
+        url.searchParams.set('page', String(page))
+        window.history.replaceState(window.history.state, '', url)
+      }
       // Just opening a book (still on the page it opened at) is not reading progress.
       if (!moved.current && page === (initialPage ?? 1)) {
         pageRef.current = page
@@ -254,7 +269,7 @@ function PdfReader({ source, fileId, pageParam }: { source: Source; fileId: stri
       const wait = Math.max(0, PROGRESS_WRITE_INTERVAL_MS - (Date.now() - lastWrite.current))
       timer.current = window.setTimeout(flush, wait)
     },
-    [flush],
+    [flush, initialPage],
   )
   // Save the last page when leaving the reader.
   useEffect(() => flush, [flush])

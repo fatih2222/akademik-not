@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { journalEdit, settleJournal } from '../notes/draftJournal'
+import { decideExternalChange } from '../notes/externalChange'
 import { flushAllAutosaves, useAutosave, type SaveStatus } from '../notes/useAutosave'
 import { MovePageDialog } from '../pages'
 import { CloseIcon, DropdownMenu, Icon, IconButton, PlusIcon, useToast, type MenuItem } from '../ui'
 import { NoteEditor, type NoteEditorHandle } from '../../features/editor'
-import { createNote, db, discardNoteIfEmpty, getNote, pageLabel, useNotesBySource, type Note, type NoteKind } from '../../data'
+import { createNote, db, discardNoteIfEmpty, extractLinkedNoteIds, getNote, pageLabel, useNote, useNotesBySource, type Note, type NoteKind } from '../../data'
 import { NotePicker } from './NotePicker'
 import { PanelMeta } from './PanelMeta'
 import { appendPageQuote, type QuoteRequest } from './quote'
@@ -39,6 +40,10 @@ function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onO
   const toast = useToast()
   const noteId = note.id
   const [title, setTitle] = useState(note.title)
+  const titleNow = useRef(title)
+  useEffect(() => {
+    titleNow.current = title
+  })
   const [content, setContent] = useState<unknown>(note.content)
   const [rev, setRev] = useState(0) // bumping it remounts the (uncontrolled) editor with `content`
   const latest = useRef({ content: note.content, plainText: note.plainText })
@@ -53,9 +58,22 @@ function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onO
     el.style.height = `${el.scrollHeight}px`
   }, [title])
 
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const lastEditAt = useRef(0)
+  const known = useRef(note.updatedAt)
+  const errorToast = useRef<string | null>(null)
   const write = useCallback(
     async (patch: Patch) => {
+      // A panel that was left while its saves kept failing must not overwrite what was written since.
+      if (!mounted.current && errorToast.current && ((await db.notes.get(noteId))?.updatedAt ?? 0) > lastEditAt.current) return
       const startedAt = Date.now()
+      known.current = Math.max(known.current, startedAt)
       const updated = await db.notes.update(noteId, {
         ...patch,
         updatedAt: startedAt,
@@ -65,7 +83,6 @@ function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onO
     },
     [noteId],
   )
-  const errorToast = useRef<string | null>(null)
   const autosave = useAutosave<Patch>(write, {
     isFatal: (e) => e instanceof Error && e.message === 'note-missing',
     onStatus: (status) => {
@@ -80,12 +97,40 @@ function SideNoteEditor({ note, trail, request, onRequestDone, onJumpToPage, onO
   const { flush, status } = autosave
   const autosaveSave = autosave.save
   const save = useCallback(
-    (patch: Patch) => {
+    (edit: Patch) => {
+      lastEditAt.current = Date.now()
+      const patch = 'content' in edit ? { ...edit, linkedNoteIds: extractLinkedNoteIds(edit.content) } : edit
       journalEdit(noteId, patch)
       autosaveSave(patch)
     },
     [noteId, autosaveSave],
   )
+
+  // Changed in another window: show that version; with unsaved text here, say so instead of overwriting silently.
+  const stored = useNote(noteId)
+  const { hasPending } = autosave
+  useEffect(() => {
+    if (!stored || stored.id !== noteId) return
+    const action = decideExternalChange({
+      dbUpdatedAt: stored.updatedAt,
+      knownUpdatedAt: known.current,
+      differs: stored.title !== titleNow.current || JSON.stringify(stored.content) !== JSON.stringify(latest.current.content),
+      hasPending: hasPending(),
+    })
+    if (action === 'ignore') {
+      if (stored.updatedAt > known.current && !hasPending()) known.current = stored.updatedAt
+      return
+    }
+    known.current = stored.updatedAt
+    if (action === 'conflict') {
+      toast.info('Bu not başka bir pencerede de değiştirildi; bu penceredeki metin kaydediliyor.', { duration: 0 })
+      return
+    }
+    latest.current = { content: stored.content, plainText: stored.plainText }
+    setTitle(stored.title)
+    setContent(stored.content)
+    setRev((r) => r + 1)
+  }, [stored, noteId, hasPending, toast])
 
   // Append a page quote requested from the PDF: write it through autosave and remount the editor.
   const handled = useRef(-1)
@@ -235,7 +280,7 @@ export function SideNotePanel({
       const id = openId.current
       if (id)
         void flushAllAutosaves()
-          .then(() => discardNoteIfEmpty(id))
+          .then((ok) => ok && discardNoteIfEmpty(id))
           .catch(() => undefined)
     },
     [],
@@ -243,9 +288,9 @@ export function SideNotePanel({
 
   const select = useCallback(
     async (id: string | null) => {
-      await flushAllAutosaves() // so the freshly loaded copy includes the last edit
+      const saved = await flushAllAutosaves() // so the freshly loaded copy includes the last edit
       const prev = openId.current
-      if (prev && prev !== id) await discardNoteIfEmpty(prev).catch(() => false)
+      if (saved && prev && prev !== id) await discardNoteIfEmpty(prev).catch(() => false)
       const n = id ? ((await getNote(id)) ?? null) : null
       setCurrent(n && !n.deletedAt ? n : null)
       openId.current = n && !n.deletedAt ? n.id : null

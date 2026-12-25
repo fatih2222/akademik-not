@@ -185,7 +185,10 @@ function mlaRefNames(list: PersonName[], L: Labels): string {
 
 function mlaReference(p: Prepared): Rich {
   const { L, s } = p
-  const nameRich = endWithDot(plain(mlaRefNames(p.authors, L)))
+  const editorsOnly = p.authors.length === 0 && p.editors.length > 0
+  const names = mlaRefNames(editorsOnly ? p.editors : p.authors, L)
+  const edSuffix = editorsOnly ? (L.lang === 'tr' ? ', ed.' : p.editors.length > 1 ? ', editors' : ', editor') : ''
+  const nameRich = names ? endWithDot(plain(`${names}${edSuffix}`)) : []
   const year = String(s.year ?? s.originalYear ?? L.noDate)
 
   if (p.isArticle) {
@@ -232,7 +235,10 @@ function chicagoRefNames(list: PersonName[], L: Labels): string {
 
 function chicagoReference(p: Prepared): Rich {
   const { L, s } = p
-  const nameRich = endWithDot(plain(chicagoRefNames(p.authors, L)))
+  const editorsOnly = p.authors.length === 0 && p.editors.length > 0
+  const names = chicagoRefNames(editorsOnly ? p.editors : p.authors, L)
+  const edSuffix = editorsOnly ? (L.lang === 'tr' ? ', ed.' : p.editors.length > 1 ? ', eds.' : ', ed.') : ''
+  const nameRich = names ? endWithDot(plain(`${names}${edSuffix}`)) : []
   const yearValue = showOriginal(p)
     ? `(${String(s.originalYear)}) ${String(s.year)}.`
     : `${String(s.year ?? s.originalYear ?? L.noDate)}.`
@@ -281,7 +287,10 @@ function harvardLink(p: Prepared): Rich {
 
 function harvardReference(p: Prepared): Rich {
   const { L, s } = p
-  const nameRich = plain(harvardRefNames(p.authors, L))
+  const editorsOnly = p.authors.length === 0 && p.editors.length > 0
+  const names = harvardRefNames(editorsOnly ? p.editors : p.authors, L)
+  const edSuffix = editorsOnly ? (L.lang === 'tr' ? ' (ed.)' : p.editors.length > 1 ? ' (eds.)' : ' (ed.)') : ''
+  const nameRich = names ? plain(`${names}${edSuffix}`) : []
   const date = plain(`(${inTextYear(p)})`)
 
   if (p.isArticle) {
@@ -289,11 +298,11 @@ function harvardReference(p: Prepared): Rich {
     const volume = s.volume ? `${s.volume}${s.issue ? `(${s.issue})` : ''}` : ''
     const pages = normalizePages(s.pages)
     const source = joinRich([italic(s.journal), volume, pages ? pageRef(pages, L, true) : ''], ', ')
-    const titleRich = hasSource ? plain(`'${p.title}',`) : endWithDot(plain(`'${p.title}'`))
+    const titleRich = nameRich.length === 0 ? plain(`'${p.title}'`) : hasSource ? plain(`'${p.title}',`) : endWithDot(plain(`'${p.title}'`))
     return assemble(nameRich, date, titleRich, [endWithDot(source), harvardLink(p)])
   }
 
-  return assemble(nameRich, date, endWithDot(italic(p.title)), [
+  return assemble(nameRich, date, nameRich.length === 0 ? italic(p.title) : endWithDot(italic(p.title)), [
     endWithDot(joinRich([editionOf(p, true), translatorPhrase(p)], ', ')),
     endWithDot(plain(publisherLine(s))),
     harvardLink(p),

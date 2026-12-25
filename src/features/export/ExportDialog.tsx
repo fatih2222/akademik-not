@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listSourcesFiltered } from '../../data'
+import { listNotesByCollection, listSourcesFiltered } from '../../data'
 import { CITATION_STYLES, type CitationStyle } from '../citation'
 import {
   Button,
@@ -64,8 +64,8 @@ export function ExportDialog({ open, onClose, scope }: ExportDialogProps) {
   useEffect(() => {
     if (!open || !shelfId) return
     let alive = true
-    void listSourcesFiltered({ collectionId: shelfId, sort: 'title' }).then((s) => {
-      if (alive) setHasSources(s.length > 0)
+    void Promise.all([listSourcesFiltered({ collectionId: shelfId, sort: 'title' }), listNotesByCollection(shelfId)]).then(([s, notes]) => {
+      if (alive) setHasSources(s.length > 0 || notes.some((n) => !!n.sourceId))
     })
     return () => {
       alive = false

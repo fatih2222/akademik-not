@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import { createNote, createSource, getNote } from './repo'
-import { buildPageTree, createPage, descendantIds, listAncestors, listSubpages, moveNote, pageLabel, placeNote } from './pages'
+import { buildLibraryTree, buildPageTree, createPage, descendantIds, listAncestors, listSubpages, moveNote, pageLabel, placeNote } from './pages'
 import { emptyTrash, purgeNote, restoreNote, trashNote, trashNotesWithSubpages } from './trash'
 
 beforeEach(async () => {
@@ -95,6 +95,26 @@ describe('page tree', () => {
     await db.notes.update(d.id, { deletedAt: Date.now() }) // trashed alone (e.g. old data)
     await emptyTrash()
     expect((await getNote(e.id))?.parentId).toBeNull()
+  })
+  it('restoring a sub-page also restores its own sub-pages trashed with the same ancestor', async () => {
+    const p = await createNote({ title: 'P', plainText: 'p' })
+    const c = await createNote({ title: 'C', plainText: 'c', parentId: p.id })
+    const d = await createNote({ title: 'D', plainText: 'd', parentId: c.id })
+    await trashNote(p.id)
+    await restoreNote(c.id)
+    expect((await getNote(d.id))?.deletedAt).toBeNull()
+    await purgeNote(p.id)
+    expect(await getNote(d.id)).toBeDefined()
+  })
+
+  it('crossing parentId loops still show all notes in the sidebar tree', async () => {
+    const x = await createNote({ title: 'X', plainText: 'x' })
+    const y = await createNote({ title: 'Y', plainText: 'y' })
+    await db.notes.update(x.id, { parentId: y.id })
+    await db.notes.update(y.id, { parentId: x.id })
+    const tree = buildLibraryTree(await db.notes.toArray(), [])
+    expect(tree.freeRoots).toHaveLength(1)
+    expect(tree.byId.size).toBe(2)
   })
 })
 

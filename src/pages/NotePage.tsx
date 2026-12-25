@@ -154,8 +154,12 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
     latest.current = { ...latest.current, title, kind, sourceId, collectionIds, pageStart, pageEnd }
   })
 
+  const mounted = useRef(true)
+  const lastEditAt = useRef(0)
   const errorToast = useRef<string | null>(null)
   const write = useCallback(async (patch: Patch) => {
+    // A page that was left while its saves kept failing must not overwrite what was written since.
+    if (!mounted.current && errorToast.current && ((await db.notes.get(noteId))?.updatedAt ?? 0) > lastEditAt.current) return
     const startedAt = Date.now()
     knownUpdatedAt.current = Math.max(knownUpdatedAt.current, startedAt)
     const updated = await db.notes.update(noteId, { ...patch, updatedAt: startedAt })
@@ -183,6 +187,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   // Every edit also goes to a synchronous localStorage journal: survives an abrupt close/reload.
   const save = useCallback(
     (patch: Patch) => {
+      lastEditAt.current = Date.now()
       journalEdit(noteId, patch)
       autosaveSave(patch)
     },
@@ -235,6 +240,9 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
     discard()
     settleJournal(noteId, Date.now())
     applyExternal(conflict)
+    // This page's own autosave has usually run by now: store what the user just chose.
+    const { title, kind, sourceId, collectionIds, content, plainText, pageStart, pageEnd } = conflict
+    save({ title, kind, sourceId, collectionIds, content, plainText, pageStart, pageEnd, linkedNoteIds: extractLinkedNoteIds(content) })
   }
   function keepMine() {
     if (!conflict) return
@@ -257,7 +265,6 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
 
   // Leaving an untouched note: remove it so empty notes do not pile up. (Deferred by a microtask so
   // React StrictMode's simulated unmount/remount in development does not delete a fresh note.)
-  const mounted = useRef(true)
   const keep = useRef(false) // set when the note is deliberately trashed (undo must still find it)
   useEffect(() => {
     mounted.current = true
@@ -455,7 +462,8 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
   function appendOcrText(text: string) {
     setOcrOpen(false)
     const paragraphs = plainTextToDoc(text) as { content?: unknown[] }
-    const cur = latest.current.content as { type?: string; content?: unknown[] } | null
+    const raw = latest.current.content as { type?: string; text?: string; content?: unknown[] } | null
+    const cur = raw?.type === 'plain' ? (plainTextToDoc(raw.text ?? '') as { content?: unknown[] }) : raw
     const content = { type: 'doc', content: [...(cur?.content ?? []), ...(paragraphs.content ?? [])] }
     const plain = [latest.current.plainText.trim(), text.trim()].filter(Boolean).join('\n\n')
     latest.current = { ...latest.current, content, plainText: plain }
@@ -525,7 +533,7 @@ function NoteForm({ initial, pinned, trashedAt }: { initial: Note; pinned: boole
             label={pinned ? 'Sabitlemeyi kaldır' : 'Notu sabitle'}
             icon={pinned ? <PinOffIcon size={20} /> : <PinIcon size={20} />}
             pressed={pinned}
-            onClick={() => void togglePinNote(noteId)}
+            onClick={() => void flush().then(() => togglePinNote(noteId))}
           />
           <DropdownMenu label="Not işlemleri" items={menu} />
         </div>

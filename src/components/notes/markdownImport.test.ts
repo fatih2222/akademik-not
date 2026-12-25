@@ -140,6 +140,24 @@ describe('markdownToDoc', () => {
     expect(blocks('| a | b |\n| c | d |')[0].type).toBe('paragraph')
   })
 
+  it('parses code blocks and blockquotes inside list items and keeps wrapped numbered lines in paragraphs', () => {
+    const withBlocks = blocks('1. adım\n\n   ```\n   a()\n   b()\n   ```\n2. iki\n   > alıntı')
+    expect(withBlocks).toHaveLength(1)
+    expect(withBlocks[0].type).toBe('orderedList')
+    expect(withBlocks[0].content?.[0].content?.[1]).toEqual({
+      type: 'codeBlock',
+      attrs: { language: null },
+      content: [t('a()\nb()')],
+    })
+    expect(withBlocks[0].content?.[1].content?.[1]).toEqual({
+      type: 'blockquote',
+      content: [p(t('alıntı'))],
+    })
+
+    const wrapped = blocks('Bu konu Anayasanın\n29. maddesinde geçer.')
+    expect(wrapped).toEqual([p(t('Bu konu Anayasanın 29. maddesinde geçer.'))])
+  })
+
   it('never throws and handles big lists fast', () => {
     for (const s of ['*', '**', '[', '[a](', '```', '>', '- ', '|', '| - |', '<u>', '\\', '***', '1.']) {
       expect(blocks(s).length).toBeGreaterThan(0)

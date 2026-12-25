@@ -34,6 +34,7 @@ interface Job {
   seen: Set<number>
 }
 let job: Job | null = null
+let waiting: (() => void) | null = null
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
@@ -60,6 +61,7 @@ export function isOcrRunning(fileId: string): boolean {
 
 /** Stop after the current page; finished pages stay stored and a later run resumes with the rest. */
 export function cancelOcr(): void {
+  waiting = null
   job?.ctrl.abort()
 }
 
@@ -72,7 +74,8 @@ async function recognizeOne(j: Job, p: number): Promise<void> {
   const id = `${j.fileId}:${p}`
   const row = await db.pdfPageTexts.get(id)
   if (row?.ocr || hasRealText(row)) return
-  const page = await j.doc.getPage(p)
+  const page = await j.doc.getPage(p).catch(() => null)
+  if (!page) return
   let first: HTMLCanvasElement | null = null
   let grey: HTMLCanvasElement | null = null
   try {
@@ -124,8 +127,15 @@ async function run(j: Job): Promise<void> {
   } finally {
     const { closePageOcr } = await import('../ocr/pageOcr')
     closePageOcr()
-    if (job === j) job = null
-    publish({ running: false })
+    if (job === j) {
+      job = null
+      publish({ running: false })
+      const next = waiting
+      waiting = null
+      next?.()
+    } else {
+      publish({ running: false })
+    }
   }
 }
 
@@ -139,6 +149,10 @@ function start(fileId: string, doc: PDFDocumentProxy, pages: number[]): void {
 
 /** Recognise one page now (jumps ahead of a running book job of the same file). */
 export function ocrPage(fileId: string, doc: PDFDocumentProxy, page: number): void {
+  if (job?.ctrl.signal.aborted) {
+    waiting = () => ocrPage(fileId, doc, page)
+    return
+  }
   if (job) {
     if (job.fileId !== fileId) return
     job.queue = job.queue.filter((p) => p !== page)
@@ -154,6 +168,10 @@ export function ocrPage(fileId: string, doc: PDFDocumentProxy, page: number): vo
 
 /** Recognise every page without a text layer, starting at `fromPage`; resumable (finished pages are skipped). */
 export async function ocrBook(fileId: string, doc: PDFDocumentProxy, fromPage = 1): Promise<void> {
+  if (job?.ctrl.signal.aborted) {
+    waiting = () => void ocrBook(fileId, doc, fromPage)
+    return
+  }
   if (job && job.fileId !== fileId) return
   const rows = await db.pdfPageTexts.where('fileId').equals(fileId).toArray()
   const need = pagesNeedingOcr(doc.numPages, new Map(rows.map((r) => [r.page, r])))

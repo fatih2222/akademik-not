@@ -402,7 +402,10 @@ export function SearchPage() {
       e.preventDefault()
       setActive(Math.max(0, activeIdx - 1))
     } else if (e.key === 'Enter') {
-      const hit = flat[activeIdx]
+      const fresh = input === debounced ? null : index.search({ ...searchParams, query: input }).hits
+      const hit = fresh
+        ? (tab === 'all' ? TYPES : [tab]).flatMap((t) => fresh.filter((x) => x.type === t))[0]
+        : flat[activeIdx]
       remember()
       if (hit) {
         e.preventDefault()

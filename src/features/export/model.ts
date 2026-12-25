@@ -14,6 +14,11 @@ export interface Run {
   italic?: boolean
   underline?: boolean
   strike?: boolean
+  code?: boolean
+  /** Link URL (`link` mark); validated by renderers before emitting href. */
+  href?: string
+  /** Highlight colour (`highlight` mark); empty string uses the default highlight colour. */
+  highlight?: string
   /** Set on a note link: the id of the linked note. `text` is that note's title. */
   noteLink?: string
   /** The linked note no longer exists (text is "(silinmiş not)"). */
@@ -25,6 +30,7 @@ export interface Run {
 export type Block =
   | { type: 'heading'; level: number; runs: Run[] }
   | { type: 'paragraph'; runs: Run[] }
+  | { type: 'code'; text: string; language?: string }
   | { type: 'list'; ordered: boolean; start: number; items: Block[][] }
   | { type: 'quote'; blocks: Block[] }
   /** Rows of cells; each cell is the inline content of that table cell. header marks a row of header cells. */
@@ -67,6 +73,8 @@ export interface ExportDocument {
   sections: ExportSection[]
   /** Formatted citations, sorted alphabetically (Turkish collation). */
   bibliography: string[]
+  /** Same entries as `bibliography`, with escaped HTML and `<i>` italics from `formatCitation`. */
+  bibliographyHtml?: string[]
 }
 
 /* ------------------------------- inputs --------------------------------------- */
@@ -123,7 +131,7 @@ interface JsonNode {
   type?: unknown
   text?: unknown
   attrs?: Record<string, unknown>
-  marks?: { type?: unknown }[]
+  marks?: { type?: unknown; attrs?: Record<string, unknown> }[]
   content?: unknown[]
 }
 
@@ -183,6 +191,9 @@ function inline(nodes: JsonNode[], opts: ConvertOptions, inherited: Omit<Run, 't
         else if (m.type === 'italic') flags.italic = true
         else if (m.type === 'underline') flags.underline = true
         else if (m.type === 'strike') flags.strike = true
+        else if (m.type === 'code') flags.code = true
+        else if (m.type === 'link' && typeof m.attrs?.href === 'string' && m.attrs.href.trim()) flags.href = m.attrs.href.trim()
+        else if (m.type === 'highlight') flags.highlight = typeof m.attrs?.color === 'string' ? m.attrs.color.trim() : ''
       }
       runs.push({ text: node.text, ...flags })
       continue
@@ -212,14 +223,22 @@ function listOf(node: JsonNode, ordered: boolean, opts: ConvertOptions): Block[]
   return [{ type: 'list', ordered, start: Number.isFinite(start) && start > 0 ? start : 1, items }]
 }
 
+function cellLeafBlocks(node: JsonNode): JsonNode[] {
+  const kids = childNodes(node)
+  if (kids.some((k) => (typeof k.type === 'string' && BLOCK_TYPES.has(k.type)) || k.type === 'listItem' || k.type === 'taskItem')) {
+    return kids.flatMap(cellLeafBlocks)
+  }
+  return [node]
+}
+
 function tableOf(node: JsonNode, opts: ConvertOptions): Block[] {
   const rows: { header: boolean; cells: Run[][] }[] = []
   for (const row of childNodes(node)) {
     const cellNodes = childNodes(row)
     const cells = cellNodes.map((cell) => {
-      // A cell holds paragraphs; flatten them into one run list, separated by line breaks.
+      // A cell holds paragraphs (or nested lists/quotes); flatten leaf blocks, separated by line breaks.
       const runs: Run[] = []
-      for (const para of childNodes(cell)) {
+      for (const para of childNodes(cell).flatMap(cellLeafBlocks)) {
         const r = inline(childNodes(para), opts)
         if (r.length === 0) continue
         if (runs.length > 0) runs.push({ text: '\n' })
@@ -266,8 +285,11 @@ function nodeBlocks(node: JsonNode, opts: ConvertOptions): Block[] {
       return listOf(node, false, opts)
     case 'orderedList':
       return listOf(node, true, opts)
-    case 'codeBlock':
-      return plainLines(textOf(node))
+    case 'codeBlock': {
+      const text = textOf(node)
+      const language = typeof node.attrs?.language === 'string' ? node.attrs.language.trim() : ''
+      return text ? [{ type: 'code', text, ...(language ? { language } : {}) }] : []
+    }
     case 'horizontalRule':
       return []
     case 'table':
@@ -311,7 +333,10 @@ export function noteBlocks(content: unknown, plainText: string, opts: ConvertOpt
 
 /* --------------------------------- document ----------------------------------- */
 
-const trCompare = (a: string, b: string) => a.localeCompare(b, 'tr')
+/** Bibliography sort key: ignores leading quotation marks and puts single-author entries before multi-author ones. */
+const bibSortKey = (s: string) => s.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\./g, ' ')
+const bibCompare = (a: { text: string }, b: { text: string }) => bibSortKey(a.text).localeCompare(bibSortKey(b.text), 'tr')
+const escapeBibHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
 export function formatDateTr(d: Date): string {
   return new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }).format(d)
@@ -451,8 +476,9 @@ export function sourceHeading(s: ExportSourceInput): string {
 export function buildDocument(input: ExportInput, opts: ExportOptions): ExportDocument {
   const withLinks: ExportOptions = { ...opts, linkTitles: input.linkTitles }
   const citations = input.sources.map((s) => {
-    const text = formatCitation(s.citable, opts.style).text.trim()
-    return text || s.title
+    const c = formatCitation(s.citable, opts.style)
+    const text = c.text.trim()
+    return text ? { text, html: c.html.trim() } : { text: s.title, html: escapeBibHtml(s.title) }
   })
 
   const sections: ExportSection[] = []
@@ -475,18 +501,20 @@ export function buildDocument(input: ExportInput, opts: ExportOptions): ExportDo
     }
   } else {
     input.sources.forEach((s, i) => {
-      sections.push(treeSection(sourceHeading(s), s.notes, withLinks, s.title, citations[i]))
+      sections.push(treeSection(sourceHeading(s), s.notes, withLinks, s.title, citations[i].text))
     })
     if (input.looseNotes.length > 0) {
       sections.push(treeSection(input.sources.length > 0 ? 'Genel notlar' : '', input.looseNotes, withLinks))
     }
   }
 
+  const sortedBib = [...citations].sort(bibCompare)
   return {
     title: input.title,
     dateLabel: formatDateTr(input.exportedAt),
     sections,
-    bibliography: [...citations].sort(trCompare),
+    bibliography: sortedBib.map((c) => c.text),
+    bibliographyHtml: sortedBib.map((c) => c.html),
   }
 }
 

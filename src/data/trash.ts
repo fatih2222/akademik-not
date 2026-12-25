@@ -86,6 +86,14 @@ export async function restoreNote(id: string): Promise<void> {
     // Sub-pages that went to the trash with this page come back with it.
     const subs = await db.notes.filter((x) => x.trashedWithParentId === id).toArray()
     for (const x of subs) await db.notes.update(x.id, { deletedAt: null, trashedWithParentId: undefined, updatedAt: now })
+    // The page itself went to the trash with a page above it: its own sub-pages carry that page's mark.
+    const group = n.trashedWithParentId
+    let level = group ? [id] : []
+    while (level.length) {
+      const kids = (await db.notes.where('parentId').anyOf(level).toArray()).filter((k) => k.deletedAt && k.trashedWithParentId === group)
+      for (const k of kids) await db.notes.update(k.id, { deletedAt: null, trashedWithParentId: undefined, updatedAt: now })
+      level = kids.map((k) => k.id)
+    }
   })
 }
 
@@ -155,8 +163,11 @@ export async function listTrash(): Promise<TrashContents> {
 
 const PURGE_TABLES = () => [db.sources, db.notes, db.pdfFiles, db.pdfPageTexts, db.covers, db.deletions, db.readingSessions, db.pdfInk]
 
+/** Automatic clean-up: the tombstone carries the row's last change, so a newer edit on another device survives a merge. */
+const lastChange = (n: Note) => n.updatedAt
+
 /** Permanent delete of a note + tombstone. Must run inside a transaction covering notes+deletions (or standalone). */
-function purgeNoteRow(id: string): Promise<void> {
+function purgeNoteRow(id: string, at = (_n: Note) => Date.now()): Promise<void> {
   // Sub-pages trashed with it are purged too; other children move to the top level.
   return db.notes
     .where('parentId')
@@ -166,28 +177,28 @@ function purgeNoteRow(id: string): Promise<void> {
       Promise.all(
         kids.map((k) =>
           k.deletedAt && k.trashedWithParentId === id
-            ? db.notes.delete(k.id).then(() => writeTombstone('notes', k.id))
+            ? db.notes.delete(k.id).then(() => writeTombstone('notes', k.id, at(k)))
             : db.notes.update(k.id, { parentId: null, updatedAt: Date.now() }).then(() => undefined),
         ),
       ),
     )
     .then(() => db.notes.filter((x) => x.trashedWithParentId === id && !!x.deletedAt).toArray())
-    .then((deep) => Promise.all(deep.map((k) => db.notes.delete(k.id).then(() => writeTombstone('notes', k.id)))))
-    .then(() => db.notes.delete(id))
-    .then(() => writeTombstone('notes', id))
+    .then((deep) => Promise.all(deep.map((k) => db.notes.delete(k.id).then(() => writeTombstone('notes', k.id, at(k))))))
+    .then(() => db.notes.get(id))
+    .then((n) => db.notes.delete(id).then(() => writeTombstone('notes', id, n ? at(n) : undefined)))
 }
 
 export async function purgeNote(id: string): Promise<void> {
   await db.transaction('rw', [db.notes, db.deletions], () => purgeNoteRow(id))
 }
 
-async function purgeSourceRow(id: string, deleteAllNotes = false): Promise<void> {
+async function purgeSourceRow(id: string, deleteAllNotes = false, auto = false): Promise<void> {
   const source = await db.sources.get(id)
   if (!source) return
   const notes = await db.notes.where('sourceId').equals(id).toArray()
   const now = Date.now()
   for (const n of notes) {
-    if (deleteAllNotes || n.trashedWithSourceId === id) await purgeNoteRow(n.id)
+    if (deleteAllNotes || n.trashedWithSourceId === id) await purgeNoteRow(n.id, auto ? lastChange : undefined)
     else await db.notes.update(n.id, { sourceId: null, updatedAt: now })
   }
   const detached = await db.notes.filter((n) => n.detachedFromSourceId === id).toArray()
@@ -200,7 +211,7 @@ async function purgeSourceRow(id: string, deleteAllNotes = false): Promise<void>
   await db.covers.delete(id)
   await db.readingSessions.where('sourceId').equals(id).delete()
   await db.sources.delete(id)
-  await writeTombstone('sources', id, now)
+  await writeTombstone('sources', id, auto ? source.updatedAt : now)
 }
 
 /**
@@ -227,10 +238,10 @@ export async function purgeOldTrash(now = Date.now()): Promise<{ notes: number; 
   const cutoff = now - TRASH_RETENTION_MS
   return db.transaction('rw', PURGE_TABLES(), async () => {
     const old = await db.sources.where('deletedAt').between(1, cutoff, true, false).toArray()
-    for (const s of old) await purgeSourceRow(s.id)
+    for (const s of old) await purgeSourceRow(s.id, false, true)
     const oldNotes = await db.notes.where('deletedAt').between(1, cutoff, true, false).toArray()
     for (const note of oldNotes) {
-      if (await db.notes.get(note.id)) await purgeNoteRow(note.id)
+      if (await db.notes.get(note.id)) await purgeNoteRow(note.id, lastChange)
     }
     return { notes: oldNotes.length, sources: old.length }
   })

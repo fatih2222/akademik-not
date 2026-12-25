@@ -277,6 +277,7 @@ export function SourceForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (saving || coverBusy) return;
     const found = validateSourceDraft({
       title,
       year,
@@ -606,7 +607,7 @@ export function SourceForm({
         </fieldset>
 
         <div className={styles.actions}>
-          <Button type="submit" variant="primary" loading={saving}>
+          <Button type="submit" variant="primary" loading={saving || coverBusy}>
             {submitLabel}
           </Button>
           {onCancel && (

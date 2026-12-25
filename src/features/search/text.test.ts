@@ -58,9 +58,12 @@ describe('parseQuery', () => {
     expect(parseQuery('“Işık Hızı”').phrases).toEqual(['isik hizi'])
     expect(parseQuery('kant "saf').terms).toEqual(['kant', 'saf'])
   })
-  it("drops apostrophe suffixes of free terms (Kant'ın -> kant)", () => {
+  it("drops apostrophe suffixes of free terms (Kant'ın -> kant) while keeping Kur'an intact", () => {
     expect(parseQuery("Kant'ın").terms).toEqual(['kant'])
     expect(parseQuery('Kant’ta saf').terms).toEqual(['kant', 'saf'])
+    expect(parseQuery("Kur'an").terms).toEqual(['kur', 'an'])
+    expect(parseQuery("Kur'an'ın").terms).toEqual(['kur', 'an'])
+    expect(parseQuery('Kur’an’da').terms).toEqual(['kur', 'an'])
   })
   it('drops single letters but keeps digits', () => {
     expect(parseQuery('a kant 5').terms).toEqual(['kant', '5'])

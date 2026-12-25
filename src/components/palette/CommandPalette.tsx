@@ -132,7 +132,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       })),
       { id: 'c-backup', group: 'Komutlar', label: 'Yedekle', keywords: 'yedek indir disa aktar', ...go('/settings') },
       ...(last.pdf
-        ? [{ id: 'c-pdf', group: 'Komutlar', label: "Son PDF'e dön", ...go(`/pdf/${last.pdf.fileId}?page=${last.pdf.page}`) }]
+        ? [{ id: 'c-pdf', group: 'Komutlar', label: "Son PDF'e dön", ...go(`/pdf/${last.pdf.fileId}`) }]
         : []),
       { id: 'g-home', group: 'Git', label: 'Ana Sayfa', hint: 'G H', ...go('/') },
       { id: 'g-lib', group: 'Git', label: 'Kitaplık', hint: 'G K', ...go('/sources') },

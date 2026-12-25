@@ -74,4 +74,21 @@ describe('InkStore', () => {
     expect(store.get(1)).not.toBe(before)
     off()
   })
+
+  it('does not overwrite existing ink if reading the page failed', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    let stored = [stroke(0.1), stroke(0.2)]
+    const store = new InkStore(
+      {
+        load: () => Promise.reject(new Error('UnknownError')),
+        save: async (_p, next) => void (stored = next),
+      },
+      10,
+    )
+    await store.ensure(1)
+    store.add(1, stroke(0.3))
+    await vi.advanceTimersByTimeAsync(50)
+    errSpy.mockRestore()
+    expect(stored).toHaveLength(2)
+  })
 })

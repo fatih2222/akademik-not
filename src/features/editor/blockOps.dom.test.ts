@@ -7,6 +7,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import type { Transaction } from '@tiptap/pm/state'
 import {
   blockRangeOfSelection,
+  canConvert,
   convertBlock,
   deleteBlocks,
   duplicateBlocks,
@@ -14,6 +15,7 @@ import {
   moveBlocksTo,
   moveListItem,
 } from './blockOps'
+import { Drawing } from './drawingNode'
 
 const p = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
 
@@ -108,6 +110,32 @@ describe('block operations', () => {
     apply(e, convertBlock(e.state, 0, 'paragraph'))
     expect(e.state.doc.child(0).type.name).toBe('paragraph')
     expect(texts(e)).toEqual(['one', 'two'])
+    e.destroy()
+  })
+
+  it('refuses to convert a list or quote containing a drawing block', () => {
+    const e = new Editor({
+      extensions: [StarterKit, Drawing],
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'bulletList',
+            content: [
+              {
+                type: 'listItem',
+                content: [
+                  p('a'),
+                  { type: 'drawing', attrs: { strokes: [{ t: 'pen', c: 'ink', w: 5, p: [1, 1, 1, 5, 5, 1] }], height: 200 } },
+                ],
+              },
+            ],
+          },
+        ],
+      } as never,
+    })
+    expect(canConvert(e.state.doc.child(0))).toBe(false)
+    expect(convertBlock(e.state, 0, 'paragraph')).toBeNull()
     e.destroy()
   })
 

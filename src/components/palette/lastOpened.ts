@@ -4,7 +4,7 @@ const RECENT_KEY = 'akademik-not:paletteRecents'
 const MAX_RECENTS = 6
 
 export interface LastOpened {
-  pdf?: { fileId: string; page: number; at: number }
+  pdf?: { fileId: string; page?: number; at: number }
   source?: { id: string; at: number }
   note?: { id: string; at: number }
 }
@@ -44,8 +44,9 @@ export function trackLocation(pathname: string, search: string, now = Date.now()
   if (!pdf && !src && !note) return
   const last = readLastOpened()
   if (pdf) {
+    const fileId = decodeURIComponent(pdf[1])
     const page = Number(new URLSearchParams(search).get('page'))
-    last.pdf = { fileId: decodeURIComponent(pdf[1]), page: page > 0 ? page : last.pdf?.fileId === pdf[1] ? last.pdf.page : 1, at: now }
+    last.pdf = { fileId, page: page > 0 ? page : last.pdf?.fileId === fileId ? last.pdf.page : undefined, at: now }
   } else if (src) last.source = { id: decodeURIComponent(src[1]), at: now }
   else if (note) last.note = { id: decodeURIComponent(note[1]), at: now }
   write(KEY, last)

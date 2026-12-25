@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router-dom'
 import { useMarkdownImport, useNoteComposer } from '../components/compose'
 import { BulkBar } from '../components/notes/BulkBar'
@@ -33,7 +34,7 @@ import {
   useToast,
   type LucideIcon,
 } from '../components/ui'
-import { NOTE_KINDS, NOTE_KIND_LABELS, restoreNote, useCollections, useSources, type NoteKind, type Source } from '../data'
+import { db, NOTE_KINDS, NOTE_KIND_LABELS, restoreNote, useCollections, useSources, type NoteKind, type Source } from '../data'
 import styles from './NotesPage.module.css'
 
 const SORTS: NoteSort[] = ['updated', 'created', 'source']
@@ -104,16 +105,32 @@ export function NotesPage() {
   const book = bookId ? sourceMap.get(bookId) : undefined
 
   const filters: NoteFilters = { kind: null, sourceId: null, collectionId: shelfId, pinnedOnly: false }
+  const words = useMemo(() => fold(query).split(/\s+/).filter(Boolean), [query])
+  const queryKey = words.join('\0')
+  // List summaries keep only the first 600 chars; search scans full note text on demand without caching bodies.
+  const bodyHits = useLiveQuery(async () => {
+    if (!queryKey) return null
+    const ws = queryKey.split('\0')
+    const hits = new Map<string, string[]>()
+    await db.notes.each((n) => {
+      if (n.deletedAt) return
+      const text = fold(n.plainText)
+      const found = ws.filter((w) => text.includes(w))
+      if (found.length) hits.set(n.id, found)
+    })
+    return hits
+  }, [queryKey])
   // Notes of the folder after search/shelf (kind chips count these).
   const inScope = useMemo(() => {
     const base = filterNotes(notes ?? [], filters).filter((n) => inFolder(n, folder, known))
-    const words = fold(query).split(/\s+/).filter(Boolean)
     if (words.length === 0) return base
     return base.filter((n) => {
-      const hay = fold(`${n.title} ${n.plainText} ${n.sourceId ? (sourceTitles.get(n.sourceId) ?? '') : ''}`)
-      return words.every((w) => hay.includes(w))
+      const head = fold(`${n.title} ${n.sourceId ? (sourceTitles.get(n.sourceId) ?? '') : ''}`)
+      const matched = bodyHits?.get(n.id)
+      const fallback = bodyHits === undefined ? fold(n.plainText) : ''
+      return words.every((w) => head.includes(w) || (bodyHits ? !!matched?.includes(w) : fallback.includes(w)))
     })
-  }, [notes, shelfId, query, folderKey, known, sourceTitles]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [notes, shelfId, words, bodyHits, folderKey, known, sourceTitles]) // eslint-disable-line react-hooks/exhaustive-deps
   const counts = useMemo(() => kindCounts(inScope), [inScope])
   const activeKind = kind && NOTE_KINDS.includes(kind) ? kind : null
   const visible = useMemo(

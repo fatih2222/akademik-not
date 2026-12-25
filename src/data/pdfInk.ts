@@ -9,11 +9,12 @@ export function getPageInk(fileId: string, page: number): Promise<PdfInk | undef
   return db.pdfInk.get(pdfInkId(fileId, page))
 }
 
-/** Replace the strokes of a page; an empty list deletes the row. Returns the saved row or null. */
+/** Replace the strokes of a page; an empty list keeps an empty row when one exists (so older merges do not revive it). Returns the saved row or null. */
 export async function savePageInk(fileId: string, page: number, strokes: InkStroke[], now = Date.now()): Promise<PdfInk | null> {
   const id = pdfInkId(fileId, page)
   if (strokes.length === 0) {
-    await db.pdfInk.delete(id)
+    // An emptied page keeps an empty row, so merging an older backup does not bring the ink back.
+    if (await db.pdfInk.get(id)) await db.pdfInk.put({ id, fileId, page, strokes: [], updatedAt: now })
     return null
   }
   const row: PdfInk = { id, fileId, page, strokes, updatedAt: now }

@@ -99,7 +99,7 @@ export async function discardNoteIfEmpty(id: string, now = Date.now()): Promise<
     if (!n || n.deletedAt || !isNoteEmpty(n) || (await hasLivingSubpages(id)) || (await isReferencedByParentRow(n))) return false
     if (neverUsed(n)) {
       await db.notes.delete(id)
-      await writeTombstone('notes', id, now)
+      await writeTombstone('notes', id, n.updatedAt)
     } else {
       await db.notes.update(id, { deletedAt: now, updatedAt: now })
     }
@@ -117,7 +117,7 @@ export async function cleanupEmptyNotes(olderThanMs: number, now = Date.now()): 
     for (const n of stale) {
       if (neverUsed(n)) {
         await db.notes.delete(n.id)
-        await writeTombstone('notes', n.id, now)
+        await writeTombstone('notes', n.id, n.updatedAt)
       } else {
         await db.notes.update(n.id, { deletedAt: now, updatedAt: now })
       }

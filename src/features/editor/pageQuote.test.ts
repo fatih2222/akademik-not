@@ -33,8 +33,19 @@ describe('parsePageNumber', () => {
 })
 
 describe('PageQuote node', () => {
-  it('serializes to plain text as “…” (s. N)', () => {
+  it('serializes to plain text as “…” (s. N) and keeps line breaks apart', () => {
     const text = generateText(doc, extensions, { blockSeparator: '\n' })
     expect(text).toBe('Giriş\n“Bilgi güçtür.” (s. 42)\n“Sayfasız”')
+    const multiline = {
+      type: 'doc',
+      content: [
+        {
+          type: 'pageQuote',
+          attrs: { page: 3 },
+          content: [{ type: 'text', text: 'birinci dize' }, { type: 'hardBreak' }, { type: 'text', text: 'ikinci dize' }],
+        },
+      ],
+    }
+    expect(generateText(multiline, extensions, { blockSeparator: '\n' })).toBe('“birinci dize\nikinci dize” (s. 3)')
   })
 })

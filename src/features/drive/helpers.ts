@@ -80,7 +80,7 @@ export function missingBinaries(wanted: WantedBinary[], existing: DriveFile[]): 
 /** Older versions of a cover that is now up to date on Drive (same id, different version). */
 export function staleCovers(wanted: WantedBinary[], existing: DriveFile[]): DriveFile[] {
   const current = new Map(wanted.filter((w) => w.kind === 'cover').map((w) => [w.id, String(w.version)]))
-  return existing.filter((f) => f.appProperties?.kind === 'cover' && current.has(f.appProperties.id) && f.appProperties.v !== current.get(f.appProperties.id))
+  return existing.filter((f) => f.appProperties?.kind === 'cover' && current.has(f.appProperties.id) && Number(f.appProperties.v ?? 0) < Number(current.get(f.appProperties.id)))
 }
 
 /** Finds a Drive file for a binary needed by a restore (cover: exact version first, then any). */
