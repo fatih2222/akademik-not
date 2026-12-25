@@ -249,3 +249,24 @@ test('no horizontal overflow on library pages', async ({ page }) => {
     expect(over, path).toBeLessThanOrEqual(0)
   }
 })
+
+test('library filters keep their place while the books load', async ({ page }) => {
+  await seedBooks(page)
+  await page.addInitScript(() => {
+    const seen: number[] = []
+    Object.assign(window, { __tops: seen })
+    const look = () => {
+      const box = document.querySelector('input[aria-label="Kitaplıkta ara"]')
+      if (box) seen.push(Math.round(box.getBoundingClientRect().top))
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  await page.goto('./sources')
+  await expect(page.getByRole('tab', { name: /Okunuyor/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Yarım/ })).toHaveCount(0)
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(300)
+  const tops = await page.evaluate(() => (window as unknown as { __tops: number[] }).__tops)
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1)
+})

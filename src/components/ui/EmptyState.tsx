@@ -11,11 +11,13 @@ interface EmptyStateProps {
   action?: ReactNode
   /** Smaller padding, for inline use inside cards/panels. */
   compact?: boolean
+  /** No fade-in: for a view that replaces another in place (the fade would start with a blank frame). */
+  still?: boolean
 }
 
-export function EmptyState({ icon, title, text, action, compact }: EmptyStateProps) {
+export function EmptyState({ icon, title, text, action, compact, still }: EmptyStateProps) {
   return (
-    <div className={`${styles.box} ${compact ? styles.compact : ''}`}>
+    <div className={`${styles.box} ${compact ? styles.compact : ''} ${still ? styles.still : ''}`}>
       {icon && (
         <span className={styles.icon}>
           <Icon icon={icon} size={compact ? 24 : 34} strokeWidth={1.6} />

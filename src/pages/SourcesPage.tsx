@@ -123,7 +123,7 @@ export function SourcesPage() {
         ]
           .filter(Boolean)
           .join(' · ')
-    : undefined
+    : '\u00a0' // keeps the line's height while loading, so nothing below moves
 
   function clearFilters() {
     setFilter(NO_FILTER)
@@ -172,7 +172,8 @@ export function SourcesPage() {
             tabs={tabItems}
             value={filter.tab}
             onChange={(id) => setFilter({ ...filter, tab: id as StatusTab })}
-            className={styles.tabs}
+            // Which tabs exist depends on the counts: until then the row only keeps its place.
+            className={counts ? styles.tabs : `${styles.tabs} ${styles.tabsLoading}`}
           />
 
           <div className={styles.controls}>
@@ -243,17 +244,13 @@ export function SourcesPage() {
           )}
 
           <div className={styles.result} role="status">
-            {shown && isFiltered && (
+            {isFiltered && (
               <span>
-                {shown.length} kaynak gösteriliyor
-                {isFiltered && (
-                  <>
-                    {' · '}
-                    <button type="button" className={styles.linkButton} onClick={clearFilters}>
-                      Filtreleri temizle
-                    </button>
-                  </>
-                )}
+                {shown ? `${shown.length} kaynak gösteriliyor` : 'Yükleniyor…'}
+                {' · '}
+                <button type="button" className={styles.linkButton} onClick={clearFilters}>
+                  Filtreleri temizle
+                </button>
               </span>
             )}
           </div>

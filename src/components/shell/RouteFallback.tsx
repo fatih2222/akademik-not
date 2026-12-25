@@ -6,8 +6,11 @@ import styles from './RouteFallback.module.css'
 const SHOW_DELAY_MS = 150
 const SLOW_MS = 10_000
 
-/** Suspense fallback for lazy routes; waits 150 ms to avoid flash, after 10 s offers recovery. */
-export function RouteFallback() {
+/**
+ * Suspense fallback for lazy routes; waits 150 ms to avoid flash, after 10 s offers recovery.
+ * `quiet`: a plain surface until then, for a page that shows its own loading state (the PDF reader).
+ */
+export function RouteFallback({ quiet = false }: { quiet?: boolean }) {
   const [visible, setVisible] = useState(false)
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -18,6 +21,7 @@ export function RouteFallback() {
       window.clearTimeout(slowTimer)
     }
   }, [])
+  if (quiet && !slow) return <div aria-busy="true" style={{ minHeight: '100%' }} />
   if (!visible) return null
   return (
     <Page className={styles.root}>

@@ -69,7 +69,7 @@ export function App() {
         <Route
           path="pdf/:fileId"
           element={
-            <Suspense fallback={fallback}>
+            <Suspense fallback={<RouteFallback quiet />}>
               <PdfPage />
             </Suspense>
           }

@@ -7,6 +7,9 @@
   padding: var(--space-8) var(--space-5);
   animation: appear var(--duration-slow) var(--ease-spring);
 }
+.still {
+  animation: none;
+}
 .compact {
   padding: var(--space-5) var(--space-4);
 }

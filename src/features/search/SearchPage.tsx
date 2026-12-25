@@ -479,7 +479,7 @@ export function SearchPage() {
     ? hasAnyFilter
       ? `Filtrelere uyan ${total} kayıt (en yeni önce)`
       : 'Son notlar'
-    : `${total} sonuç`
+    : `${typeCounts[tab]} sonuç`
 
   return (
     <Page>
@@ -666,6 +666,7 @@ export function SearchPage() {
           <EmptyState icon={SearchIcon} title="Henüz not yok" text="Bir not oluşturduğunuzda burada görünür." />
         ) : (
           <EmptyState
+            still
             icon={SearchIcon}
             title="Sonuç bulunamadı"
             text={
